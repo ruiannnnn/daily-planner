@@ -1868,14 +1868,14 @@ const isBlocked = t => !!(t && t['卡住日'] && t['狀態'] !== '完成');
 const blockIcon = t => (BLOCK_TYPES.find(b => b[0] === t['卡住類型']) || ['', '🚧'])[1];
 const md = d => d ? (+String(d).slice(5,7)) + '/' + (+String(d).slice(8,10)) : '';
 function blockedTasks(){ return (D['待辦行程']||[]).filter(isBlocked).map(t=>[t,'待辦行程']).concat((D['工作事項']||[]).filter(isBlocked).map(t=>[t,'工作事項'])); }
-function blockDates(){ const T = TODAY(); return [['明天',addDays(T,1)],['後天',addDays(T,2)],['3 天後',addDays(T,3)],['下週',addDays(T,7)]]; }
+function blockDates(today){ const T = TODAY(); return (today?[['今天',T]]:[]).concat([['明天',addDays(T,1)],['後天',addDays(T,2)],['3 天後',addDays(T,3)],['下週',addDays(T,7)]]); }
 function blockSheet(src, id){
   const t = (D[src]||[]).find(x=>x.ID===id); if (!t) return; const on = isBlocked(t), ty = t['卡住類型'] || '等別人', cd = t['確認日'] || addDays(TODAY(),2);
   openSheet(`<h2>${on?'卡住的原因':'卡住了？'}</h2><div class="small muted" style="margin:-4px 0 12px">${esc(t['標題'])}</div>
     <div class="f"><label>卡在哪</label><div class="chips" data-chips="bk類型">${BLOCK_TYPES.map(([b,i])=>`<button type="button" data-v="${b}" class="${b===ty?'on':''}">${i} ${b}</button>`).join('')}</div>
       <input id="bkWhy" value="${esc(t['卡住原因']||'')}" placeholder="例如：缺組員 B 的資料" style="margin-top:8px"></div>
     <div class="f"><label>我能做的下一步</label><input id="bkNext" value="${esc(t['下一步']||'')}" placeholder="一個很小、現在做得到的動作，例如：傳訊息問組員 B"></div>
-    <div class="f"><label>什麼時候再確認</label><div class="chips" data-chips="bk日">${blockDates().map(([l,d])=>`<button type="button" data-v="${d}" class="${d===cd?'on':''}">${l}</button>`).join('')}</div>
+    <div class="f"><label>什麼時候再確認</label><div class="chips" data-chips="bk日">${blockDates(1).map(([l,d])=>`<button type="button" data-v="${d}" class="${d===cd?'on':''}">${l}</button>`).join('')}</div>
       <input id="bkDate" type="date" value="${esc(cd)}" style="margin-top:8px"></div>
     <div class="small muted" style="line-height:1.6;margin-bottom:6px">存好之後，這件事會先從「今天」移開，收進「等待中」；到了確認那天，今天清單會出現你的下一步。</div>
     <div class="actions">${on?`<button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-act="bkdone" data-src="${src}" data-id="${esc(id)}">解決了</button>`:`<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-edit="${src}" data-id="${esc(id)}">返回</button>`}<button type="button" class="save" data-act="bksave" data-src="${src}" data-id="${esc(id)}">${on?'更新':'先放著，記下來'}</button></div>`);
