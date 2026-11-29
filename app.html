@@ -168,6 +168,9 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
+.say{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px 0 -6px 4px;border-radius:50%;font-size:15px;vertical-align:middle;background:none}
+.say:active{background:var(--line)}.say.sm{width:24px;height:24px;font-size:12.5px;margin:0}
+.wexr{display:flex;align-items:center;gap:2px;margin-top:2px}.wexr .wex{margin:0;min-width:0;flex:1}
 .wn{display:inline-block;margin-left:8px;font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--red-soft,#F6DCD6);color:var(--red,#B5605A);vertical-align:2px}
 .wex{font-size:12.5px;color:var(--muted);font-style:italic;font-family:Georgia,serif;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .whit{background:#FFF4D9;border:1px solid #EBD9A6;border-radius:12px;padding:9px 12px;margin:-4px 0 12px;font-size:13.5px;line-height:1.5}
@@ -3228,8 +3231,8 @@ function wSimilar(word, exceptId){ const k = wKey(word); if (k.length < 4) retur
     return (o.length >= 4 && (k.startsWith(o) || o.startsWith(k))) || (k.length >= 6 && o.length >= 6 && o.slice(0,5)===k.slice(0,5)); }).slice(0,4); }
 function wordRow(w, showBook){
   const n = wCount(w), bs = wBooks(w);
-  return `<div class="row tap wrow" data-act="wedit" data-id="${esc(w.ID)}"><div class="main"><div class="t"><b class="wd">${esc(w['單字'])}</b>${n>1?`<span class="wn">查過 ${n} 次</span>`:''}</div>
-    <div class="m">${esc(w['意思']||'—')}</div>${w['例句']?`<div class="wex">${esc(String(w['例句']).split('\n')[0])}</div>`:''}
+  return `<div class="row tap wrow" data-act="wedit" data-id="${esc(w.ID)}"><div class="main"><div class="t"><b class="wd">${esc(w['單字'])}</b>${sayBtn(w['單字'])}${n>1?`<span class="wn">查過 ${n} 次</span>`:''}</div>
+    <div class="m">${esc(w['意思']||'—')}</div>${w['例句']?`<div class="wexr">${sayBtn(String(w['例句']).split('\n')[0],'sm')}<div class="wex">${esc(String(w['例句']).split('\n')[0])}</div></div>`:''}
     ${showBook && bs.length ? `<div class="m small">📖 ${bs.map(b=>esc(bookName(b))).filter(Boolean).join('、')}${w['頁數']?' · p.'+esc(w['頁數']):''}</div>` : (!showBook && w['頁數'] ? `<div class="m small">p.${esc(w['頁數'])}</div>` : '')}</div></div>`;
 }
 function wordBlock(r){
@@ -3238,18 +3241,33 @@ function wordBlock(r){
     <button class="btn solid" data-act="wadd" data-id="${esc(r.ID)}">＋ 記單字</button></div>
     ${list.length ? `<div style="margin-top:6px">${list.slice(0,5).map(w=>wordRow(w)).join('')}</div>${list.length>5?`<div style="text-align:right;margin-top:4px"><button class="small muted" data-act="wlist" data-id="${esc(r.ID)}" style="text-decoration:underline">看全部 ${list.length} 個 ›</button></div>`:''}` : ''}</div>`;
 }
+/* 朗讀：用手機內建的英文語音；同一句 3 秒內再按一次會念慢一點 */
+let SAY = { t:'', at:0 };
+function sayVoice(){ const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [], en = vs.filter(v => /^en[-_]/i.test(v.lang));
+  const pick = re => en.find(v => re.test(v.name) || re.test(v.voiceURI||''));
+  return pick(/premium|enhanced|natural/i) || pick(/samantha|ava|allison|google us english|aria|jenny/i) || en.find(v => /en[-_]US/i.test(v.lang)) || en[0] || null; }
+function say(text){
+  text = String(text||'').trim(); if (!text) return toast('沒有可以念的內容', 1200);
+  if (!window.speechSynthesis) return toast('這個瀏覽器不支援朗讀', 1800);
+  const slow = SAY.t === text && Date.now() - SAY.at < 3000; SAY = { t: slow ? '' : text, at: Date.now() };
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = sayVoice();
+  if (v) u.voice = v; u.lang = v ? v.lang : 'en-US'; u.rate = slow ? .6 : .92;
+  speechSynthesis.speak(u); if (slow) toast('🐢 慢速', 900);
+}
+if (window.speechSynthesis) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
+const sayBtn = (t, cls) => `<button type="button" class="say ${cls||''}" data-act="say" data-t="${esc(t)}" aria-label="朗讀">🔊</button>`;
 let WDS = { back:null, auto:'', tm:null };
 function wordSheet(bookId, wid){
   const w = wid ? words().find(x=>x.ID===wid) : null, books = (D['觀影閱讀']||[]).filter(r=>normRT(r['類型'])==='書籍').sort((a,b)=>(a['狀態']==='進行中'?0:1)-(b['狀態']==='進行中'?0:1));
   const bid = bookId || (w ? wBooks(w)[0] : '') || ((rtGet()||{}).id) || ((books[0]||{}).ID) || '';
   WDS.auto = '';
   openSheet(`<h2>${w ? '編輯單字' : '記一個單字'}</h2>
-    <div class="f"><label>單字或片語</label><input id="wWord" value="${esc(w?w['單字']:'')}" placeholder="例如：serendipity" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" lang="en" enterkeyhint="next"></div>
+    <div class="f"><label>單字或片語 <button type="button" class="say" data-act="say" data-from="#wWord" aria-label="朗讀">🔊</button></label><input id="wWord" value="${esc(w?w['單字']:'')}" placeholder="例如：serendipity" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" lang="en" enterkeyhint="next"></div>
     <div id="wHit"></div>
     <div class="f"><label>意思 <span class="muted small" id="wTr"></span></label><input id="wMean" value="${esc(w?w['意思']:'')}" placeholder="打完單字會自動翻譯，可以自己改"></div>
     <div class="f"><label>書</label><select id="wBook">${books.map(b=>`<option value="${esc(b.ID)}" ${b.ID===bid?'selected':''}>${esc(b['名稱'])}</option>`).join('')}<option value="" ${bid?'':'selected'}>（不屬於哪本書）</option></select></div>
     <div class="f" style="display:flex;gap:10px"><div style="width:90px"><label>頁數</label><input id="wPage" value="${esc(w?w['頁數']:'')}" inputmode="numeric" placeholder="可不填"></div>
-      <div style="flex:1"><label>書裡的原句（可不填）</label><textarea id="wEx" rows="2" lang="en" autocapitalize="off" placeholder="貼上或打下那一句">${esc(w?w['例句']:'')}</textarea></div></div>
+      <div style="flex:1"><label>書裡的原句 <button type="button" class="say sm" data-act="say" data-from="#wEx" aria-label="朗讀">🔊</button></label><textarea id="wEx" rows="2" lang="en" autocapitalize="off" placeholder="貼上或打下那一句">${esc(w?w['例句']:'')}</textarea></div></div>
     <div class="actions">${w ? `<button type="button" class="del" data-act="wdel" data-id="${esc(w.ID)}">刪除</button>` : `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="wsave" data-again="1">存好再記一個</button>`}<button type="button" class="save" data-act="wsave" data-id="${esc(w?w.ID:'')}">儲存</button></div>`);
   const inp = $('#wWord'); inp.oninput = () => { clearTimeout(WDS.tm); WDS.tm = setTimeout(wordCheck, 550); };
   if (!w) setTimeout(() => inp.focus(), 250); else wordCheck(true);
@@ -5329,6 +5347,7 @@ document.addEventListener('click', e => {
     else if (d.act==='rtadd') rtAddSheet(id);
     else if (d.act==='wadd') { const sh = $('#sheet').classList.contains('show'); WDS.back = !sh ? null : $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book:id} : null; wordSheet(id); }
     else if (d.act==='wedit') { WDS.back = $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book: wBooks(words().find(x=>x.ID===id)||{})[0]} : null; wordSheet('', id); }
+    else if (d.act==='say') say(d.from ? ($(d.from)||{}).value : d.t);
     else if (d.act==='wsave') wordSave(id, !!d.again);
     else if (d.act==='wdel') { const w = words().find(x=>x.ID===id); ask('刪除「' + (w?w['單字']:'') + '」？', '', '刪除').then(ok => { if (!ok) return; run('deleteRow', ['單字本', id]); wordBack(); }); }
     else if (d.act==='wlist') { WDS.back = null; wordList(id || '全部'); }
