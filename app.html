@@ -168,6 +168,10 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
+.shrow{align-items:center;gap:12px}.shrow.done .t{text-decoration:line-through;color:var(--muted)}
+.shck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink,#3E3A39);background:var(--card,#fff);font-size:14px;font-weight:700;line-height:1;color:#fff;display:flex;align-items:center;justify-content:center}
+.shck.on{background:var(--green);border-color:var(--green)}
+.shadd{display:flex;gap:8px;align-items:center;margin-bottom:12px}.shadd input{flex:1}.shadd .btn{flex:none}
 .say{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;margin:-6px 0 -6px 4px;border-radius:50%;font-size:15px;vertical-align:middle;background:none}
 .say:active{background:var(--line)}.say.sm{width:24px;height:24px;font-size:12.5px;margin:0}
 .wexr{display:flex;align-items:center;gap:2px;margin-top:2px}.wexr .wex{margin:0;min-width:0;flex:1}
@@ -1520,6 +1524,19 @@ const SCHEMA = {
     {k:'兩步驟驗證',t:'chips',o:['沒有','簡訊','驗證器 App','Email','安全金鑰'],d:'沒有'},
     {k:'綁定付款',t:'text',ph:'例如：國泰信用卡、LINE Pay（可不填）'},
     {k:'備註',t:'area'}]},
+  '購物_想買':{name:'想買的東西', tbl:'購物清單', fixed:{'清單':'想買'}, label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：無線吸塵器'},
+    {k:'預算',t:'money'},
+    {k:'通路',lab:'想在哪裡買',t:'suggest',from:['購物清單','補貨紀錄'],extra:['蝦皮','momo','PChome','好市多','IKEA','誠品','博客來','大創','無印良品']},
+    {k:'連結',t:'url',ph:'商品頁網址（可空白）'},
+    {k:'原因',t:'area',ph:'為什麼想買？用在哪裡？'},
+    {k:'狀態',t:'chips',o:['想買','已買','不買了'],d:'想買'},
+    {k:'實際價格',t:'money'}]},
+  '購物_補貨':{name:'要買的東西', tbl:'購物清單', fixed:{'清單':'補貨'}, label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：牛奶、雞蛋'},
+    {k:'數量',t:'text',ph:'例如：2 瓶（可空白）'},
+    {k:'備註',t:'text',ph:'例如：要買低脂的'},
+    {k:'狀態',t:'chips',o:['待買','已買'],d:'待買'}]},
   '閱讀紀錄':{name:'閱讀時間', label:'日期', fields:[
     {k:'紀錄ID',t:'hidden'},
     {k:'日期',t:'date',d:()=>TODAY()},
@@ -1646,6 +1663,7 @@ const MORE = [
   ['追星紀錄','演出紀錄','<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'],
   ['衣櫃','衣櫃','<path d="M12 7.6a2.1 2.1 0 1 1 2.1-2.1c0 1.3-2.1 1.7-2.1 3.3"/><path d="M12 8.8 3.6 15.6a1.1 1.1 0 0 0 .7 2h15.4a1.1 1.1 0 0 0 .7-2z"/>'],
   ['美甲紀錄','美甲紀錄','<path d="M8.5 21v-9.5a3.5 3.5 0 0 1 7 0V21"/><path d="M9.5 11.5c0-3 1-6.5 2.5-8 1.5 1.5 2.5 5 2.5 8"/><path d="M8.5 16h7"/>'],
+  ['購物清單','購物清單','<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.1"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'],
   ['收納','收納','<path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 4h18v3H3zM10 11h4"/>'],
   ['習慣','習慣','<path d="M12 21c4-2.5 6-5.5 6-9.5C18 7 12 3 12 3S6 7 6 11.5c0 4 2 7 6 9.5z"/><path d="M12 21V11"/>'],
   ['健康紀錄','健康紀錄','<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
@@ -1658,7 +1676,7 @@ const MORE = [
 
 /* ================= 狀態與工具 ================= */
 let D = null;
-const st = { nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
+const st = { shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => ('0'+n).slice(-2);
@@ -2138,6 +2156,7 @@ function vMore(){
   if (st.more==='習慣') return vHabits();
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
+  if (st.more==='購物清單') return vShop();
   if (st.more==='衣櫃') return vWardrobe();
   if (st.more==='帳號清單') return vAccts();
   if (st.more==='美甲紀錄') return vNails();
@@ -2165,6 +2184,7 @@ function vMore(){
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
     '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
+    '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})()
   };
@@ -3139,6 +3159,55 @@ async function showPosterUpload(id, url){
 /* ---------- 帳號清單：只記提示，不存完整密碼 ---------- */
 const ACC_IC = {'銀行金融':'🏦','購物':'🛍️','售票網站':'🎫','社群':'💬','學校工作':'🏫','政府':'🏛️','影音訂閱':'🎬','遊戲':'🎮','其他':'🔑'};
 let ACC_SHOW = null, ACC_T = null;
+/* ---------- 購物清單：想買／待補貨 ---------- */
+const shopRows = () => D['購物清單']||[];
+const shopWants = () => shopRows().filter(r => r['清單']==='想買' && (r['狀態']||'想買')==='想買');
+const shopManual = () => shopRows().filter(r => r['清單']==='補貨' && (r['狀態']||'待買')==='待買');
+const shopLow = () => (D['收納']||[]).filter(isLow);
+const shopNeed = () => shopLow().concat(shopManual());
+const daysSince = s => s ? Math.max(0, diff(TODAY(), String(s).slice(0,10))) : null;
+function vShop(){
+  const k = st.shk, low = shopLow(), man = shopManual(), wants = shopWants().concat((typeof wishes==='function' ? wishes() : []).filter(w => (w['狀態']||'想買')==='想買'));
+  const head = `<button class="back" data-more="">‹ 更多</button><div class="big-seg"><h1>購物清單</h1>${['待補貨','想買'].map(x=>`<button class="${k===x?'on':''}" data-act="shk" data-v="${x}">${x}${x==='待補貨'&&(low.length+man.length)?' '+(low.length+man.length):x==='想買'&&wants.length?' '+wants.length:''}</button>`).join('')}</div>`;
+  return head + (k==='想買' ? shopWantView() : shopNeedView());
+}
+function shopNeedView(){
+  const low = shopLow(), man = shopManual(), T = TODAY();
+  const bought = shopRows().filter(r => r['清單']==='補貨' && r['狀態']==='已買' && daysSince(r['完成時間']) <= 7).sort((a,b)=>String(b['完成時間']).localeCompare(String(a['完成時間'])));
+  const ck = (act, id, on) => `<button class="shck ${on?'on':''}" data-act="${act}" data-id="${esc(id)}" aria-label="買到了">${on?'✓':''}</button>`;
+  const lowRow = r => `<div class="row shrow">${ck('shrestock', r.ID)}<div class="main tap" data-act="kview" data-id="${esc(r.ID)}"><div class="t">${esc(r['物品'])} <span class="tag">收納</span></div>
+    <div class="m">剩 ${num(r['數量'])} ${esc(r['單位']||'')}${r['慣用規格']?' · '+esc(r['慣用規格']):''}</div></div></div>`;
+  const manRow = r => `<div class="row shrow">${ck('shgot', r.ID)}<div class="main tap" data-edit="購物_補貨" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}${r['數量']?` <span class="muted small">${esc(r['數量'])}</span>`:''}</div>${r['備註']?`<div class="m">${esc(r['備註'])}</div>`:''}</div></div>`;
+  const doneRow = r => `<div class="row shrow done">${ck('shundo', r.ID, 1)}<div class="main"><div class="t">${esc(r['名稱'])}</div></div></div>`;
+  return `<div class="f shadd"><input id="shQuick" placeholder="＋ 快速加一樣，例如：牛奶" enterkeyhint="done" autocomplete="off"><button class="btn solid" data-act="shquick">加入</button></div>
+    ${low.length+man.length ? `<section class="card">${low.map(lowRow).join('')}${man.map(manRow).join('')}</section>` : `<section class="card"><div class="empty">目前沒有要補貨的東西 🎉<br><span class="small">收納裡低於安全庫存的會自動出現在這裡</span></div></section>`}
+    ${low.length ? `<div class="small muted" style="margin:-4px 4px 10px;line-height:1.6">標「收納」的是庫存低於安全庫存自動出現的，打勾時填買了幾個，收納數量會一起更新。</div>` : ''}
+    ${bought.length ? `<div class="group-h"><span>最近買到的</span><span>${bought.length}</span></div><section class="card">${bought.map(doneRow).join('')}</section>` : ''}`;
+}
+function shopWantView(){
+  const all = shopRows().filter(r => r['清單']==='想買'), open = shopWants().sort((a,b)=>String(a['建立時間']).localeCompare(String(b['建立時間']))), done = all.filter(r => (r['狀態']||'想買')!=='想買');
+  const cw = (typeof wishes==='function' ? wishes() : []).filter(w => (w['狀態']||'想買')==='想買');
+  const total = open.reduce((a,r)=>a+num(r['預算']),0) + cw.reduce((a,w)=>a+num(w['預算']),0);
+  const card = r => { const st0 = r['狀態']||'想買', n = daysSince(r['建立時間']);
+    return `<section class="card" style="padding:14px${st0!=='想買'?';opacity:.6':''}"><div class="card-h" style="margin-bottom:4px"><h2 class="tap" style="font-size:16px" data-edit="購物_想買" data-id="${esc(r.ID)}">${esc(r['名稱'])}</h2><span class="sub">${st0==='想買' ? (r['預算']?money(r['預算']):'') : st0==='已買' ? '已買'+(r['實際價格']?' '+money(r['實際價格']):'') : '不買了'}</span></div>
+      <div class="small muted">${[st0==='想買' && n!==null ? (n===0?'今天想到的':'想了 '+n+' 天') : '', r['通路']].filter(Boolean).map(esc).join(' · ')}</div>
+      ${r['原因']?`<div style="font-size:13.5px;margin-top:6px;white-space:pre-wrap">${esc(r['原因'])}</div>`:''}
+      ${st0==='想買' ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${r['連結']?`<a class="btn" href="${esc(r['連結'])}" target="_blank" rel="noopener">商品頁 ↗</a>`:''}<button class="btn wbtn" data-act="shbought" data-id="${esc(r.ID)}">買了</button><button class="btn" data-act="shskip" data-id="${esc(r.ID)}">不買了</button></div>`
+        : `<div style="margin-top:8px"><button class="small muted" data-act="shback" data-id="${esc(r.ID)}" style="text-decoration:underline">放回想買</button></div>`}</section>`; };
+  return `<div class="small muted" style="margin:-4px 4px 10px">${open.length+cw.length ? `想買 ${open.length+cw.length} 樣${total?' · 預算合計 '+money(total):''}　` : ''}放久了還想要，再買也不遲</div>
+    ${open.map(card).join('') || (cw.length ? '' : '<section class="card"><div class="empty">目前沒有想買的東西。<br>按右下角 + 記下來。</div></section>')}
+    ${cw.length ? `<div class="group-h"><span>👕 衣物（在衣櫃記的）</span><span>${cw.length}</span></div><section class="card">${cw.map(w=>{ const n = daysSince(w['建立時間']); return `<div class="row tap" data-act="shwardrobe"><div class="main"><div class="t">${esc(w['名稱'])}</div><div class="m">${[w['分類'], n!==null?(n===0?'今天想到的':'想了 '+n+' 天'):''].filter(Boolean).map(esc).join(' · ')}</div></div>${w['預算']?`<span class="amt small">${money(w['預算'])}</span>`:''}</div>`; }).join('')}</section>` : ''}
+    ${done.length ? `<div style="text-align:center;margin:12px 0"><button class="btn" data-act="shdone">${st.shdone?'收起':'查看'}已買／不買了（${done.length}）</button></div>${st.shdone ? done.sort((a,b)=>String(b['完成時間']).localeCompare(String(a['完成時間']))).map(card).join('') : ''}` : ''}`;
+}
+function shopBoughtSheet(id){
+  const r = shopRows().find(x=>x.ID===id); if (!r) return;
+  openSheet(`<h2>買了「${esc(r['名稱'])}」</h2><div class="f"><label>實際價格（可不填）</label><input id="shPrice" class="amount" type="number" inputmode="decimal" placeholder="${esc(r['預算']||'0')}"></div>
+    <div class="actions"><button type="button" class="save" data-act="shboughtsave" data-id="${esc(id)}">記下來</button></div>`);
+}
+function shopQuick(){ const i = $('#shQuick'); if (!i) return; const v = i.value.trim(); if (!v) return i.focus();
+  run('saveRow', ['購物清單', {'名稱':v, '清單':'補貨', '狀態':'待買', '建立時間':nowStr()}]); toast('加進清單了 ✓', 1000);
+  setTimeout(() => { const n = $('#shQuick'); if (n) n.focus(); }, 60); }
+document.addEventListener('keydown', e => { if (e.target && e.target.id==='shQuick' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); shopQuick(); } });
 function vAccts(){
   const all = D['帳號清單']||[], q = (st.aq||'').trim().toLowerCase(), cat = st.acat || '全部';
   const list = all.filter(r => (cat==='全部' || (r['分類']||'其他')===cat) && (!q || ['名稱','帳號','網址','登入方式','備註','綁定付款'].some(k => String(r[k]||'').toLowerCase().includes(q))))
@@ -4287,7 +4356,6 @@ function lotAddSheet(id){
     <div class="f"><label>總價（這次買的全部）</label><input id="rsPrice" class="amount" type="number" inputmode="decimal" placeholder="0"></div>
     <div class="f switch"><label style="margin:0">有促銷活動</label><input type="checkbox" id="rsPromo" onchange="document.getElementById('rsPromoBox').style.display=this.checked?'':'none'"></div>
     <div class="f" id="rsPromoBox" style="display:none"><input id="rsPromoNote" placeholder="例如：買一送一、第二件 6 折、會員日 85 折"></div>
-    <div class="f switch"><label style="margin:0">同時記一筆支出</label><input type="checkbox" id="rsExp"></div>
     <div class="actions"><button type="button" class="save" data-act="lotaddsave" data-id="${esc(id)}">加入</button></div>`);
 }
 /* 已經有的庫存（還沒建立紀錄的）補填期限，不算補貨 */
@@ -5236,6 +5304,8 @@ function readForm(form){
   if (name==='收納') o['更新時間'] = nowStr();
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
+    if (/已買|不買了/.test(o['狀態']||'') && (!old || old['狀態']!==o['狀態'])) o['完成時間'] = nowStr(); else if (!/已買|不買了/.test(o['狀態']||'')) o['完成時間'] = ''; }
   if (name==='帳號清單') { if (!form.dataset.id) o['建立時間'] = nowStr();
     const h = String(o['密碼提示']||''); if (h.length >= 4 && !/^[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef\s]+$/.test(h) && !/[*＊•·?？_＿]|提示|＋|\+|名字|生日|舊|跟|同|一樣/.test(h) && !confirm('「密碼提示」看起來像完整密碼。\n\n建議只打遮過的版本（例如 1***5）或一句提示。\n\n確定要這樣存嗎？')) return null; }
   if (o['考卷連結'] && !/^https?:\/{2}/i.test(o['考卷連結'])) o['考卷連結'] = 'https:\/\/' + o['考卷連結'];
@@ -5347,6 +5417,17 @@ document.addEventListener('click', e => {
     else if (d.act==='rtadd') rtAddSheet(id);
     else if (d.act==='wadd') { const sh = $('#sheet').classList.contains('show'); WDS.back = !sh ? null : $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book:id} : null; wordSheet(id); }
     else if (d.act==='wedit') { WDS.back = $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book: wBooks(words().find(x=>x.ID===id)||{})[0]} : null; wordSheet('', id); }
+    else if (d.act==='shk') { st.shk = d.v; render(); }
+    else if (d.act==='shquick') shopQuick();
+    else if (d.act==='shrestock') lotAddSheet(id);
+    else if (d.act==='shgot') { run('saveRow', ['購物清單', {ID:id, '狀態':'已買', '完成時間':nowStr()}]); toast('買到了 ✓', 900); }
+    else if (d.act==='shundo') run('saveRow', ['購物清單', {ID:id, '狀態':'待買', '完成時間':''}]);
+    else if (d.act==='shbought') shopBoughtSheet(id);
+    else if (d.act==='shboughtsave') { const pr = $('#shPrice').value.trim(); run('saveRow', ['購物清單', {ID:id, '狀態':'已買', '實際價格':pr, '完成時間':nowStr()}]); closeSheet(); toast('買到了 🎉', 1200); }
+    else if (d.act==='shskip') { run('saveRow', ['購物清單', {ID:id, '狀態':'不買了', '完成時間':nowStr()}]); toast('好，先不買', 1100); }
+    else if (d.act==='shback') run('saveRow', ['購物清單', {ID:id, '狀態':'想買', '完成時間':''}]);
+    else if (d.act==='shdone') { st.shdone = !st.shdone; render(); }
+    else if (d.act==='shwardrobe') { st.more = '衣櫃'; st.wd = '想買'; render(); window.scrollTo(0,0); }
     else if (d.act==='say') say(d.from ? ($(d.from)||{}).value : d.t);
     else if (d.act==='wsave') wordSave(id, !!d.again);
     else if (d.act==='wdel') { const w = words().find(x=>x.ID===id); ask('刪除「' + (w?w['單字']:'') + '」？', '', '刪除').then(ok => { if (!ok) return; run('deleteRow', ['單字本', id]); wordBack(); }); }
@@ -5570,10 +5651,8 @@ document.addEventListener('click', e => {
       for (let i = 0; i < old; i++) rows.push({'物品ID':id,'到期日':'','狀態':'未開封','開始使用日':'','用完日':'','備註':'','建立時間':now});
       for (let i = 0; i < n; i++) rows.push({'物品ID':id,'到期日':exp,'狀態':'未開封','開始使用日':'','用完日':'','備註':'','建立時間':now});
       const rs = {'物品ID':id,'日期':$('#rsDate').value||TODAY(),'數量':n,'通路':$('#rsShop').value.trim(),'價格':$('#rsPrice').value===''?'':num($('#rsPrice').value),'促銷':$('#rsPromo').checked,'促銷內容':$('#rsPromo').checked?$('#rsPromoNote').value.trim():'','備註':'','建立時間':now};
-      const wantExp = $('#rsExp').checked && num(rs['價格']);
       closeSheet(); run('saveRows',['收納批次', rows]); run('saveRow',['補貨紀錄', rs]); syncQty(id);
-      if (wantExp) { const cats=(D['預算分類']||[]).filter(c=>c['收支']==='支出').map(c=>c['分類']); const cat=cats.find(c=>/日用|生活|家用|居家/.test(c))||cats.find(c=>/購物/.test(c))||cats[0]||'其他'; run('saveRow',['記帳',{'日期':rs['日期'],'收支':'支出','金額':num(rs['價格']),'分類':cat,'帳戶':'現金','說明':r['物品']+(rs['通路']?' · '+rs['通路']:'')}]); }
-      toast('已加入 '+n+' '+(r['單位']||'個')+' ✓', 1400); viewStorage(id); }
+      toast('已加入 '+n+' '+(r['單位']||'個')+' ✓', 1400); if (st.tab==='more' && st.more==='購物清單') render(); else viewStorage(id); }
     else if (d.act==='nview') viewNail(id);
     else if (d.act==='sview') viewShow(id);
     else if (d.act==='s-addph') { SUP = id; NUP = null; WUP = null; TUP = null; UPLOAD_EVENT = null; if (el.tagName !== 'LABEL') $('#photoInput').click(); }
@@ -5683,6 +5762,7 @@ $('#fab').onclick = () => {
     else openForm('工作事項', null, {'類別': st.wseg}); }
   else if (st.tab==='notes') openNote(null);
   else if (st.tab==='money') openForm('記帳');
+  else if (st.tab==='more' && st.more==='購物清單') openForm(st.shk==='想買' ? '購物_想買' : '購物_補貨');
   else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : null);
   else if (st.tab==='more' && st.more==='紀錄區') openForm('紀錄_'+st.rk);
   else if (st.tab==='more' && st.more==='專案' && !st.proj) openSheet(`<h2>新增專案</h2><div class="menu"><button data-act="pnew">空白專案</button><button data-act="ptpl">範本：聖誕交換卡片<span class="muted small" style="margin-left:auto">含 7 個步驟</span></button></div>`);
@@ -5768,6 +5848,11 @@ const Local = (() => {
       {ID:'K5',物品:'OK 繃',區域:'客廳',位置:'藥箱（書櫃下層）',類別:'藥品',慣用規格:'3M 綜合型',數量:12,單位:'片',安全庫存:10,備註:'',更新時間:d(-8)+' 21:00'},
       {ID:'K6',物品:'白板筆',區域:'書房',位置:'書桌第一個抽屜',類別:'文具',慣用規格:'SKB 黑/紅/藍',數量:3,單位:'支',安全庫存:4,備註:'學校用',更新時間:d(-2)+' 07:30'}],
     '閱讀紀錄':[],
+    '購物清單':[{ID:'SH1',名稱:'牛奶',清單:'補貨',數量:'2 瓶',備註:'',狀態:'待買',建立時間:d(-1)+' 20:00'},
+      {ID:'SH2',名稱:'雞蛋',清單:'補貨',數量:'1 盒',備註:'',狀態:'已買',建立時間:d(-3)+' 20:00',完成時間:d(-1)+' 18:00'},
+      {ID:'SH3',名稱:'無線吸塵器',清單:'想買',預算:6990,通路:'momo',連結:'',原因:'有線的每次都要找插座，客廳打掃太麻煩',狀態:'想買',建立時間:d(-18)+' 22:00'},
+      {ID:'SH4',名稱:'電子書閱讀器',清單:'想買',預算:4500,通路:'',連結:'',原因:'原文書想用電子版查單字比較快',狀態:'想買',建立時間:d(-2)+' 23:00'},
+      {ID:'SH5',名稱:'香氛蠟燭',清單:'想買',預算:800,狀態:'不買了',建立時間:d(-30)+' 21:00',完成時間:d(-10)+' 21:00'}],
     '單字本':[{ID:'W1',單字:'meticulous',意思:'一絲不苟的；非常仔細的',例句:'She kept meticulous notes of every experiment.',頁數:'42',紀錄ID:'R006',次數:2,建立時間:d(-6)+' 21:10',最後查詢:d(-1)+' 22:05'},
       {ID:'W2',單字:'linger',意思:'逗留；徘徊',例句:'The smell of coffee lingered in the hallway.',頁數:'57',紀錄ID:'R006',次數:1,建立時間:d(-3)+' 21:40',最後查詢:d(-3)+' 21:40'},
       {ID:'W3',單字:'reluctant',意思:'不情願的',例句:'',頁數:'',紀錄ID:'R001,R006',次數:3,建立時間:d(-20)+' 20:00',最後查詢:d(-2)+' 22:30'}],
