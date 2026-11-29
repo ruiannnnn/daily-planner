@@ -168,6 +168,12 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
+.kpar{font-size:12px;color:var(--muted);line-height:1.3;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbar{height:4px;border-radius:99px;background:var(--line);margin:5px 0 2px;max-width:160px;overflow:hidden}.kbar i{display:block;height:100%;background:var(--green);border-radius:99px}
+.kidbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.kidrow{padding:7px 0}.kidrow .t{font-size:14.5px}
+.kidadd{display:flex;gap:6px;align-items:center;margin:8px 0 0 !important}.kidadd #kidT{flex:1;min-width:0}.kidadd #kidD{width:128px;flex:none;font-size:13px;padding-left:8px;padding-right:4px}.kidadd .btn{flex:none}
+.kparlink{display:block;margin:-4px 0 12px;font-size:13px;color:var(--green);background:none;border:0;padding:0;text-decoration:underline}
 .shrow{align-items:center;gap:12px}.shrow.done .t{text-decoration:line-through;color:var(--muted)}
 .shck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink,#3E3A39);background:var(--card,#fff);font-size:14px;font-weight:700;line-height:1;color:#fff;display:flex;align-items:center;justify-content:center}
 .shck.on{background:var(--green);border-color:var(--green)}
@@ -1932,6 +1938,39 @@ function waitingCard(list){
     <div class="small muted" style="margin-top:-4px">${list.length} 件在等條件，你已經處理好能做的部分了 ✓</div>
     ${open ? list.sort((a,b)=>String(a[0]['確認日']||'9').localeCompare(String(b[0]['確認日']||'9'))).map(([t,src])=>`<div class="row tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><span class="bkic">${blockIcon(t)}</span><div class="main"><div class="t">${esc(t['標題'])}</div><div class="m">${esc([t['卡住原因'] ? '卡在：' + t['卡住原因'] : t['卡住類型'], t['確認日'] ? md(t['確認日']) + ' 再確認' : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') : ''}</section>`;
 }
+/* ---------- 小步驟：把一件待辦拆成幾步，各自排日期 ---------- */
+const kDate = src => src==='工作事項' ? '截止日' : '日期';
+const kidsOf = (src, id) => id ? (D[src]||[]).filter(x => x['父ID']===id) : [];
+const parentOf = (src, t) => t && t['父ID'] ? (D[src]||[]).find(x => x.ID===t['父ID']) : null;
+const kidHidden = (t, src) => !!(t['父ID'] && !t[kDate(src)]);   // 沒排日期的小步驟只在原本那件事裡面看
+function kidProg(src, id){ const k = kidsOf(src, id); return k.length ? [k.filter(x=>x['狀態']==='完成').length, k.length] : null; }
+function kidsBox(src, id){
+  const ks = kidsOf(src, id), dk = kDate(src), T = TODAY(), pr = kidProg(src, id);
+  const row = k => { const done = k['狀態']==='完成', d0 = k[dk];
+    return `<div class="row kidrow ${done?'done':''}"><button type="button" class="check ${done?'on':''}" data-act="kidck" data-src="${src}" data-id="${esc(k.ID)}" aria-label="完成"></button>
+      <div class="main tap" data-act="kidedit" data-src="${src}" data-id="${esc(k.ID)}"><div class="t">${esc(k['標題'])}</div><div class="m">${d0 ? esc((Math.abs(diff(d0,T))<=1 ? rel(diff(d0,T)) : nice(d0)+' 週'+WD[toD(d0).getDay()]) + (k['時間']?' '+k['時間']:'')) : '還沒排日期'}${isBlocked(k)?' · '+blockIcon(k)+' 等待中':''}</div></div></div>`; };
+  return `<div id="kidBox" class="kidbox"><div class="card-h" style="margin:0 0 2px"><h2 style="font-size:15px">小步驟</h2>${pr?`<span class="sub">${pr[0]} / ${pr[1]}</span>`:''}</div>
+    ${pr ? `<div class="bar" style="margin:4px 0 6px"><i style="width:${Math.round(pr[0]/pr[1]*100)}%"></i></div>` : `<div class="small muted" style="margin-bottom:6px">分好幾次做的話，拆成小步驟，每一步可以排在不同天</div>`}
+    ${ks.map(row).join('')}
+    <div class="f kidadd"><input id="kidT" placeholder="＋ 加一個步驟" enterkeyhint="done" autocomplete="off"><input id="kidD" type="date" aria-label="日期"><button type="button" class="btn solid" data-act="kidadd" data-src="${src}" data-id="${esc(id)}">加</button></div>
+    <div class="small muted" style="margin-top:4px">日期可以先不填，排好日期的步驟會出現在那天的清單</div></div>`;
+}
+function kidRefresh(src, id){ const b = $('#kidBox'); if (b) b.outerHTML = kidsBox(src, id); }
+function kidAdd(src, pid){
+  const t = ($('#kidT')||{}).value, d0 = ($('#kidD')||{}).value || ''; if (!t || !t.trim()) return $('#kidT') && $('#kidT').focus();
+  const p = (D[src]||[]).find(x=>x.ID===pid) || {}, o = {'標題':t.trim(), '父ID':pid, '狀態':'未開始'};
+  o[kDate(src)] = d0;
+  if (src==='工作事項') { o['類別'] = p['類別'] || ''; if ('優先度' in p) o['優先度'] = p['優先度']; }
+  else { o['類型'] = '待辦'; o['分類'] = p['分類'] || '個人'; o['優先度'] = p['優先度'] || '中'; }
+  run('saveRow', [src, o]); kidRefresh(src, pid); setTimeout(() => { const i = $('#kidT'); if (i) i.focus(); }, 60);
+}
+document.addEventListener('keydown', e => { if (e.target && e.target.id==='kidT' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); const b = $('[data-act="kidadd"]'); if (b) kidAdd(b.dataset.src, b.dataset.id); } });
+/* 勾完最後一個步驟 → 問要不要整件事也完成 */
+function kidAfterDone(src, kid){
+  const k = (D[src]||[]).find(x=>x.ID===kid), p = parentOf(src, k); if (!p || p['狀態']==='完成') return;
+  const pr = kidProg(src, p.ID); if (!pr || pr[0] < pr[1]) return;
+  setTimeout(() => ask('「' + esc(p['標題']) + '」的步驟都完成了 🎉', '要把整件事也標成完成嗎？', '整件完成').then(ok => { if (ok) run('completeTask', [p.ID, src], '完成！'); }), 350);
+}
 function taskRow(t, showDate, src){
   src = src || '待辦行程';
   const dk = src==='工作事項' ? '截止日' : '日期';
@@ -1950,9 +1989,11 @@ function taskRow(t, showDate, src){
   if (t['同行者']) meta.push('與 '+t['同行者']);
   if (t['重複'] && t['重複']!=='無') meta.push('↻ '+t['重複']+(t['重複結束'] ? '至 '+nice(t['重複結束']) : ''));
   const badge = isBlocked(t) ? `<span class="tag amber tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}">${blockIcon(t)} 等待中</span>` : !done && nEnd!==null && nEnd<0 && !t._virtual ? ppBtn(src, t.ID, -nEnd) : t['類型']==='重要日期' ? '<span class="tag amber">重要日期</span>' : t['類型']==='行程' ? '<span class="tag">行程</span>' : src==='工作事項' && st.tab!=='work' ? `<span class="tag" style="background:${tagColor('工作')}22;color:${tagColor('工作')}">工作</span>` : '';
+  const par = (src==='待辦行程'||src==='工作事項') ? parentOf(src, t) : null, kp = (src==='待辦行程'||src==='工作事項') && !t['父ID'] ? kidProg(src, t.ID) : null;
+  if (kp) meta.unshift('步驟 ' + kp[0] + '/' + kp[1]);
   return `<div class="row ${done?'done':''}">
     <button class="check ${done?'on':''}" data-act="${done?'reopen':'complete'}" data-src="${src}" data-id="${esc(t.ID)}" aria-label="完成"></button>
-    <div class="main tap" data-edit="${src}" data-id="${esc(t.ID)}"><div class="t">${esc(t['標題'])}</div><div class="m">${esc(meta.join(' · '))}</div></div>${badge}${priStars(t['優先度'])}</div>`;
+    <div class="main tap" data-edit="${src}" data-id="${esc(t.ID)}">${par?`<div class="kpar">${esc(par['標題'])} ›</div>`:''}<div class="t">${esc(t['標題'])}</div>${kp?`<div class="kbar"><i style="width:${Math.round(kp[0]/kp[1]*100)}%"></i></div>`:''}<div class="m">${esc(meta.join(' · '))}</div></div>${badge}${priStars(t['優先度'])}</div>`;
 }
 
 function habitStats(h){
@@ -2044,7 +2085,7 @@ function vTasks(){
   const all = (D['待辦行程']||[]).filter(t => (f==='全部' || t['類型']===f) && (ft==='全部' || tagOf(t['分類'])===ft) && (fp==='全部' || (t['優先度']||'中')===fp));
   const filt = `<div class="seg">${['全部',...CAT_TASK].map(x=>`<button class="${ft===x?'on':''}" data-act="tf" data-k="taskTag" data-v="${x}">${x!=='全部'?`<i class="dot" style="background:${tagColor(x)}"></i>`:'所有標籤'}${x!=='全部'?x:''}</button>`).join('')}</div>
   <div class="seg">${['全部','高','中','低'].map(x=>`<button class="${fp===x?'on':''}" data-act="tf" data-k="taskPri" data-v="${x}">${x==='全部'?'所有優先度':'優先度：'+x}</button>`).join('')}${ft!=='全部'||fp!=='全部'?'<button data-act="tf" data-k="clear" style="color:var(--red)">清除篩選</button>':''}</div>`;
-  const open = all.filter(t=>t['狀態']!=='完成').sort((a,b)=>String(a['日期']||'9999').localeCompare(String(b['日期']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
+  const open = all.filter(t=>t['狀態']!=='完成' && !kidHidden(t,'待辦行程')).sort((a,b)=>String(a['日期']||'9999').localeCompare(String(b['日期']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
   const groups = [['逾期',t=>t['日期']&&t['日期']<T],['今天',t=>t['日期']===T],['明天',t=>t['日期']===addDays(T,1)],
     ['這 7 天',t=>t['日期']>addDays(T,1)&&t['日期']<=addDays(T,7)],['之後',t=>t['日期']>addDays(T,7)]];
   const later = open.filter(t=>!t['日期']).sort((a,b)=>({'高':0,'中':1,'低':2}[a['優先度']]??1)-({'高':0,'中':1,'低':2}[b['優先度']]??1));
@@ -2782,7 +2823,7 @@ function vWork(){
 function workList(cat){
   const T = TODAY();
   const list = (D['工作事項']||[]).filter(t=>t['類別']===cat);
-  const open = list.filter(t=>t['狀態']!=='完成').sort((a,b)=>String(a['截止日']||'9999').localeCompare(String(b['截止日']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
+  const open = list.filter(t=>t['狀態']!=='完成' && !kidHidden(t,'工作事項')).sort((a,b)=>String(a['截止日']||'9999').localeCompare(String(b['截止日']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
   const groups = [['逾期',t=>t['截止日']&&t['截止日']<T],['今天',t=>t['截止日']===T],['明天',t=>t['截止日']===addDays(T,1)],
     ['這 7 天',t=>t['截止日']>addDays(T,1)&&t['截止日']<=addDays(T,7)],['之後',t=>t['截止日']>addDays(T,7)],['未排日期',t=>!t['截止日']]];
   const done = list.filter(t=>t['狀態']==='完成').sort((a,b)=>String(b['截止日']).localeCompare(String(a['截止日']))).slice(0,15);
@@ -5247,7 +5288,10 @@ function openForm(name, id, preset, after){
     } })());
   }).join('');
   const bkBtn = rec && (name==='待辦行程' || name==='工作事項') && rec['狀態']!=='完成' ? (isBlocked(rec) ? `<div class="bkbox tap" data-act="bkfollow" data-src="${name}" data-id="${esc(rec.ID)}" style="margin:-4px 0 12px">${blockIcon(rec)} <b>等待中</b>：${esc(rec['卡住原因']||rec['卡住類型']||'')}${rec['確認日']?' · '+esc(md(rec['確認日']))+' 再確認':''}</div>` : `<button type="button" class="btn" data-act="bkopen" data-src="${name}" data-id="${esc(rec.ID)}" style="margin:-4px 0 12px">🚧 卡住了？記下原因</button>`) : '';
-  openSheet(`<h2>${rec?'編輯':'新增'}${sc.name}</h2>${bkBtn}<form id="form" novalidate data-name="${name}" data-id="${esc(rec?rec[key]:'')}">${fields}
+  const isTask = name==='待辦行程' || name==='工作事項', parRec = isTask && rec ? parentOf(name, rec) : null;
+  const parLink = parRec ? `<button type="button" class="kparlink" data-act="kidparent" data-src="${name}" data-id="${esc(parRec.ID)}">屬於「${esc(parRec['標題'])}」 ›</button>` : '';
+  const kidHtml = isTask && rec && !rec['父ID'] ? kidsBox(name, rec.ID) : '';
+  openSheet(`<h2>${rec?'編輯':'新增'}${sc.name}</h2>${parLink}${bkBtn}${kidHtml}<form id="form" novalidate data-name="${name}" data-id="${esc(rec?rec[key]:'')}">${fields}
     <div class="actions">${rec?'<button type="button" class="del" data-act="delete">刪除</button>':''}<button class="save" type="submit">儲存</button></div></form>`);
   fillCats(); fillSubj(); applyVis();
   const first = $('#form input:not([readonly])'); if (first && !rec && first.type!=='date') setTimeout(()=>first.focus(), 260);
@@ -5389,8 +5433,15 @@ document.addEventListener('click', e => {
   if (d.act) {
     e.stopPropagation();
     const id = d.id;
-    if (d.act==='complete'){ el.classList.add('on'); el.closest('.row')?.classList.add('done'); run('completeTask',[id, d.src||'待辦行程'],'完成！'); }
+    if (d.act==='complete'){ const src0 = d.src||'待辦行程', open0 = kidsOf(src0, id).filter(k=>k['狀態']!=='完成');
+      if (open0.length) { ask('還有 ' + open0.length + ' 個小步驟沒做完', '要連小步驟一起標成完成嗎？', '一起完成').then(ok => { if (!ok) return; open0.forEach(k => run('completeTask', [k.ID, src0])); run('completeTask', [id, src0], '完成！'); }); return; }
+      el.classList.add('on'); el.closest('.row')?.classList.add('done'); run('completeTask',[id, src0],'完成！'); kidAfterDone(src0, id); }
     else if (d.act==='reopen') run('reopenTask',[id, d.src||'待辦行程'],'改回未完成…');
+    else if (d.act==='kidck') { const k = (D[d.src]||[]).find(x=>x.ID===id); if (!k) return; const done = k['狀態']==='完成';
+      run(done ? 'reopenTask' : 'completeTask', [id, d.src]); kidRefresh(d.src, k['父ID']); if (!done) kidAfterDone(d.src, id); }
+    else if (d.act==='kidadd') kidAdd(d.src, id);
+    else if (d.act==='kidedit') { const k = (D[d.src]||[]).find(x=>x.ID===id); const pid = k && k['父ID']; openForm(d.src, id, null, () => { if (pid) openForm(d.src, pid); }); }
+    else if (d.act==='kidparent') openForm(d.src, id);
     else if (d.act==='unit'){ const u=(D['授課進度']||[]).find(x=>x.ID===id); const on=!isOn(u['完成']); el.classList.toggle('on',on); run('saveRow',['授課進度',{ID:id,'完成':on,'實際日期':on?TODAY():''}], on?'單元完成！':'改回未完成…'); }
     else if (d.act==='qty' && lotsOf(id).length){ if (Number(d.delta) > 0) lotAddSheet(id); else { const ls = lotsOf(id).filter(lotLive); const l = ls.find(x=>x['狀態']==='使用中') || ls[0]; if (!l) return toast('已經沒有庫存了', 1400); lotFinish(l.ID); } }
     else if (d.act==='qty'){ const r=(D['收納']||[]).find(x=>x.ID===id); const n=Math.max(0, num(r['數量'])+Number(d.delta)); if (n===num(r['數量'])) return; run('adjustQty',[id, Number(d.delta)], '數量 '+n); }
@@ -5681,7 +5732,7 @@ document.addEventListener('click', e => {
     else if (d.act==='check'){ el.classList.toggle('on'); el.querySelector('.check')?.classList.toggle('on'); run('toggleCheckIn',[id, d.date||TODAY()],'打卡中…'); }
     else if (d.act==='pay'){ const s=(D['訂閱帳單']||[]).find(x=>x.ID===id); ask('已扣款？',`會記一筆「${esc(s['名稱'])} ${money(s['金額'])}」到記帳，並把下次扣款日往後推一期。`,'記帳').then(ok=>ok&&run('paySubscription',[id],'已記帳，更新下次扣款日…')); }
     else if (d.act==='finish') run('finishMedia',[id],'恭喜看完！');
-    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':'刪除後無法復原（試算表的版本記錄仍可找回）。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return run('deleteProject',[i],'刪除中…'); } (n==='旅遊' ? run('deleteTrip',[i],'刪除中…') : run('deleteRow',[n,i],'刪除中…')).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
+    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':(n==='待辦行程'||n==='工作事項')&&kidsOf(n,i).length?'裡面的 '+kidsOf(n,i).length+' 個小步驟也會一起刪除。':'刪除後無法復原（試算表的版本記錄仍可找回）。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return run('deleteProject',[i],'刪除中…'); } ((n==='待辦行程'||n==='工作事項') && kidsOf(n,i).length ? (kidsOf(n,i).forEach(k=>run('deleteRow',[n,k.ID])), run('deleteRow',[n,i],'刪除中…')) : n==='旅遊' ? run('deleteTrip',[i],'刪除中…') : run('deleteRow',[n,i],'刪除中…')).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
     else if (d.act==='ask-yes'||d.act==='ask-no'){ closeSheet(); askCb&&askCb(d.act==='ask-yes'); askCb=null; }
   }
 });
@@ -5786,6 +5837,11 @@ const Local = (() => {
   const T = ymd(new Date()), d = n => addDays(T, n), mo = T.slice(0,8);
   const db = {
     '待辦行程':[
+      {ID:'TK0',標題:'準備期末親師座談簡報',類型:'待辦',日期:d(4),時間:'',優先度:'高',狀態:'未開始',分類:'個人',重複:'無',備註:''},
+      {ID:'TK1',標題:'整理學生成績圖表',父ID:'TK0',類型:'待辦',日期:d(-1),時間:'',優先度:'高',狀態:'完成',分類:'個人',重複:'無',備註:''},
+      {ID:'TK2',標題:'挑班級活動照片',父ID:'TK0',類型:'待辦',日期:T,時間:'20:00',優先度:'高',狀態:'未開始',分類:'個人',重複:'無',備註:''},
+      {ID:'TK3',標題:'做簡報、排版',父ID:'TK0',類型:'待辦',日期:d(2),時間:'',優先度:'高',狀態:'未開始',分類:'個人',重複:'無',備註:''},
+      {ID:'TK4',標題:'印講義',父ID:'TK0',類型:'待辦',日期:'',時間:'',優先度:'高',狀態:'未開始',分類:'個人',重複:'無',備註:''},
       {ID:'T001',標題:'繳房租',類型:'待辦',日期:d(1),時間:'',優先度:'高',狀態:'未開始',分類:'財務',重複:'每月',備註:''},
       {ID:'T002',標題:'牙醫回診',類型:'行程',日期:d(3),時間:'14:30',優先度:'中',狀態:'未開始',分類:'健康',重複:'無',備註:'記得帶健保卡'},
       {ID:'T003',標題:'倒垃圾',類型:'待辦',日期:T,時間:'21:00',優先度:'低',狀態:'未開始',分類:'家務',重複:'每天',備註:''},
