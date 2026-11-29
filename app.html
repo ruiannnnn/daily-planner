@@ -168,6 +168,7 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
+.accsw{flex-wrap:nowrap;overflow-x:auto}.accsw button{flex:none}
 .kpar{font-size:12px;color:var(--muted);line-height:1.3;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbar{height:4px;border-radius:99px;background:var(--line);margin:5px 0 2px;max-width:160px;overflow:hidden}.kbar i{display:block;height:100%;background:var(--green);border-radius:99px}
 .kidbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
@@ -3249,6 +3250,20 @@ function shopQuick(){ const i = $('#shQuick'); if (!i) return; const v = i.value
   run('saveRow', ['購物清單', {'名稱':v, '清單':'補貨', '狀態':'待買', '建立時間':nowStr()}]); toast('加進清單了 ✓', 1000);
   setTimeout(() => { const n = $('#shQuick'); if (n) n.focus(); }, 60); }
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='shQuick' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); shopQuick(); } });
+function accRows(rs){ const seen = new Set(), out = [];
+  rs.forEach(r => { const k = accKey(r); if (seen.has(k)) return; seen.add(k); const g = rs.filter(x => accKey(x)===k);
+    if (g.length > 1) out.push(`<div class="row tap" data-act="accgroup" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['名稱'])} <span class="tag">${g.length} 組帳號</span></div><div class="m">${esc(g.map(accLabel).join(' · '))}</div></div><span class="muted">›</span></div>`);
+    else out.push(`<div class="row tap" data-act="accview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['帳號'], r['登入方式'] && r['登入方式']!=='帳號＋密碼' ? r['登入方式'] + ' 登入' : ''].filter(Boolean).join(' · '))}</div></div>${r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? '<span class="tag">🔐 雙重驗證</span>' : ''}</div>`); });
+  return out.join(''); }
+const accKey = r => String(r['名稱']||'').trim().toLowerCase();
+const accSibs = r => (D['帳號清單']||[]).filter(x => accKey(x)===accKey(r));
+const accLabel = r => r['帳號'] || (r['登入方式'] && r['登入方式']!=='帳號＋密碼' ? r['登入方式'] + ' 登入' : '') || String(r['備註']||'').split('\n')[0] || '（沒填帳號）';
+function accGroupView(id){
+  const r0 = (D['帳號清單']||[]).find(x=>x.ID===id); if (!r0) return; const sib = accSibs(r0);
+  openSheet(`<div class="small muted">${ACC_IC[r0['分類']||'其他']||'🔑'} ${esc(r0['分類']||'其他')}</div><h2 style="margin:2px 0 4px">${esc(r0['名稱'])}</h2><div class="small muted" style="margin-bottom:10px">${sib.length} 組帳號</div>
+    <section class="card" style="margin:0 0 12px">${sib.map(r => `<div class="row tap" data-act="accview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(accLabel(r))}</div><div class="m">${esc([r['登入方式'] && r['登入方式']!=='帳號＋密碼' && r['帳號'] ? r['登入方式'] + ' 登入' : '', String(r['備註']||'').split('\n')[0]].filter(Boolean).join(' · '))}</div></div>${r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? '<span class="tag">🔐</span>' : ''}<span class="muted">›</span></div>`).join('')}</section>
+    <div class="actions"><button type="button" class="save" data-act="accmore" data-id="${esc(id)}">＋ 再加一組帳號</button></div>`);
+}
 function vAccts(){
   const all = D['帳號清單']||[], q = (st.aq||'').trim().toLowerCase(), cat = st.acat || '全部';
   const list = all.filter(r => (cat==='全部' || (r['分類']||'其他')===cat) && (!q || ['名稱','帳號','網址','登入方式','備註','綁定付款'].some(k => String(r[k]||'').toLowerCase().includes(q))))
@@ -3258,19 +3273,22 @@ function vAccts(){
   return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>帳號清單</h1><span class="muted small">${all.length} 個</span></div>
     <div class="search">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}<input id="accSearch" type="search" placeholder="搜尋名稱、帳號、網址" value="${esc(st.aq||'')}"></div>
     ${cats.length>1 ? `<div class="seg">${['全部',...cats].map(x=>`<button class="${cat===x?'on':''}" data-act="acat" data-v="${x}">${x==='全部'?'全部':(ACC_IC[x]||'')+' '+x}</button>`).join('')}</div>` : ''}
-    ${groups.map(([c, rs]) => `<div class="group-h"><span>${ACC_IC[c]||''} ${c}</span><span>${rs.length}</span></div><section class="card">${rs.map(r => `<div class="row tap" data-act="accview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['帳號'], r['登入方式'] && r['登入方式']!=='帳號＋密碼' ? r['登入方式'] + ' 登入' : ''].filter(Boolean).join(' · '))}</div></div>${r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? '<span class="tag">🔐 雙重驗證</span>' : ''}</div>`).join('')}</section>`).join('')
+    ${groups.map(([c, rs]) => `<div class="group-h"><span>${ACC_IC[c]||''} ${c}</span><span>${rs.length}</span></div><section class="card">${accRows(rs)}</section>`).join('')
       || `<section class="card"><div class="empty">${all.length ? '找不到符合的帳號。' : '還沒有帳號，按右下角 + 新增。<br>建議完整密碼存在 iPhone「密碼」App，這裡只記提示。'}</div></section>`}
     <div class="small muted" style="text-align:center;margin:12px 0 4px;line-height:1.6">這裡只放提示，不放完整密碼。<br>完整密碼請存在 iPhone「密碼」App 或其他密碼管理工具。</div>`;
 }
 function accView(id){
   const r = (D['帳號清單']||[]).find(x=>x.ID===id); if (!r) return; const show = ACC_SHOW === id;
   const row = (k, v) => v ? `<div class="lrow"><span class="lk">${k}</span><div style="white-space:pre-wrap">${v}</div></div>` : '';
-  openSheet(`<div class="small muted">${ACC_IC[r['分類']||'其他']||'🔑'} ${esc(r['分類']||'其他')}</div><h2 style="margin:2px 0 12px">${esc(r['名稱'])}</h2>
+  const sib = accSibs(r);
+  openSheet(`<div class="small muted">${ACC_IC[r['分類']||'其他']||'🔑'} ${esc(r['分類']||'其他')}</div><h2 style="margin:2px 0 ${sib.length>1?6:12}px">${esc(r['名稱'])}</h2>
+    ${sib.length > 1 ? `<div class="chips accsw" style="margin-bottom:12px">${sib.map(x=>`<button type="button" data-act="accview" data-id="${esc(x.ID)}" class="${x.ID===id?'on':''}">${esc(accLabel(x).length>18 ? accLabel(x).slice(0,17)+'…' : accLabel(x))}</button>`).join('')}</div>` : ''}
     ${row('帳號', r['帳號'] ? `${esc(r['帳號'])} <button class="btn" data-act="acccopy" data-id="${esc(id)}" style="font-size:12px;padding:2px 10px;margin-left:6px">複製</button>` : '')}
     ${row('登入方式', esc(r['登入方式']||''))}
     ${r['密碼提示'] ? `<div class="lrow"><span class="lk">密碼提示</span><div><button class="acchint ${show?'on':''}" data-act="acchint" data-id="${esc(id)}">${show ? esc(r['密碼提示']) : '<i class="seal"></i><i class="seal"></i><i class="seal"></i>'}</button><div class="small muted">${show ? '10 秒後自動遮起來' : '點海豹顯示'}</div></div></div>` : ''}
     ${row('兩步驟驗證', esc(r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? r['兩步驟驗證'] : ''))}${row('綁定付款', esc(r['綁定付款']||''))}${row('備註', esc(r['備註']||''))}
-    <div class="actions">${r['網址'] ? `<a class="del" style="color:var(--ink);border-color:var(--line);text-align:center;text-decoration:none" href="${esc(/^https?:/i.test(r['網址']) ? r['網址'] : 'https://' + r['網址'])}" target="_blank" rel="noopener">打開網站 ↗</a>` : ''}<button type="button" class="save" data-edit="帳號清單" data-id="${esc(id)}">編輯</button></div>`);
+    <div class="actions">${r['網址'] ? `<a class="del" style="color:var(--ink);border-color:var(--line);text-align:center;text-decoration:none" href="${esc(/^https?:/i.test(r['網址']) ? r['網址'] : 'https://' + r['網址'])}" target="_blank" rel="noopener">打開網站 ↗</a>` : ''}<button type="button" class="save" data-edit="帳號清單" data-id="${esc(id)}">編輯</button></div>
+    <div style="text-align:center;margin-top:10px"><button type="button" class="small muted" data-act="accmore" data-id="${esc(id)}" style="text-decoration:underline">＋ 這個網站再加一組帳號</button></div>`);
 }
 /* ---------- 閱讀計時：開始／暫停／停止，存成閱讀紀錄 ---------- */
 const RT_KEY = 'readTimer';
@@ -5451,6 +5469,8 @@ document.addEventListener('click', e => {
     else if (d.act==='wcol') { st.wcol=d.v; render(); }
     else if (d.act==='acat') { st.acat = d.v; render(); }
     else if (d.act==='accview') { ACC_SHOW = null; accView(id); }
+    else if (d.act==='accgroup') accGroupView(id);
+    else if (d.act==='accmore') { const r = (D['帳號清單']||[]).find(x=>x.ID===id); if (!r) return; openForm('帳號清單', null, {'名稱':r['名稱'], '分類':r['分類']||'其他', '網址':r['網址']||'', '登入方式':r['登入方式']||'帳號＋密碼'}, () => { const n = accSibs(r).slice(-1)[0]; if (n) accGroupView(n.ID); }); setTimeout(() => { const i = $('#form [name="帳號"]'); if (i) i.focus(); }, 300); }
     else if (d.act==='acchint') { clearTimeout(ACC_T); ACC_SHOW = ACC_SHOW === id ? null : id; accView(id); if (ACC_SHOW) ACC_T = setTimeout(() => { if (ACC_SHOW === id) { ACC_SHOW = null; if ($('#sheet').classList.contains('show') && $('.acchint')) accView(id); } }, 10000); }
     else if (d.act==='acccopy') { const r = (D['帳號清單']||[]).find(x=>x.ID===id); if (r) { const ta = document.createElement('textarea'); ta.value = r['帳號']; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已複製帳號 ✓', 1200); } catch(e) {} ta.remove(); } }
     else if (d.act==='cover-pick') { COVER_FOR = id; }
@@ -5912,7 +5932,7 @@ const Local = (() => {
     '單字本':[{ID:'W1',單字:'meticulous',意思:'一絲不苟的；非常仔細的',例句:'She kept meticulous notes of every experiment.',頁數:'42',紀錄ID:'R006',次數:2,建立時間:d(-6)+' 21:10',最後查詢:d(-1)+' 22:05'},
       {ID:'W2',單字:'linger',意思:'逗留；徘徊',例句:'The smell of coffee lingered in the hallway.',頁數:'57',紀錄ID:'R006',次數:1,建立時間:d(-3)+' 21:40',最後查詢:d(-3)+' 21:40'},
       {ID:'W3',單字:'reluctant',意思:'不情願的',例句:'',頁數:'',紀錄ID:'R001,R006',次數:3,建立時間:d(-20)+' 20:00',最後查詢:d(-2)+' 22:30'}],
-    '帳號清單':[{ID:'AC1',名稱:'國泰網銀',分類:'銀行金融',網址:'cathaybk.com.tw',帳號:'A12****789',登入方式:'帳號＋密碼',密碼提示:'R***8',兩步驟驗證:'簡訊',綁定付款:'',備註:''},{ID:'AC2',名稱:'蝦皮',分類:'購物',網址:'shopee.tw',帳號:'ruian@example.com',登入方式:'Google',密碼提示:'',兩步驟驗證:'沒有',綁定付款:'國泰信用卡',備註:''},{ID:'AC3',名稱:'學校信箱',分類:'學校工作',網址:'',帳號:'teacher01',登入方式:'帳號＋密碼',密碼提示:'學號＋舊家門牌',兩步驟驗證:'驗證器 App',綁定付款:'',備註:'每半年要換密碼'}],
+    '帳號清單':[{ID:'AC9',名稱:'Gmail',分類:'社群',網址:'mail.google.com',帳號:'ruian.home@gmail.com',登入方式:'帳號＋密碼',密碼提示:'R***6',兩步驟驗證:'驗證器 App',備註:'私人'},{ID:'AC10',名稱:'Gmail',分類:'社群',網址:'mail.google.com',帳號:'teacher.ruian@gmail.com',登入方式:'帳號＋密碼',密碼提示:'T***0',兩步驟驗證:'簡訊',備註:'學校、家長聯絡用'},{ID:'AC1',名稱:'國泰網銀',分類:'銀行金融',網址:'cathaybk.com.tw',帳號:'A12****789',登入方式:'帳號＋密碼',密碼提示:'R***8',兩步驟驗證:'簡訊',綁定付款:'',備註:''},{ID:'AC2',名稱:'蝦皮',分類:'購物',網址:'shopee.tw',帳號:'ruian@example.com',登入方式:'Google',密碼提示:'',兩步驟驗證:'沒有',綁定付款:'國泰信用卡',備註:''},{ID:'AC3',名稱:'學校信箱',分類:'學校工作',網址:'',帳號:'teacher01',登入方式:'帳號＋密碼',密碼提示:'學號＋舊家門牌',兩步驟驗證:'驗證器 App',綁定付款:'',備註:'每半年要換密碼'}],
     '追星紀錄':[
       {ID:'E1',日期:d(16),時間:'19:30',活動名稱:'冬季巡迴演唱會 台北站',演出者:'喜歡的樂團',地點:'台北小巨蛋',筆記:'票價 3,800（B 區 12 排）\n記得帶手燈和行動電源'},
       {ID:'E2',日期:d(-25),時間:'19:00',活動名稱:'十週年紀念演唱會',演出者:'喜歡的樂團',地點:'高雄巨蛋',筆記:'票價 2,800\n歌單：\n1. 開場曲\n2. 成名曲\n安可唱了三首！'},
