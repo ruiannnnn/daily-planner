@@ -24,7 +24,7 @@
 </head>
 <body>
 <div id="sa"></div>
-<div id="loading"><div><img src="apple-touch-icon.png" alt="">翻開手帳中…<div style="font-size:11px;opacity:.5;margin-top:6px;text-align:center">v4</div></div></div>
+<div id="loading"><div><img src="apple-touch-icon.png" alt="">翻開手帳中…<div style="font-size:11px;opacity:.5;margin-top:6px;text-align:center">v5</div></div></div>
 <div id="msg"><h1>Daily Planner</h1>還沒有設定網址。請在 Apps Script 編輯器執行 <b>setupKey</b>，把執行記錄裡「#u=…&amp;k=…」那段接在這個網頁網址後面再打開，然後再加入主畫面。</div>
 <script>
   // 網址片段格式：#u=<Apps Script 部署網址>&k=<密碼>
@@ -37,12 +37,26 @@
       else { u = localStorage.getItem('dp_u'); k = localStorage.getItem('dp_k'); }
     } catch (e) {}
     if (!u || !k) { document.getElementById('loading').style.display = 'none'; document.getElementById('msg').style.display = 'block'; return; }
-    var f = document.createElement('iframe');
+    var f = document.createElement('iframe'), gasUrl = u + (u.indexOf('?') < 0 ? '?' : '&') + 'k=' + encodeURIComponent(k), offline = false, alive = false;
     f.id = 'app';
-    f.src = u + (u.indexOf('?') < 0 ? '?' : '&') + 'k=' + encodeURIComponent(k);
     f.allow = 'clipboard-write; geolocation';
     f.onload = function () { setTimeout(function () { document.getElementById('loading').style.display = 'none'; }, 300); };
+    // 沒網路：改開存在手機裡的離線版（改的內容會排隊，有網路再同步）
+    function goOffline() { if (offline) return; offline = true; f.src = 'app.html#offline'; }
+    function goOnline() { offline = false; alive = false; document.getElementById('loading').style.display = ''; f.src = gasUrl; setTimeout(checkAlive, 15000); }
+    function checkAlive() { if (!alive && !offline && !navigator.onLine) goOffline(); }
+    if (navigator.onLine === false) goOffline(); else { f.src = gasUrl; setTimeout(checkAlive, 15000); }
     document.body.appendChild(f);
+    window.addEventListener('offline', function () { setTimeout(function () { if (!alive && !offline) goOffline(); }, 3000); });
+
+    // 讓手機存一份網站（離線也能打開），有網路時順便更新
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+      window.addEventListener('load', function () { setTimeout(function () { if (navigator.onLine) { fetch('app.html', { cache: 'no-cache' }).catch(function () {}); fetch('camera.js', { cache: 'no-cache' }).catch(function () {}); } }, 8000); });
+    }
+    // 待同步的修改（存在外殼這一層，不會被清掉）
+    function qLoad() { try { return JSON.parse(localStorage.getItem('dp_queue') || '[]'); } catch (e) { return []; } }
+    function qSave(q) { try { localStorage.setItem('dp_queue', JSON.stringify(q)); } catch (e) {} }
 
     // 不讓整個畫面被放大（相機修圖畫面自己處理兩指縮放）
     document.addEventListener('gesturestart', function (e) { if (!(e.target.closest && e.target.closest('#dpcam'))) e.preventDefault(); });
@@ -53,7 +67,12 @@
 
     // 幫網站保存一份資料快取：下次打開先顯示上次的內容，不用等伺服器
     window.addEventListener('message', function (e) {
-      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin) || !e.data || !e.data.dp) return;
+      if (!(/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(e.origin) || e.origin === location.origin) || !e.data || !e.data.dp) return;
+      if (e.data.dp === 'hello') alive = true;
+      if (e.data.dp === 'qadd') { var q = qLoad(); q.push(e.data.item); qSave(q); return; }
+      if (e.data.dp === 'qget') { try { e.source.postMessage({ dp: 'q', items: qLoad() }, e.origin); } catch (err) {} return; }
+      if (e.data.dp === 'qshift') { var q2 = qLoad(); q2.shift(); qSave(q2); return; }
+      if (e.data.dp === 'goonline') { goOnline(); return; }
       if (e.data.dp === 'save' && typeof e.data.data === 'string') { try { localStorage.setItem('dp_cache', e.data.data); } catch (err) {} }
       else if (e.data.dp === 'hello') { try { e.source.postMessage({ dp: 'hi', cam: 1 }, e.origin); } catch (err) {} }
       else if (e.data.dp === 'camera') {
