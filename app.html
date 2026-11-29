@@ -165,6 +165,8 @@ svg.spark{width:100%;height:70px;display:block}
 #offBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;background:#8C8475;color:#FFFCF6;font-size:12.5px;padding:4px 12px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}
 #offBar.ok{background:#6E9A7A}
 body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
+.acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
+.acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .rtbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 12px}
 .rtbig{font-family:var(--serif);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 #rtBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;gap:4px;background:#3E3A39;color:#FFFCF6;border-radius:99px;padding:5px 6px 5px 14px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:calc(100vw - 110px)}
@@ -1153,6 +1155,7 @@ const WISH_COLOR = {'餐廳':'#D9734E','咖啡廳':'#A0785A','甜點':'#E08AA8',
 const TRANS_TYPES = ['—','地鐵','公車','火車／高鐵','計程車','步行','開車','船','飛機','其他'];
 const TRANS_COLOR = {'地鐵':'#B9DAA5','公車':'#F6D27A','火車／高鐵':'#A8D3E6','計程車':'#F6D27A','步行':'#F2A497','開車':'#A8D3E6','船':'#A8D3E6','飛機':'#F2A497','其他':'#E4DCD2'};
 const REMIND_OPTS = ['準時','10 分鐘前','30 分鐘前','1 小時前','1 天前'];
+const ACC_CATS = ['銀行金融','購物','社群','學校工作','政府','影音訂閱','遊戲','其他'];
 const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','音樂劇','舞台劇','其他'];
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
@@ -1493,6 +1496,16 @@ const SCHEMA = {
     {k:'心得',t:'area',big:1},
     {k:'開始日',t:'date'},
     {k:'完成日',t:'date'}]},
+  '帳號清單':{name:'帳號', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：國泰網銀、蝦皮、學校信箱'},
+    {k:'分類',t:'chips',o:ACC_CATS,d:'其他'},
+    {k:'網址',t:'url',ph:'https://…（可不填）'},
+    {k:'帳號',t:'text',ph:'Email、手機或使用者名稱'},
+    {k:'登入方式',t:'chips',o:['帳號＋密碼','Google','Apple','Facebook','LINE','手機簡訊','其他'],d:'帳號＋密碼'},
+    {k:'密碼提示',t:'text',ph:'只打遮過的，例如 1***5，或「小狗名字＋生日」'},
+    {k:'兩步驟驗證',t:'chips',o:['沒有','簡訊','驗證器 App','Email','安全金鑰'],d:'沒有'},
+    {k:'綁定付款',t:'text',ph:'例如：國泰信用卡、LINE Pay（可不填）'},
+    {k:'備註',t:'area'}]},
   '閱讀紀錄':{name:'閱讀時間', label:'日期', fields:[
     {k:'紀錄ID',t:'hidden'},
     {k:'日期',t:'date',d:()=>TODAY()},
@@ -1624,6 +1637,7 @@ const MORE = [
   ['健康紀錄','健康紀錄','<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
   ['訂閱帳單','訂閱帳單','<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 9.5h16M8 3v4M16 3v4"/>'],
   ['物品證件','物品證件','<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'],
+  ['帳號清單','帳號清單','<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>'],
   ['紀錄區','紀錄區','<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>'],
   ['預算分類','預算設定','<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 5.5"/>']
 ];
@@ -2111,6 +2125,7 @@ function vMore(){
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
   if (st.more==='衣櫃') return vWardrobe();
+  if (st.more==='帳號清單') return vAccts();
   if (st.more==='美甲紀錄') return vNails();
   if (st.more==='追星紀錄') return vStars();
   if (st.more==='韋基百科') return vWiki();
@@ -2135,6 +2150,7 @@ function vMore(){
     '追星紀錄': (()=>{const all=D['追星紀錄']||[], y=TODAY().slice(0,4), up=all.filter(r=>r['日期']>=TODAY()).length; return up? up+' 場即將到來' : '今年 '+all.filter(r=>String(r['日期']).startsWith(y)).length+' 場';})(),
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
+    '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})()
   };
@@ -3105,6 +3121,32 @@ function showFill(r){
 async function showPosterUpload(id, url){
   try { const d = await call('getRemoteImage', url); if (!d) return toast('海報抓不下來，可以自己上傳', 2500);
     await uploadShowPhotos(id, [dataToFile(d, 'poster.jpg')]); } catch(e) {}
+}
+/* ---------- 帳號清單：只記提示，不存完整密碼 ---------- */
+const ACC_IC = {'銀行金融':'🏦','購物':'🛍️','社群':'💬','學校工作':'🏫','政府':'🏛️','影音訂閱':'🎬','遊戲':'🎮','其他':'🔑'};
+let ACC_SHOW = null, ACC_T = null;
+function vAccts(){
+  const all = D['帳號清單']||[], q = (st.aq||'').trim().toLowerCase(), cat = st.acat || '全部';
+  const list = all.filter(r => (cat==='全部' || (r['分類']||'其他')===cat) && (!q || ['名稱','帳號','網址','登入方式','備註','綁定付款'].some(k => String(r[k]||'').toLowerCase().includes(q))))
+    .sort((a,b) => String(a['名稱']).localeCompare(String(b['名稱']), 'zh-Hant'));
+  const cats = ACC_CATS.filter(c => all.some(r => (r['分類']||'其他')===c));
+  const groups = (cat==='全部' ? cats : [cat]).map(c => [c, list.filter(r => (r['分類']||'其他')===c)]).filter(g => g[1].length);
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>帳號清單</h1><span class="muted small">${all.length} 個</span></div>
+    <div class="search">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}<input id="accSearch" type="search" placeholder="搜尋名稱、帳號、網址" value="${esc(st.aq||'')}"></div>
+    ${cats.length>1 ? `<div class="seg">${['全部',...cats].map(x=>`<button class="${cat===x?'on':''}" data-act="acat" data-v="${x}">${x==='全部'?'全部':(ACC_IC[x]||'')+' '+x}</button>`).join('')}</div>` : ''}
+    ${groups.map(([c, rs]) => `<div class="group-h"><span>${ACC_IC[c]||''} ${c}</span><span>${rs.length}</span></div><section class="card">${rs.map(r => `<div class="row tap" data-act="accview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['帳號'], r['登入方式'] && r['登入方式']!=='帳號＋密碼' ? r['登入方式'] + ' 登入' : ''].filter(Boolean).join(' · '))}</div></div>${r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? '<span class="tag">🔐 雙重驗證</span>' : ''}</div>`).join('')}</section>`).join('')
+      || `<section class="card"><div class="empty">${all.length ? '找不到符合的帳號。' : '還沒有帳號，按右下角 + 新增。<br>建議完整密碼存在 iPhone「密碼」App，這裡只記提示。'}</div></section>`}
+    <div class="small muted" style="text-align:center;margin:12px 0 4px;line-height:1.6">這裡只放提示，不放完整密碼。<br>完整密碼請存在 iPhone「密碼」App 或其他密碼管理工具。</div>`;
+}
+function accView(id){
+  const r = (D['帳號清單']||[]).find(x=>x.ID===id); if (!r) return; const show = ACC_SHOW === id;
+  const row = (k, v) => v ? `<div class="lrow"><span class="lk">${k}</span><div style="white-space:pre-wrap">${v}</div></div>` : '';
+  openSheet(`<div class="small muted">${ACC_IC[r['分類']||'其他']||'🔑'} ${esc(r['分類']||'其他')}</div><h2 style="margin:2px 0 12px">${esc(r['名稱'])}</h2>
+    ${row('帳號', r['帳號'] ? `${esc(r['帳號'])} <button class="btn" data-act="acccopy" data-id="${esc(id)}" style="font-size:12px;padding:2px 10px;margin-left:6px">複製</button>` : '')}
+    ${row('登入方式', esc(r['登入方式']||''))}
+    ${r['密碼提示'] ? `<div class="lrow"><span class="lk">密碼提示</span><div><button class="acchint ${show?'on':''}" data-act="acchint" data-id="${esc(id)}">${show ? esc(r['密碼提示']) : '<i class="seal"></i><i class="seal"></i><i class="seal"></i>'}</button><div class="small muted">${show ? '10 秒後自動遮起來' : '點海豹顯示'}</div></div></div>` : ''}
+    ${row('兩步驟驗證', esc(r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? r['兩步驟驗證'] : ''))}${row('綁定付款', esc(r['綁定付款']||''))}${row('備註', esc(r['備註']||''))}
+    <div class="actions">${r['網址'] ? `<a class="del" style="color:var(--ink);border-color:var(--line);text-align:center;text-decoration:none" href="${esc(/^https?:/i.test(r['網址']) ? r['網址'] : 'https://' + r['網址'])}" target="_blank" rel="noopener">打開網站 ↗</a>` : ''}<button type="button" class="save" data-edit="帳號清單" data-id="${esc(id)}">編輯</button></div>`);
 }
 /* ---------- 閱讀計時：開始／暫停／停止，存成閱讀紀錄 ---------- */
 const RT_KEY = 'readTimer';
@@ -5083,6 +5125,8 @@ function readForm(form){
   if (name==='收納') o['更新時間'] = nowStr();
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name==='帳號清單') { if (!form.dataset.id) o['建立時間'] = nowStr();
+    const h = String(o['密碼提示']||''); if (h.length >= 4 && !/[*＊•·?？_＿]|提示|＋|\+|名字|生日|舊|跟|同|一樣/.test(h) && !confirm('「密碼提示」看起來像完整密碼。\n\n建議只打遮過的版本（例如 1***5）或一句提示。\n\n確定要這樣存嗎？')) return null; }
   if (o['考卷連結'] && !/^https?:\/{2}/i.test(o['考卷連結'])) o['考卷連結'] = 'https:\/\/' + o['考卷連結'];
   if (name==='上課紀錄' && o['班級']!=='國三班') { if (!o['地理'] && !o['歷史'] && !o['公民']) { toast('地理、歷史、公民至少填一科', 2000); return null; } o['科目'] = '社會'; o['上課內容'] = ''; }
   if (name==='授課進度') o['實際日期'] = o['完成'] ? (o['實際日期'] || TODAY()) : '';
@@ -5173,6 +5217,10 @@ document.addEventListener('click', e => {
     else if (d.act==='wtab') { st.wd=d.v; render(); }
     else if (d.act==='wcat') { st.wcat=d.v; st.wcol='全部'; render(); }
     else if (d.act==='wcol') { st.wcol=d.v; render(); }
+    else if (d.act==='acat') { st.acat = d.v; render(); }
+    else if (d.act==='accview') { ACC_SHOW = null; accView(id); }
+    else if (d.act==='acchint') { clearTimeout(ACC_T); ACC_SHOW = ACC_SHOW === id ? null : id; accView(id); if (ACC_SHOW) ACC_T = setTimeout(() => { if (ACC_SHOW === id) { ACC_SHOW = null; if ($('#sheet').classList.contains('show') && $('.acchint')) accView(id); } }, 10000); }
+    else if (d.act==='acccopy') { const r = (D['帳號清單']||[]).find(x=>x.ID===id); if (r) { const ta = document.createElement('textarea'); ta.value = r['帳號']; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已複製帳號 ✓', 1200); } catch(e) {} ta.remove(); } }
     else if (d.act==='cover-pick') { COVER_FOR = id; }
     else if (d.act==='cover-form') { COVER_FOR = '#form'; }
     else if (d.act==='rtstart') rtStart(id);
@@ -5502,6 +5550,7 @@ async function applyCover(target, f){
     if (target === '#form') { mSet('封面', d, true); const im = $('#mlookCover'); if (im) { im.src = d; im.style.display = ''; } const m = $('#mlookMsg'); if (m) m.textContent = '封面換好了，按儲存才會存起來'; }
     else { run('saveRow', ['觀影閱讀', {ID: target, '封面': d}]); toast('封面換好了 ✓', 1200); if ($('#sheet').classList.contains('show')) setTimeout(() => viewRecord(target), 50); }
   } catch(err) { toast(String(err && err.message || err), 2500); } }
+document.addEventListener('input', e => { if (e.target && e.target.id === 'accSearch') { st.aq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#accSearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch(_){} } } });
 $('#ophInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (OUP && files.length) { const o = OUP; OUP = null; uploadOutfitPhotos(o, files); } };
 $('#camInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (CAMW && files.length) { const w = CAMW; CAMW = null; uploadWardPhotos(w, files); } };
 $('#photoInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (SUP) { const x = SUP; SUP = null; uploadShowPhotos(x, files); } else if (NUP) { const n = NUP; NUP = null; uploadNailPhotos(n, files); } else if (WUP) { const w = WUP; WUP = null; uploadWardPhotos(w, files); } else if (TUP) { const t = TUP; TUP = null; uploadTripPhotos(t.tid, t.day, files); } else if (UPLOAD_EVENT) uploadPhotos(UPLOAD_EVENT, files); };
@@ -5600,6 +5649,7 @@ const Local = (() => {
       {ID:'K5',物品:'OK 繃',區域:'客廳',位置:'藥箱（書櫃下層）',類別:'藥品',慣用規格:'3M 綜合型',數量:12,單位:'片',安全庫存:10,備註:'',更新時間:d(-8)+' 21:00'},
       {ID:'K6',物品:'白板筆',區域:'書房',位置:'書桌第一個抽屜',類別:'文具',慣用規格:'SKB 黑/紅/藍',數量:3,單位:'支',安全庫存:4,備註:'學校用',更新時間:d(-2)+' 07:30'}],
     '閱讀紀錄':[],
+    '帳號清單':[{ID:'AC1',名稱:'國泰網銀',分類:'銀行金融',網址:'cathaybk.com.tw',帳號:'A12****789',登入方式:'帳號＋密碼',密碼提示:'R***8',兩步驟驗證:'簡訊',綁定付款:'',備註:''},{ID:'AC2',名稱:'蝦皮',分類:'購物',網址:'shopee.tw',帳號:'ruian@example.com',登入方式:'Google',密碼提示:'',兩步驟驗證:'沒有',綁定付款:'國泰信用卡',備註:''},{ID:'AC3',名稱:'學校信箱',分類:'學校工作',網址:'',帳號:'teacher01',登入方式:'帳號＋密碼',密碼提示:'學號＋舊家門牌',兩步驟驗證:'驗證器 App',綁定付款:'',備註:'每半年要換密碼'}],
     '追星紀錄':[
       {ID:'E1',日期:d(16),時間:'19:30',活動名稱:'冬季巡迴演唱會 台北站',演出者:'喜歡的樂團',地點:'台北小巨蛋',筆記:'票價 3,800（B 區 12 排）\n記得帶手燈和行動電源'},
       {ID:'E2',日期:d(-25),時間:'19:00',活動名稱:'十週年紀念演唱會',演出者:'喜歡的樂團',地點:'高雄巨蛋',筆記:'票價 2,800\n歌單：\n1. 開場曲\n2. 成名曲\n安可唱了三首！'},
