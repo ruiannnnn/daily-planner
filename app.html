@@ -5369,7 +5369,7 @@ function readForm(form){
   if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
     if (/已買|不買了/.test(o['狀態']||'') && (!old || old['狀態']!==o['狀態'])) o['完成時間'] = nowStr(); else if (!/已買|不買了/.test(o['狀態']||'')) o['完成時間'] = ''; }
   if (name==='帳號清單') { if (!form.dataset.id) o['建立時間'] = nowStr();
-    const h = String(o['密碼提示']||''); if (h.length >= 4 && !/^[\u3400-\u9fff\uf900-\ufaff\u3000-\u303f\uff00-\uffef\s]+$/.test(h) && !/[*＊•·?？_＿]|提示|＋|\+|名字|生日|舊|跟|同|一樣/.test(h) && !confirm('「密碼提示」看起來像完整密碼。\n\n建議只打遮過的版本（例如 1***5）或一句提示。\n\n確定要這樣存嗎？')) return null; }
+    const h = String(o['密碼提示']||''); if (h.length >= 4 && !/[\u3400-\u9fff\uf900-\ufaff]/.test(h) && !/[*＊•·?？_＿]|提示|＋|\+|名字|生日|舊|跟|同|一樣/.test(h) && !confirm('「密碼提示」看起來像完整密碼。\n\n建議只打遮過的版本（例如 1***5）或一句提示。\n\n確定要這樣存嗎？')) return null; }
   if (o['考卷連結'] && !/^https?:\/{2}/i.test(o['考卷連結'])) o['考卷連結'] = 'https:\/\/' + o['考卷連結'];
   if (name==='上課紀錄' && o['班級']!=='國三班') { if (!o['地理'] && !o['歷史'] && !o['公民']) { toast('地理、歷史、公民至少填一科', 2000); return null; } o['科目'] = '社會'; o['上課內容'] = ''; }
   if (name==='授課進度') o['實際日期'] = o['完成'] ? (o['實際日期'] || TODAY()) : '';
