@@ -167,6 +167,17 @@ svg.spark{width:100%;height:70px;display:block}
 body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
+.wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
+.wn{display:inline-block;margin-left:8px;font-size:11.5px;padding:1px 7px;border-radius:99px;background:var(--red-soft,#F6DCD6);color:var(--red,#B5605A);vertical-align:2px}
+.wex{font-size:12.5px;color:var(--muted);font-style:italic;font-family:Georgia,serif;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whit{background:#FFF4D9;border:1px solid #EBD9A6;border-radius:12px;padding:9px 12px;margin:-4px 0 12px;font-size:13.5px;line-height:1.5}
+.wsim{margin:-6px 0 12px;display:flex;flex-wrap:wrap;gap:4px 10px;line-height:1.5}.wsim b{font-family:Georgia,serif}
+.wentry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px}
+.wlc{flex-wrap:nowrap;overflow-x:auto}.wlc button{flex:none}
+body #rtBar{left:max(14px,calc(50% - 242px));transform:none;max-width:calc(100vw - 100px)}
+body #rtBar .rtb-main span{max-width:min(110px,calc(100vw - 330px))}
+body #rtBar{padding-left:12px}
+#rtBar .rtw{width:auto;padding:0 9px;border-radius:99px;font-size:12.5px;background:rgba(255,255,255,.14)}
 .rtbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 12px}
 .rtbig{font-family:var(--serif);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
 #rtBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;gap:4px;background:#3E3A39;color:#FFFCF6;border-radius:99px;padding:5px 6px 5px 14px;box-shadow:0 6px 18px rgba(0,0,0,.25);max-width:calc(100vw - 110px)}
@@ -3042,7 +3053,7 @@ function vRecords(){
   const unit = book ? '本' : '部', verb = book ? '讀' : '看';
   const labels = {'全部':'全部','進行中':book?'閱讀中':'觀看中','想看':book?'想讀':'想看','已完成':book?'讀完':'看完'};
   return `<button class="back" data-more="">‹ 更多</button><div class="big-seg"><h1>紀錄區</h1>${REC_TYPES.map(x=>`<button class="${k===x?'on':''}" data-rk="${x}">${x}</button>`).join('')}</div>
-  ${book ? readStats() : ''}
+  ${book ? readStats() + wordEntry() : ''}
   <section class="card"><div class="stats"><div><div class="l">${y} 年${verb}完</div><div class="v">${yearDone} ${unit}</div></div>
     <div><div class="l">${labels['進行中']}</div><div class="v">${all.filter(r=>r['狀態']==='進行中').length} ${unit}</div></div>
     <div><div class="l">${labels['想看']}清單</div><div class="v">${all.filter(r=>r['狀態']==='想看').length} ${unit}</div></div></div></section>
@@ -3173,7 +3184,7 @@ function rtBar(){
   if (!t) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'rtBar'; document.body.appendChild(b); }
   const r = (D['觀影閱讀']||[]).find(x=>x.ID===t.id);
-  b.innerHTML = `<button class="rtb-main" data-rec="${esc(t.id)}">📖 <span>${esc(r ? r['名稱'] : '閱讀中')}</span><b id="rtBarT">${rtFmt(rtMs(t))}</b></button><button data-act="rtpause" aria-label="${t.paused?'繼續':'暫停'}">${t.paused ? '▶' : '⏸'}</button><button data-act="rtstop" aria-label="停止">⏹</button>`;
+  b.innerHTML = `<button class="rtb-main" data-rec="${esc(t.id)}">📖 <span>${esc(r ? r['名稱'] : '閱讀中')}</span><b id="rtBarT">${rtFmt(rtMs(t))}</b></button><button data-act="wadd" data-id="${esc(t.id)}" class="rtw" aria-label="記單字">＋字</button><button data-act="rtpause" aria-label="${t.paused?'繼續':'暫停'}">${t.paused ? '▶' : '⏸'}</button><button data-act="rtstop" aria-label="停止">⏹</button>`;
   b.classList.toggle('paused', !!t.paused);
 }
 setInterval(() => { const t = rtGet(); if (!t) return; const v = rtFmt(rtMs(t)); const a = $('#rtBarT'); if (a) a.textContent = v; const n = $('#rtNow'); if (n && !t.paused) n.textContent = v; }, 1000);
@@ -3204,6 +3215,88 @@ function rtAddSheet(id){
     <div class="f"><label>備註（可不填）</label><input id="raNote"></div>
     <div class="actions"><button type="button" class="save" data-act="rasave" data-id="${esc(id)}">儲存</button></div>`);
 }
+/* ---------- 單字本：讀原文書時查的生字 ---------- */
+const words = () => D['單字本']||[];
+const wKey = w => String(w||'').trim().toLowerCase().replace(/[’']/g,"'").replace(/^[^a-z]+|[^a-z]+$/g,'');
+const wBooks = w => String(w['紀錄ID']||'').split(',').map(x=>x.trim()).filter(Boolean);
+const bookName = id => ((D['觀影閱讀']||[]).find(x=>x.ID===id)||{})['名稱'] || '';
+const wCount = w => Math.max(1, num(w['次數']));
+function wFind(word){ const k = wKey(word); return k ? words().find(w => wKey(w['單字'])===k) : null; }
+/* 長得像的字：同字根（前 5 個字母一樣，或一個包含另一個） */
+function wSimilar(word, exceptId){ const k = wKey(word); if (k.length < 4) return [];
+  return words().filter(w => { const o = wKey(w['單字']); if (!o || o===k || w.ID===exceptId) return false;
+    return (o.length >= 4 && (k.startsWith(o) || o.startsWith(k))) || (k.length >= 6 && o.length >= 6 && o.slice(0,5)===k.slice(0,5)); }).slice(0,4); }
+function wordRow(w, showBook){
+  const n = wCount(w), bs = wBooks(w);
+  return `<div class="row tap wrow" data-act="wedit" data-id="${esc(w.ID)}"><div class="main"><div class="t"><b class="wd">${esc(w['單字'])}</b>${n>1?`<span class="wn">查過 ${n} 次</span>`:''}</div>
+    <div class="m">${esc(w['意思']||'—')}</div>${w['例句']?`<div class="wex">${esc(String(w['例句']).split('\n')[0])}</div>`:''}
+    ${showBook && bs.length ? `<div class="m small">📖 ${bs.map(b=>esc(bookName(b))).filter(Boolean).join('、')}${w['頁數']?' · p.'+esc(w['頁數']):''}</div>` : (!showBook && w['頁數'] ? `<div class="m small">p.${esc(w['頁數'])}</div>` : '')}</div></div>`;
+}
+function wordBlock(r){
+  const list = words().filter(w => wBooks(w).includes(r.ID)).sort((a,b)=>String(b['最後查詢']||b['建立時間']).localeCompare(String(a['最後查詢']||a['建立時間'])));
+  return `<div class="rtbox"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><div class="small muted">這本書的生字</div><div class="rtbig" style="font-size:20px">${list.length} 個</div></div>
+    <button class="btn solid" data-act="wadd" data-id="${esc(r.ID)}">＋ 記單字</button></div>
+    ${list.length ? `<div style="margin-top:6px">${list.slice(0,5).map(w=>wordRow(w)).join('')}</div>${list.length>5?`<div style="text-align:right;margin-top:4px"><button class="small muted" data-act="wlist" data-id="${esc(r.ID)}" style="text-decoration:underline">看全部 ${list.length} 個 ›</button></div>`:''}` : ''}</div>`;
+}
+let WDS = { back:null, auto:'', tm:null };
+function wordSheet(bookId, wid){
+  const w = wid ? words().find(x=>x.ID===wid) : null, books = (D['觀影閱讀']||[]).filter(r=>normRT(r['類型'])==='書籍').sort((a,b)=>(a['狀態']==='進行中'?0:1)-(b['狀態']==='進行中'?0:1));
+  const bid = bookId || (w ? wBooks(w)[0] : '') || ((rtGet()||{}).id) || ((books[0]||{}).ID) || '';
+  WDS.auto = '';
+  openSheet(`<h2>${w ? '編輯單字' : '記一個單字'}</h2>
+    <div class="f"><label>單字或片語</label><input id="wWord" value="${esc(w?w['單字']:'')}" placeholder="例如：serendipity" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" lang="en" enterkeyhint="next"></div>
+    <div id="wHit"></div>
+    <div class="f"><label>意思 <span class="muted small" id="wTr"></span></label><input id="wMean" value="${esc(w?w['意思']:'')}" placeholder="打完單字會自動翻譯，可以自己改"></div>
+    <div class="f"><label>書</label><select id="wBook">${books.map(b=>`<option value="${esc(b.ID)}" ${b.ID===bid?'selected':''}>${esc(b['名稱'])}</option>`).join('')}<option value="" ${bid?'':'selected'}>（不屬於哪本書）</option></select></div>
+    <div class="f" style="display:flex;gap:10px"><div style="width:90px"><label>頁數</label><input id="wPage" value="${esc(w?w['頁數']:'')}" inputmode="numeric" placeholder="可不填"></div>
+      <div style="flex:1"><label>書裡的原句（可不填）</label><textarea id="wEx" rows="2" lang="en" autocapitalize="off" placeholder="貼上或打下那一句">${esc(w?w['例句']:'')}</textarea></div></div>
+    <div class="actions">${w ? `<button type="button" class="del" data-act="wdel" data-id="${esc(w.ID)}">刪除</button>` : `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="wsave" data-again="1">存好再記一個</button>`}<button type="button" class="save" data-act="wsave" data-id="${esc(w?w.ID:'')}">儲存</button></div>`);
+  const inp = $('#wWord'); inp.oninput = () => { clearTimeout(WDS.tm); WDS.tm = setTimeout(wordCheck, 550); };
+  if (!w) setTimeout(() => inp.focus(), 250); else wordCheck(true);
+}
+async function wordCheck(quiet){
+  const inp = $('#wWord'); if (!inp) return; const v = inp.value.trim(), box = $('#wHit'), sid = (($('[data-act="wsave"][data-id]')||{}).dataset||{}).id || '';
+  const hit = sid ? null : wFind(v), sim = wSimilar(v, sid);
+  box.innerHTML = (hit ? `<div class="whit">🔁 你 ${esc(nice(String(hit['最後查詢']||hit['建立時間']).slice(0,10)))}${wBooks(hit)[0]?' 在《'+esc(bookName(wBooks(hit)[0]))+'》':''}查過${wCount(hit)>1?'（已查 '+wCount(hit)+' 次）':''}：<b>${esc(hit['意思']||'—')}</b><div class="small muted">存下去會算成同一個字，次數 +1</div></div>` : '')
+    + (sim.length ? `<div class="wsim small"><span class="muted">長得像的字：</span>${sim.map(x=>`<span><b>${esc(x['單字'])}</b> ${esc(x['意思']||'')}</span>`).join('')}</div>` : '');
+  if (quiet) return; const mean = $('#wMean');
+  if (hit && (!mean.value.trim() || mean.value===WDS.auto)) { mean.value = WDS.auto = hit['意思']||''; return; }
+  if (!v || !/[a-z]/i.test(v) || (mean.value.trim() && mean.value !== WDS.auto)) return;
+  $('#wTr').textContent = '翻譯中…';
+  try { const tr = await call('translateWord', v); if ($('#wWord') && $('#wWord').value.trim()===v && (!mean.value.trim() || mean.value===WDS.auto)) { mean.value = WDS.auto = tr || ''; } $('#wTr').textContent = tr ? '（自動翻譯）' : ''; }
+  catch(e){ if ($('#wTr')) $('#wTr').textContent = '（沒網路，先自己填）'; }
+}
+function wordSave(id, more){
+  const v = $('#wWord').value.trim(); if (!v) return toast('先打單字', 1400);
+  const mean = $('#wMean').value.trim(), bid = $('#wBook').value, pg = $('#wPage').value.trim(), ex = $('#wEx').value.trim(), now = nowStr();
+  const old = id ? words().find(x=>x.ID===id) : wFind(v);
+  if (old && !id) { const bs = wBooks(old); if (bid && !bs.includes(bid)) bs.push(bid); const exs = String(old['例句']||''), n = wCount(old) + 1;
+    run('saveRow', ['單字本', {ID:old.ID, '意思':mean || old['意思'] || '', '紀錄ID':bs.join(','), '頁數':pg || old['頁數'] || '', '例句':ex && !exs.includes(ex) ? (ex + (exs ? '\n' + exs : '')) : exs, '次數':n, '最後查詢':now}]);
+    toast(`${old['單字']}：第 ${n} 次查了，加深印象 🔁`, 1900); }
+  else if (id) { run('saveRow', ['單字本', {ID:id, '單字':v, '意思':mean, '紀錄ID':[bid].concat(wBooks(old||{}).filter(x=>x!==bid && x!==(wBooks(old||{})[0]))).filter(Boolean).join(','), '頁數':pg, '例句':ex}]); toast('改好了 ✓', 1200); }
+  else { run('saveRow', ['單字本', {'單字':v, '意思':mean, '紀錄ID':bid, '頁數':pg, '例句':ex, '次數':1, '建立時間':now, '最後查詢':now}]); toast('記下來了 ✓', 1200); }
+  if (more) { WDS.lastBook = bid; wordSheet(bid); const p = $('#wPage'); if (p) p.value = pg; return; }
+  wordBack();
+}
+function wordBack(){ const b = WDS.back; WDS.back = null; if (b && b.book) viewRecord(b.book); else if (b && b.list) wordList(b.list); else closeSheet(); }
+let WL = { q:'', book:'全部', sort:'最近' };
+function wordList(book){
+  if (book) WL.book = book; const books = [...new Set(words().flatMap(wBooks))].filter(bookName);
+  openSheet(`<h2>📒 生字本 <span class="muted small" style="font-weight:400">${words().length} 個字</span></h2>
+    <div class="f" style="margin-bottom:8px"><input id="wlQ" type="text" enterkeyhint="search" value="${esc(WL.q)}" placeholder="🔍 搜尋英文或中文" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="chips wlc" style="margin-bottom:6px">${['全部'].concat(books).map(b=>`<button type="button" data-act="wlbook" data-v="${esc(b)}" class="${WL.book===b?'on':''}">${esc(b==='全部'?'全部':bookName(b))}</button>`).join('')}</div>
+    <div class="chips wlc" style="margin-bottom:8px">${['最近','查最多次','A–Z'].map(x=>`<button type="button" data-act="wlsort" data-v="${x}" class="${WL.sort===x?'on':''}">${x}</button>`).join('')}</div>
+    <div id="wlBody"></div><div class="actions"><button type="button" class="save" data-act="wadd" data-id="${esc(WL.book!=='全部'?WL.book:'')}">＋ 記單字</button></div>`);
+  $('#wlQ').oninput = e => { WL.q = e.target.value; wordListBody(); }; wordListBody();
+}
+function wordListBody(){
+  const q = WL.q.trim().toLowerCase(); let list = words().filter(w => (WL.book==='全部' || wBooks(w).includes(WL.book)) && (!q || String(w['單字']).toLowerCase().includes(q) || String(w['意思']).includes(q) || String(w['例句']).toLowerCase().includes(q)));
+  list.sort(WL.sort==='A–Z' ? (a,b)=>wKey(a['單字']).localeCompare(wKey(b['單字'])) : WL.sort==='查最多次' ? (a,b)=>wCount(b)-wCount(a) || String(b['最後查詢']).localeCompare(String(a['最後查詢'])) : (a,b)=>String(b['最後查詢']||b['建立時間']).localeCompare(String(a['最後查詢']||a['建立時間'])));
+  $('#wlBody').innerHTML = list.length ? list.map(w=>wordRow(w, WL.book==='全部')).join('') : `<div class="empty">${q ? '沒有找到「' + esc(WL.q) + '」' : '還沒有單字'}</div>`;
+}
+function wordEntry(){ const n = words().length; if (!n) return '';
+  const rep = words().filter(w=>wCount(w)>1).length;
+  return `<button class="card tap wentry" data-act="wlist"><span style="font-size:22px">📒</span><div style="flex:1;text-align:left"><b>生字本</b><div class="small muted">${n} 個字${rep?' · '+rep+' 個查過不只一次':''}</div></div><span class="muted">›</span></button>`; }
 /* 書籍頁上方：今天、本週、本月讀了多久＋最近 7 天 */
 function readStats(){
   const logs = readLogs(); if (!logs.length) return '';
@@ -3234,7 +3327,7 @@ function viewRecord(id){
   openSheet(`<div class="rdet"><div style="flex:none;width:104px"><label for="coverInput" class="rcov" data-act="cover-pick" data-id="${esc(r.ID)}">${recPoster(r, true)}<span>${r['封面'] ? '換封面' : '＋ 加封面'}</span></label><div class="cpaste pastebox" contenteditable="true" inputmode="none" autocorrect="off" spellcheck="false" data-paste="1" data-cover="${esc(r.ID)}" data-lab="長按貼上封面">長按貼上封面</div></div><div style="min-width:0"><div class="small muted">${t}${r['年份']?' · '+esc(r['年份']):''}</div><h2 style="margin:2px 0 4px">${esc(r['名稱'])}</h2><div style="margin-bottom:6px">${stars(r['評分'])}</div><div class="small muted">${esc(recMaker(r)||'')}</div></div></div>
     ${row(book?'作者':'導演', recMaker(r))}${book?'':row('演員', r['演員'])}${book?row('閱讀方式', r['閱讀方式']):''}
     ${book?`<div class="lrow"><span class="lk">閱讀進度</span><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${p}%"></i></div><b>${p}%</b></div></div>`:''}
-    ${book ? readBlock(r) : ''}
+    ${book ? readBlock(r) + wordBlock(r) : ''}
     ${row('狀態', r['狀態'])}${row(book?'閱讀期間':'觀看期間', period)}${row(book?'內容大綱':'劇情大綱', r['劇情大綱'], 1)}${row('心得', r['心得'], 1)}
     <div class="actions">${r['狀態']!=='已完成'?`<button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-recdone="${esc(r.ID)}">${book?'讀完了':'看完了'}</button>`:''}<button type="button" class="save" data-edit="紀錄_${t}" data-id="${esc(r.ID)}">編輯</button></div>`);
 }
@@ -5234,6 +5327,13 @@ document.addEventListener('click', e => {
       if (prog !== num(r['閱讀進度'])) run('saveRow', ['觀影閱讀', {ID:t.id, '閱讀進度':prog}]);
       rtSet(null); rtBar(); closeSheet(); toast(mins > 0 ? '讀了 ' + minFmt(mins) + '，記下來了 📖' : '不到 1 分鐘，沒有記錄', 1800); const f = RT_AFTER; RT_AFTER = null; if (f) f(); }
     else if (d.act==='rtadd') rtAddSheet(id);
+    else if (d.act==='wadd') { const sh = $('#sheet').classList.contains('show'); WDS.back = !sh ? null : $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book:id} : null; wordSheet(id); }
+    else if (d.act==='wedit') { WDS.back = $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book: wBooks(words().find(x=>x.ID===id)||{})[0]} : null; wordSheet('', id); }
+    else if (d.act==='wsave') wordSave(id, !!d.again);
+    else if (d.act==='wdel') { const w = words().find(x=>x.ID===id); ask('刪除「' + (w?w['單字']:'') + '」？', '', '刪除').then(ok => { if (!ok) return; run('deleteRow', ['單字本', id]); wordBack(); }); }
+    else if (d.act==='wlist') { WDS.back = null; wordList(id || '全部'); }
+    else if (d.act==='wlbook') { WL.book = d.v; wordList(); }
+    else if (d.act==='wlsort') { WL.sort = d.v; wordList(); }
     else if (d.act==='rasave') { const mins = Math.round(Number($('#raMin').value)||0); if (mins <= 0) return toast('填讀了幾分鐘', 1500);
       run('saveRow', ['閱讀紀錄', {'紀錄ID':id, '日期':$('#raDay').value || TODAY(), '開始時間':$('#raTime').value || '', '分鐘':mins, '進度':'', '備註':$('#raNote').value.trim()}]); viewRecord(id); toast('補記好了 ✓', 1200); }
     else if (d.act==='bkopen' || d.act==='bkedit') blockSheet(d.src, id);
@@ -5649,6 +5749,9 @@ const Local = (() => {
       {ID:'K5',物品:'OK 繃',區域:'客廳',位置:'藥箱（書櫃下層）',類別:'藥品',慣用規格:'3M 綜合型',數量:12,單位:'片',安全庫存:10,備註:'',更新時間:d(-8)+' 21:00'},
       {ID:'K6',物品:'白板筆',區域:'書房',位置:'書桌第一個抽屜',類別:'文具',慣用規格:'SKB 黑/紅/藍',數量:3,單位:'支',安全庫存:4,備註:'學校用',更新時間:d(-2)+' 07:30'}],
     '閱讀紀錄':[],
+    '單字本':[{ID:'W1',單字:'meticulous',意思:'一絲不苟的；非常仔細的',例句:'She kept meticulous notes of every experiment.',頁數:'42',紀錄ID:'R006',次數:2,建立時間:d(-6)+' 21:10',最後查詢:d(-1)+' 22:05'},
+      {ID:'W2',單字:'linger',意思:'逗留；徘徊',例句:'The smell of coffee lingered in the hallway.',頁數:'57',紀錄ID:'R006',次數:1,建立時間:d(-3)+' 21:40',最後查詢:d(-3)+' 21:40'},
+      {ID:'W3',單字:'reluctant',意思:'不情願的',例句:'',頁數:'',紀錄ID:'R001,R006',次數:3,建立時間:d(-20)+' 20:00',最後查詢:d(-2)+' 22:30'}],
     '帳號清單':[{ID:'AC1',名稱:'國泰網銀',分類:'銀行金融',網址:'cathaybk.com.tw',帳號:'A12****789',登入方式:'帳號＋密碼',密碼提示:'R***8',兩步驟驗證:'簡訊',綁定付款:'',備註:''},{ID:'AC2',名稱:'蝦皮',分類:'購物',網址:'shopee.tw',帳號:'ruian@example.com',登入方式:'Google',密碼提示:'',兩步驟驗證:'沒有',綁定付款:'國泰信用卡',備註:''},{ID:'AC3',名稱:'學校信箱',分類:'學校工作',網址:'',帳號:'teacher01',登入方式:'帳號＋密碼',密碼提示:'學號＋舊家門牌',兩步驟驗證:'驗證器 App',綁定付款:'',備註:'每半年要換密碼'}],
     '追星紀錄':[
       {ID:'E1',日期:d(16),時間:'19:30',活動名稱:'冬季巡迴演唱會 台北站',演出者:'喜歡的樂團',地點:'台北小巨蛋',筆記:'票價 3,800（B 區 12 排）\n記得帶手燈和行動電源'},
@@ -5777,6 +5880,7 @@ const Local = (() => {
     showSearch(q){ const im = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http:\/\/www.w3.org/2000/svg" width="200" height="280"><rect width="200" height="280" fill="#7D98AD"/></svg>');
       return [{id:'u1',title:q+' 巡迴演唱會 台北站',performer:q,type:'演唱會',image:im,start:'2026-12-19',end:'2026-12-20',sales:'https:\/\/tixcraft.com/x',sessions:[{d:'2026-12-19',t:'19:30',venue:'台北小巨蛋'},{d:'2026-12-20',t:'19:00',venue:'台北小巨蛋'}]},{id:'u2',title:q+' Live House',performer:q,type:'Live House',image:'',start:'2027-01-10',end:'2027-01-10',sales:'',sessions:[{d:'2027-01-10',t:'20:00',venue:'Legacy Taipei'}]}]; },
     showFromUrl(u){ return {title:'測試演唱會（網址帶入）',date:'2027-02-14',time:'19:30',venue:'Zepp New Taipei',performer:'測試歌手',image:'',shop:'KKTIX',price:2800}; },
+    translateWord(t){ const m = {serendipity:'意外發現美好事物的運氣', meticulously:'一絲不苟地', ephemeral:'短暫的'}; return m[String(t).toLowerCase()] || '（翻譯）' + t; },
     getRemoteImage(u){ const c = document.createElement('canvas'); c.width = 200; c.height = 280; const g = c.getContext('2d'); g.fillStyle = '#7D98AD'; g.fillRect(0,0,200,280); return c.toDataURL('image/jpeg', .8); },
     mediaDetail(type, id){ return {title:'', year:'2024', cover:'', director:'丹尼·維勒納夫', cast:'提摩西·夏勒梅、千黛亞、奧斯汀·巴特勒', overview:'保羅·亞崔迪與弗瑞曼人聯手，踏上復仇之路。'}; },
     uploadPhoto2(t, f, full, thumb, name){ const p=Object.assign({ID:'TP'+(seq++),'檔案ID':'','縮圖':thumb,'說明':'','上傳時間':new Date().toISOString()}, f); (t==='穿搭照片'?ophotos:t==='旅遊照片'?tphotos:t==='衣櫃照片'?wphotos:t==='美甲照片'?nphotos:t==='演出照片'?sphotos:t==='筆記照片'?nimgs:photos).push(p); return p; },
