@@ -169,6 +169,7 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
 .accsw{flex-wrap:nowrap;overflow-x:auto}.accsw button{flex:none}
+.pttpl{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.5;margin-bottom:6px}.pttpl div{display:flex;gap:10px;padding:3px 0}.pttpl span{flex:none;width:54px;color:var(--muted);font-size:12.5px;padding-top:1px}
 .kpar{font-size:12px;color:var(--muted);line-height:1.3;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbar{height:4px;border-radius:99px;background:var(--line);margin:5px 0 2px;max-width:160px;overflow:hidden}.kbar i{display:block;height:100%;background:var(--green);border-radius:99px}
 .kidbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
@@ -1209,7 +1210,9 @@ const SCHEMA = {
     {k:'開始日',t:'date',d:()=>TODAY()},
     {k:'截止日',lab:'完成期限',t:'date'},
     {k:'狀態',t:'chips',o:['進行中','暫停','已完成'],d:'進行中'},
+    {k:'預算',t:'money',ph:'可空白'},
     {k:'名單狀態',lab:'名單的狀態流程（用「、」分隔）',t:'text',d:PJ_STATUS},
+    {k:'類型',t:'hidden'},
     {k:'說明',t:'area',ph:'活動規則、文案草稿…'},
     {k:'連結',t:'area',ph:'IG 貼文、表單等連結，一行一個'}]},
   '專案步驟':{name:'步驟', label:'標題', fields:[
@@ -1218,7 +1221,8 @@ const SCHEMA = {
     {k:'狀態',t:'chips',o:['未開始','進行中','完成'],d:'未開始'},
     {k:'備註',t:'area'},
     {k:'專案ID',t:'hidden'}]},
-  '專案名單':{name:'參加者', label:'名字', prep:(rec, preset) => { const f = SCHEMA['專案名單'].fields.find(x=>x.k==='狀態'), pid = (rec||preset||{})['專案ID']; f.o = pjStatuses(pid); f.d = f.o[0]; }, fields:[
+  '專案名單':{name:'參加者', label:'名字', prep:(rec, preset) => { const F = k => SCHEMA['專案名單'].fields.find(x=>x.k===k), f = F('狀態'), pid = (rec||preset||{})['專案ID']; f.o = pjStatuses(pid); f.d = f.o[0];
+    const card = pjIsCard(pid); F('IG帳號').lab = card ? 'IG帳號' : '聯絡方式'; F('IG帳號').ph = card ? '@帳號' : 'LINE、電話、IG（可空白）'; F('收件資訊').t = card ? 'area' : 'hidden'; }, fields:[
     {k:'名字',t:'text',req:1,ph:'暱稱或名字'},
     {k:'IG帳號',t:'text',ph:'@帳號'},
     {k:'狀態',t:'chips',o:[],d:''},
@@ -2573,6 +2577,36 @@ function calDayPanel(sel, day){
 }
 
 /* ---------- 專案 ---------- */
+const pjOf = pid => (D['專案']||[]).find(x=>x.ID===pid) || {};
+const pjIsCard = pid => { const t = pjOf(pid)['類型']; return !t || t==='交換卡片'; };
+const PJ_TPL = {
+  '活動': { icon:'🎉', name:'辦活動', sub:'生日、聚餐、派對', ex:'例如：小美生日聚餐', people:'還沒問、已邀請、會來、不能來',
+    steps:[[-21,'決定日期、大概人數和預算'],[-18,'列邀請名單'],[-14,'訂餐廳／場地'],[-14,'發邀請（LINE 群組或私訊）'],[-7,'確認出席人數'],[-5,'準備禮物、裝飾或要帶的東西'],[-2,'提醒大家時間和地點'],[-1,'再確認訂位、整理要帶的東西'],[0,'活動當天 🎉'],[2,'分帳、收錢'],[3,'整理照片、傳給大家']],
+    note:'時間：\n地點：\n人數：\n預算：\n\n注意事項（飲食禁忌、要不要準備蛋糕…）：\n', dlab:'活動日期', hint:'填好活動那天，會從那天往回推，幫每個步驟排好日期' },
+  '工作': { icon:'🚀', name:'一般工作專案', sub:'有期限的工作', ex:'例如：新版官網上線', people:'待聯絡、已聯絡、已確認', dlab:'截止日（交付那天）', hint:'填好交付那天，會從那天往回推，幫每個步驟排好日期', days:28,
+    steps:[[-28,'確認目標、範圍和成功標準'],[-25,'列出要做的事、分工、排時程'],[-21,'跟相關的人對齊（開會或寄信）'],[-14,'期中檢查進度，有問題提早說'],[-7,'完成主要工作'],[-3,'自己檢查一遍、請人看過'],[0,'交付／上線 🚀'],[3,'寫結案紀錄：做得好的、下次改進的']],
+    note:'目標：\n範圍（要做／不做）：\n怎樣算成功：\n相關的人：\n風險和需要注意的：\n' } };
+function pjTplSheet(k){
+  const t = PJ_TPL[k], T = TODAY();
+  openSheet(`<h2>${t.icon} ${t.name}</h2><div class="small muted" style="margin:-4px 0 12px">${t.hint}</div>
+    <div class="f"><label>名稱</label><input id="ptName" placeholder="${esc(t.ex)}"></div>
+    <div class="f"><label>${t.dlab}</label><input id="ptDate" type="date" value="${addDays(T,t.days||21)}" min="${T}"></div>
+    <div class="f"><label>預算（可空白）</label><input id="ptBudget" class="amount" type="number" inputmode="numeric" placeholder="0"></div>
+    <div class="small muted" style="margin:4px 0 6px">會建立這些步驟（建好之後都可以改、刪、加）：</div>
+    <div class="pttpl">${t.steps.map(([o,x])=>`<div><span>${o===0?'當天':o<0?'前 '+(-o)+' 天':'後 '+o+' 天'}</span>${esc(x)}</div>`).join('')}</div>
+    <div class="actions"><button type="button" class="save" data-act="ptmake" data-v="${k}">建立專案</button></div>`);
+  setTimeout(() => { const i = $('#ptName'); if (i) i.focus(); }, 260);
+}
+function pjMakeFromTpl(k){
+  const t = PJ_TPL[k], T = TODAY(), name = $('#ptName').value.trim(), day = $('#ptDate').value;
+  if (!name) return toast('先取個名稱', 1400); if (!day) return toast('選' + t.dlab.replace(/（.*/,''), 1400);
+  const p = {ID:newId(), '名稱':name, '類型':k, '開始日':T, '截止日':day, '狀態':'進行中', '名單狀態':t.people, '預算':$('#ptBudget').value===''?'':num($('#ptBudget').value), '說明':k==='活動' ? t.note.replace('時間：','時間：'+nice(day)) : t.note, '連結':''};
+  const steps = t.steps.map(([o,x]) => { const d0 = addDays(day, o); return {'專案ID':p.ID, '標題':x, '日期': d0 < T ? T : d0, '狀態':'未開始', '備註':''}; });
+  closeSheet(); run('saveRow',['專案', p],'建立專案…'); run('saveRows',['專案步驟', steps],'建立步驟…'); st.proj = p.ID; st.pjTab = '步驟'; render(); toast('建好了，步驟已經排好日期 ✓', 2000);
+}
+function pjBudgetBar(p, spent){ const b = num(p['預算']); if (!b) return ''; const over = spent > b;
+  return `<div class="small" style="display:flex;justify-content:space-between;margin-top:10px"><span class="muted">預算 ${money(b)}</span><span style="${over?'color:var(--red);font-weight:700':''}">${over ? '超過 '+money(spent-b) : '還剩 '+money(b-spent)}</span></div>
+    <div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, spent/b*100)}%;background:${over?'var(--red)':'var(--green)'}"></i></div>`; }
 const pjSteps = () => { const live = new Set((D['專案']||[]).filter(p=>p['狀態']!=='已完成').map(p=>p.ID)); return (D['專案步驟']||[]).filter(t=>live.has(t['專案ID'])); };
 const pjOpenSteps = () => pjSteps().filter(t=>t['狀態']!=='完成');
 const stepsOf = pid => (D['專案步驟']||[]).filter(t=>t['專案ID']===pid).map((t,i)=>[t,i]).sort((a,b)=>String(a[0]['日期']||'9999').localeCompare(String(b[0]['日期']||'9999')) || a[1]-b[1]).map(x=>x[0]);
@@ -2584,7 +2618,7 @@ function pjCard(p){
   const tag = p['狀態']==='已完成' ? '<span class="tag">已完成</span>' : p['狀態']==='暫停' ? '<span class="tag">暫停</span>' : n!==null ? `<span class="tag ${n<0?'red':n<=7?'amber':''}">${n<0?'逾期 '+(-n)+' 天':n===0?'今天截止':n+' 天後'}</span>` : '';
   return `<section class="card tap" data-act="popen" data-id="${esc(p.ID)}"><div class="card-h"><h2>${esc(p['名稱'])}</h2>${tag}</div>
     <div class="bar"><i style="width:${st0.length?done/st0.length*100:0}%;background:${tagColor('專案')}"></i></div>
-    <div class="small muted" style="margin-top:6px">${[`步驟 ${done}/${st0.length}`, ppl?`名單 ${ppl} 人`:'', spent?'花費 '+money(spent):'', p['截止日']?'期限 '+nice(p['截止日']):''].filter(Boolean).join(' · ')}</div>
+    <div class="small muted" style="margin-top:6px">${[`步驟 ${done}/${st0.length}`, ppl?`名單 ${ppl} 人`:'', spent||num(p['預算'])?'花費 '+money(spent)+(num(p['預算'])?' / '+money(p['預算']):''):'', p['截止日']?'期限 '+nice(p['截止日']):''].filter(Boolean).join(' · ')}</div>
     ${nx && p['狀態']!=='已完成' ? `<div class="small" style="margin-top:4px">下一步：${esc(nx['標題'])}${nx['日期']?' · '+nice(nx['日期']):''}</div>` : ''}</section>`;
 }
 function vProjects(){
@@ -2601,7 +2635,7 @@ function vProject(pid){
   const head = `<button class="back" data-act="pback">‹ 專案</button>
     <div class="page-title"><h1>${esc(p['名稱'])}</h1><button class="btn" data-edit="專案" data-id="${esc(pid)}">編輯</button></div>
     <div class="small muted" style="margin:-6px 0 10px">${[p['開始日']&&nice(p['開始日'])+' 開始', p['截止日']&&nice(p['截止日'])+' 前完成', p['狀態']].filter(Boolean).map(esc).join(' · ')}</div>
-    <section class="card"><div class="stats"><div><div class="l">步驟</div><div class="v">${done}/${steps.length}</div></div><div><div class="l">名單</div><div class="v">${ppl.length} 人</div></div><div><div class="l">花費</div><div class="v">${money(spent)}</div></div></div>
+    <section class="card"><div class="stats"><div><div class="l">步驟</div><div class="v">${done}/${steps.length}</div></div><div><div class="l">名單</div><div class="v">${ppl.length} 人</div></div><div><div class="l">花費</div><div class="v">${money(spent)}</div>${num(p['預算'])?`<div class="small ${spent>num(p['預算'])?'':'muted'}" style="${spent>num(p['預算'])?'color:var(--red)':''}">預算 ${money(p['預算'])}</div>`:''}</div></div>
       <div class="bar" style="margin-top:10px"><i style="width:${steps.length?done/steps.length*100:0}%;background:${tagColor('專案')}"></i></div></section>
     <div class="big-seg">${['步驟','名單','花費','筆記'].map(x=>`<button class="${tab===x?'on':''}" data-act="pjtab" data-v="${x}">${x}</button>`).join('')}</div>`;
   if (tab==='名單') {
@@ -2615,7 +2649,7 @@ function vProject(pid){
       <div class="unit-actions"><button class="btn solid" data-act="pbatch">批次新增</button><button class="btn" data-act="pcopylist">複製名單</button>${ppl.some(r=>r['收件資訊'])?'<button class="btn" data-act="pclear">清除所有收件資訊</button>':''}</div>`;
   }
   if (tab==='花費') {
-    return head + `<section class="card"><div class="stats" style="grid-template-columns:1fr 1fr"><div><div class="l">總花費</div><div class="v">${money(spent)}</div></div><div><div class="l">平均每人</div><div class="v">${ppl.length?money(Math.round(spent/ppl.length)):'—'}</div></div></div></section>
+    return head + `<section class="card"><div class="stats" style="grid-template-columns:1fr 1fr"><div><div class="l">總花費</div><div class="v">${money(spent)}</div></div><div><div class="l">平均每人</div><div class="v">${ppl.length?money(Math.round(spent/ppl.length)):'—'}</div></div></div>${pjBudgetBar(p, spent)}${num(p['預算'])?'':`<div class="small muted" style="margin-top:8px">按上面的「編輯」可以設定預算</div>`}</section>
       <section class="card">${exp.length ? exp.map(r=>`<div class="row tap" data-edit="記帳" data-id="${esc(r.ID)}"><span class="dot" style="background:${catColor(r['分類'])};width:10px;height:10px;margin:0"></span><div class="main"><div class="t">${esc(r['說明']||r['分類'])}</div><div class="m">${esc([nice(r['日期']), r['分類'], r['帳戶']].filter(Boolean).join(' · '))}</div></div><span class="amt">-${money(r['金額'])}</span></div>`).join('') : '<div class="empty">還沒有花費。按右下角 + 記一筆，會同步到記帳。</div>'}</section>`;
   }
   if (tab==='筆記') {
@@ -2633,7 +2667,7 @@ function vProject(pid){
 function pjTemplateCard(){
   const T = TODAY(); let y = +T.slice(0,4); if (T > y+'-12-20') y++;
   const dd = md => y+'-'+md;
-  const p = {ID:newId(), '名稱':y+' 聖誕交換卡片', '開始日':T, '截止日':dd('12-25'), '狀態':'進行中', '名單狀態':PJ_STATUS,
+  const p = {ID:newId(), '名稱':y+' 聖誕交換卡片', '類型':'交換卡片', '開始日':T, '截止日':dd('12-25'), '狀態':'進行中', '名單狀態':PJ_STATUS,
     '說明':'活動規則：\n・報名截止：'+nice(dd('12-05'))+'\n・每人寄一張卡片給抽到的人\n・寄出期限：'+nice(dd('12-15')), '連結':''};
   const steps = [['發 IG 限動／貼文招募',dd('12-01')],['截止報名、統計人數',dd('12-05')],['買卡片（人數＋2～3 張備用）',dd('12-06')],['收齊地址',dd('12-08')],['寫好卡片',dd('12-12')],['寄出（國際件要更早寄）',dd('12-15')],['確認大家都收到',dd('12-28')]]
     .map(([t,d0],i)=>({'專案ID':p.ID,'標題':t,'日期':d0 < T ? T : d0,'狀態':'未開始','備註':''}));
@@ -5621,7 +5655,9 @@ document.addEventListener('click', e => {
     else if (d.act==='pjlist') { st.pjList=d.v; render(); }
     else if (d.act==='pjtab') { st.pjTab=d.v; render(); }
     else if (d.act==='pjf') { st.pjF=d.v; render(); }
-    else if (d.act==='pnew') openForm('專案', null, null, () => { const p=(D['專案']||[]).slice(-1)[0]; if (p) { st.proj=p.ID; st.pjTab='步驟'; render(); } });
+    else if (d.act==='pttpl') pjTplSheet(d.v);
+    else if (d.act==='ptmake') pjMakeFromTpl(d.v);
+    else if (d.act==='pnew') openForm('專案', null, {'類型':'一般', '名單狀態':'待確認、已確認'}, () => { const p=(D['專案']||[]).slice(-1)[0]; if (p) { st.proj=p.ID; st.pjTab='步驟'; render(); } });
     else if (d.act==='ptpl') { closeSheet(); const [p, steps] = pjTemplateCard(); run('saveRow',['專案', p],'建立專案…'); run('saveRows',['專案步驟', steps],'建立步驟…'); st.proj=p.ID; st.pjTab='步驟'; render(); toast('已建立，日期可以點步驟調整', 2200); }
     else if (d.act==='padd') { const i=$('#pjNew'), v=i.value.trim(); if (!v) { i.focus(); return; } run('saveRow',['專案步驟', {'專案ID':st.proj,'標題':v,'日期':'','狀態':'未開始','備註':''}],'加入中…'); setTimeout(()=>{ const j=$('#pjNew'); if (j) j.focus(); }, 50); }
     else if (d.act==='pnext') { const r=(D['專案名單']||[]).find(x=>x.ID===id); if (!r) return; const sts=pjStatuses(r['專案ID']), i=Math.max(0, sts.indexOf(r['狀態']||sts[0])), nx=sts[(i+1)%sts.length]; run('saveRow',['專案名單', {ID:id, '狀態':nx}], nx); toast(r['名字']+' → '+nx, 1200); }
@@ -5836,7 +5872,7 @@ $('#fab').onclick = () => {
   else if (st.tab==='more' && st.more==='購物清單') openForm(st.shk==='想買' ? '購物_想買' : '購物_補貨');
   else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : null);
   else if (st.tab==='more' && st.more==='紀錄區') openForm('紀錄_'+st.rk);
-  else if (st.tab==='more' && st.more==='專案' && !st.proj) openSheet(`<h2>新增專案</h2><div class="menu"><button data-act="pnew">空白專案</button><button data-act="ptpl">範本：聖誕交換卡片<span class="muted small" style="margin-left:auto">含 7 個步驟</span></button></div>`);
+  else if (st.tab==='more' && st.more==='專案' && !st.proj) openSheet(`<h2>新增專案</h2><div class="small muted" style="margin:-4px 0 10px">從範本開始，會幫你排好步驟和日期</div><div class="menu">${Object.entries(PJ_TPL).map(([k,t])=>`<button data-act="pttpl" data-v="${k}">${t.icon} ${t.name}<span class="muted small" style="margin-left:auto">${t.sub}</span></button>`).join('')}<button data-act="ptpl">🎁 交換卡片<span class="muted small" style="margin-left:auto">聖誕交換卡片</span></button><button data-act="pnew">📝 空白專案</button></div>`);
   else if (st.tab==='more' && st.more==='專案') { const pid = st.proj, t = st.pjTab;
     if (t==='名單') openForm('專案名單', null, {'專案ID':pid}); else if (t==='花費') openForm('記帳', null, {'專案ID':pid, '收支':'支出'}); else if (t==='筆記') openForm('專案', pid); else openForm('專案步驟', null, {'專案ID':pid}); }
   else if (st.tab==='more' && st.more==='旅遊' && st.tv==='地圖') openPlaceSearch('');
