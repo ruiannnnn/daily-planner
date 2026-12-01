@@ -4922,6 +4922,20 @@ function noteWhen(s){
 const isNoteHtml = s => /<(div|p|h[1-3]|pre|ul|ol|li|blockquote|br|b|i|u|s|img|a)\b[^>]*>/i.test(String(s||''));
 function noteToHtml(s){ s = String(s||''); if (!s) return ''; if (isNoteHtml(s)) return cleanNote(s); return s.split('\n').map(l => l ? '<div>'+esc(l)+'</div>' : '<div><br></div>').join(''); }
 const NOTE_TAGS = {MARK:'mark',IMG:'img',DIV:'div',P:'div',H1:'h1',H2:'h2',H3:'h3',PRE:'pre',BLOCKQUOTE:'blockquote',UL:'ul',OL:'ol',LI:'li',BR:'br',B:'b',STRONG:'b',I:'i',EM:'i',U:'u',S:'s',STRIKE:'s',DEL:'s',A:'a'};
+/* 清單裡跑出 li 以外的東西（iPhone 注音選字後偶爾會把字放到 li 外面）→ 包回 li，順便保住游標 */
+function fixLists(root, keepCaret){
+  const sel = keepCaret ? getSelection() : null, an = sel && sel.rangeCount ? sel.anchorNode : null, ao = sel && sel.rangeCount ? sel.anchorOffset : 0; let moved = false;
+  root.querySelectorAll('ul,ol').forEach(l => { let cur = null;
+    [...l.childNodes].forEach(n => {
+      if (n.nodeType === 1 && n.tagName === 'LI') { cur = null; return; }
+      if (n.nodeType === 3 && !n.textContent.trim() && !cur) { if (!n.textContent.length) n.remove(); return; }
+      if (n.nodeType === 1 && /^(UL|OL)$/.test(n.tagName)) { cur = null; return; }
+      if (!cur) { cur = document.createElement('li'); const prev = n.previousSibling; if (prev && prev.nodeType === 1 && prev.tagName === 'LI' && !prev.textContent.trim() && !prev.querySelector('img')) { prev.classList.contains('checked') && cur.classList.add('checked'); prev.remove(); } l.insertBefore(cur, n); }
+      if (n.nodeType === 1 && (n.tagName === 'DIV' || n.tagName === 'P')) { while (n.firstChild) cur.appendChild(n.firstChild); n.remove(); } else cur.appendChild(n);
+      moved = true; }); });
+  if (moved && an && root.contains(an)) { try { const r = document.createRange(); r.setStart(an, Math.min(ao, an.nodeType === 3 ? an.length : an.childNodes.length)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); } catch(e){} }
+  return moved;
+}
 function cleanNote(html){
   const box = document.createElement('div'); box.innerHTML = html;
   const walk = (node, out) => { node.childNodes.forEach(n => {
@@ -4936,7 +4950,7 @@ function cleanNote(html){
     if (tag === 'mark') { const m = String(n.className||'').match(/\bhl-(yellow|pink|green|blue|purple|orange)\b/); if (!m) { walk(n, out); return; } el.className = 'hl-' + m[1]; }
     if (tag === 'img') { const id = n.getAttribute('data-ph'); if (!id) return; el.setAttribute('data-ph', id); out.appendChild(el); return; }
     walk(n, el); out.appendChild(el); }); };
-  const out = document.createElement('div'); walk(box, out); return out.innerHTML;
+  const out = document.createElement('div'); walk(box, out); fixLists(out); return out.innerHTML;
 }
 function noteText(s){
   s = String(s||''); if (!isNoteHtml(s)) return s;
@@ -5132,7 +5146,9 @@ function noteChanged(){ fmtState(); if (NOTE) { clearTimeout(noteTimer); noteTim
   const ed = NT();
   // 點核對清單左邊的圓圈：打勾／取消
   ed.addEventListener('click', e => { const li = e.target.closest && e.target.closest('ul.checklist > li'); if (!li) return; const x = e.clientX - li.getBoundingClientRect().left; if (x < 30) { e.preventDefault(); li.classList.toggle('checked'); noteChanged(); } });
+  ed.addEventListener('compositionend', () => setTimeout(() => { if (fixLists(ed, true)) noteChanged(); }, 0));
   ed.addEventListener('input', e => {
+    if (!e.isComposing) fixLists(ed, true);
     if (e.inputType === 'insertParagraph') { const li = curEl(['LI']); if (li && !li.textContent.trim()) li.classList.remove('checked'); }
     if (!ed.textContent.trim() && !ed.querySelector('li,img')) ed.innerHTML = '';
     noteChanged();
