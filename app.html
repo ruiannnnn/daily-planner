@@ -3271,15 +3271,17 @@ function vPeriod(){
   const T = TODAY(), P = periodInfo(), m = st.pm || T.slice(0,7);
   const on = new Set(), pred = new Set();
   P.rows.forEach(r => { for (let d=r['開始日'], e=P.endOf(r); d<=e; d=addDays(d,1)) on.add(d); });
-  if (P.next) for (let i=0;i<P.len;i++){ const d = addDays(P.next > T ? P.next : T, i); if (!on.has(d)) pred.add(d); }
+  /* 一直往後預估：第 1 次照平均週期，之後每隔一個平均週期再一次（最多兩年） */
+  const futs = []; if (P.next) for (let k=0; k<30; k++) { const f = addDays(P.next, k*P.cyc); if (diff(f, T) > 730) break; futs.push(k===0 && f < T ? T : f); }
+  futs.forEach(f => { for (let i=0;i<P.len;i++){ const d = addDays(f, i); if (!on.has(d)) pred.add(d); } });
   const first = m+'-01', lastD = ymd(new Date(+m.slice(0,4), +m.slice(5,7), 0)), gs = weekStart(first), ge = addDays(weekStart(lastD), 6);
   let cal = ['一','二','三','四','五','六','日'].map(w=>`<div class="wd">${w}</div>`).join('');
   for (let d=gs; d<=ge; d=addDays(d,1)) { const a = on.has(d), b = on.has(addDays(d,-1)) && toD(d).getDay()!==1, c = on.has(addDays(d,1)) && toD(d).getDay()!==0;
     cal += `<button class="pd ${d.slice(0,7)!==m?'out':''} ${a?'on':''} ${a&&b?'l':''} ${a&&c?'r':''} ${pred.has(d)?'pr':''} ${d===T?'today':''}" data-act="pday" data-v="${d}"><span>${toD(d).getDate()}</span></button>`; }
   const n = P.next ? diff(P.next, T) : null;
   const hero = P.cur
-    ? `<div class="pbig">第 <b>${P.cur.day}</b> 天</div><div class="small muted">${nice(P.cur.r['開始日'])} 開始</div><button class="btn solid" style="margin-top:12px" data-act="pend" data-id="${esc(P.cur.r.ID)}">結束了（今天是最後一天）</button><div class="pnext">預計下次 <b>${niceW(P.next)}</b>（${diff(P.next, T)} 天後）</div>`
-    : P.next ? `<div class="small muted">預計下次</div><div class="pbig">${n>0 ? `<b>${n}</b> 天後` : n===0 ? '<b>今天</b>' : `晚了 <b>${-n}</b> 天`}</div><div class="small muted">${niceW(P.next)}${P.guess?'（先用 28 天週期估計，記滿兩次之後會照你的週期算）':''}</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`
+    ? `<div class="pbig">第 <b>${P.cur.day}</b> 天</div><div class="small muted">${nice(P.cur.r['開始日'])} 開始</div><button class="btn solid" style="margin-top:12px" data-act="pend" data-id="${esc(P.cur.r.ID)}">結束了（今天是最後一天）</button><div class="pnext">預計下次 <b>${niceW(P.next)}</b>（${diff(P.next, T)} 天後）<br><span class="small">再之後：${futs.slice(1,4).map(nice).join('、')}</span></div>`
+    : P.next ? `<div class="small muted">預計下次</div><div class="pbig">${n>0 ? `<b>${n}</b> 天後` : n===0 ? '<b>今天</b>' : `晚了 <b>${-n}</b> 天`}</div><div class="small muted">${niceW(P.next)}${P.guess?'（先用 28 天週期估計，記滿兩次之後會照你的週期算）':''}</div><div class="small muted" style="margin-top:4px">再之後：${futs.slice(1,4).map(nice).join('、')}</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`
     : `<div class="small muted" style="line-height:1.7">還沒有紀錄。<br>按下面「今天來了」，或點月曆上的日期補登之前的。</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`;
   const hist = P.rows.slice().reverse().slice(0,12).map((r,i,arr) => { const e = P.endOf(r), len = diff(e, r['開始日'])+1, prev = arr[i+1], gap = prev ? diff(r['開始日'], prev['開始日']) : null;
     return `<div class="row tap" data-edit="經期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:#D9778F"></span><div class="main"><div class="t">${nice(r['開始日'])}${r['結束日'] ? ' – ' + nice(r['結束日']) : ' 開始'}</div><div class="m">${esc([r['結束日'] ? len+' 天' : (P.cur && P.cur.r===r ? '進行中' : '沒填結束日'), gap ? '距離上次 '+gap+' 天' : '', r['備註']].filter(Boolean).join(' · '))}</div></div></div>`; }).join('');
