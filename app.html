@@ -172,6 +172,11 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pttpl{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.5;margin-bottom:6px}.pttpl div{display:flex;gap:10px;padding:3px 0}.pttpl span{flex:none;width:54px;color:var(--muted);font-size:12.5px;padding-top:1px}
 .cd .cdlab{display:block;margin:1px auto 0;max-width:100%;padding:0 3px;border-radius:5px;color:#fff;font-size:10px;line-height:15px;white-space:nowrap;overflow:hidden;font-weight:600;letter-spacing:-.2px}
 .cdlab-key{display:inline-block;width:14px;height:9px;border-radius:3px;background:#B5523B;margin-right:5px;vertical-align:0}
+.phero{text-align:center;padding:20px 16px}.pbig{font-family:var(--serif);font-size:20px;margin:2px 0}.pbig b{font-size:40px;line-height:1.15;margin:0 2px;color:#C75B76}
+.pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
+.pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
+.pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.pk{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}.pk.on{background:#D9778F}.pk.pr{box-shadow:inset 0 0 0 1.8px #D9778F}
 .kpar{font-size:12px;color:var(--muted);line-height:1.3;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbar{height:4px;border-radius:99px;background:var(--line);margin:5px 0 2px;max-width:160px;overflow:hidden}.kbar i{display:block;height:100%;background:var(--green);border-radius:99px}
 .kidbox{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
@@ -1537,6 +1542,10 @@ const SCHEMA = {
     {k:'兩步驟驗證',t:'chips',o:['沒有','簡訊','驗證器 App','Email','安全金鑰'],d:'沒有'},
     {k:'綁定付款',t:'text',ph:'例如：國泰信用卡、LINE Pay（可不填）'},
     {k:'備註',t:'area'}]},
+  '經期':{name:'經期', label:'開始日', fields:[
+    {k:'開始日',t:'date',req:1,d:()=>TODAY()},
+    {k:'結束日',lab:'結束日（還沒結束可以空白）',t:'date'},
+    {k:'備註',t:'text',ph:'可空白'}]},
   '購物_想買':{name:'想買的東西', tbl:'購物清單', fixed:{'清單':'想買'}, label:'名稱', fields:[
     {k:'名稱',t:'text',req:1,ph:'例如：無線吸塵器'},
     {k:'預算',t:'money'},
@@ -1676,6 +1685,7 @@ const MORE = [
   ['追星紀錄','演出紀錄','<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'],
   ['衣櫃','衣櫃','<path d="M12 7.6a2.1 2.1 0 1 1 2.1-2.1c0 1.3-2.1 1.7-2.1 3.3"/><path d="M12 8.8 3.6 15.6a1.1 1.1 0 0 0 .7 2h15.4a1.1 1.1 0 0 0 .7-2z"/>'],
   ['美甲紀錄','美甲紀錄','<path d="M8.5 21v-9.5a3.5 3.5 0 0 1 7 0V21"/><path d="M9.5 11.5c0-3 1-6.5 2.5-8 1.5 1.5 2.5 5 2.5 8"/><path d="M8.5 16h7"/>'],
+  ['經期','經期','<path d="M12 3c3.2 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-11Z"/>'],
   ['購物清單','購物清單','<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.1"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'],
   ['收納','收納','<path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 4h18v3H3zM10 11h4"/>'],
   ['習慣','習慣','<path d="M12 21c4-2.5 6-5.5 6-9.5C18 7 12 3 12 3S6 7 6 11.5c0 4 2 7 6 9.5z"/><path d="M12 21V11"/>'],
@@ -1689,7 +1699,7 @@ const MORE = [
 
 /* ================= 狀態與工具 ================= */
 let D = null;
-const st = { shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
+const st = { pm:'', shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => ('0'+n).slice(-2);
@@ -2205,6 +2215,7 @@ function vMore(){
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
   if (st.more==='購物清單') return vShop();
+  if (st.more==='經期') return vPeriod();
   if (st.more==='衣櫃') return vWardrobe();
   if (st.more==='帳號清單') return vAccts();
   if (st.more==='美甲紀錄') return vNails();
@@ -2232,6 +2243,7 @@ function vMore(){
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
     '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
+    '經期': (()=>{ const P = periodInfo(); if (P.cur) return '第 ' + P.cur.day + ' 天'; if (!P.next) return '記錄哪幾天來、預計下次'; const n = diff(P.next, TODAY()); return n > 0 ? '預計 ' + nice(P.next) + ' · 還有 ' + n + ' 天' : n === 0 ? '預計今天' : '比預計晚 ' + (-n) + ' 天'; })(),
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})()
@@ -3240,6 +3252,51 @@ async function showPosterUpload(id, url){
 /* ---------- 帳號清單：只記提示，不存完整密碼 ---------- */
 const ACC_IC = {'銀行金融':'🏦','購物':'🛍️','餐飲':'🍽️','售票網站':'🎫','社群':'💬','學校工作':'🏫','政府':'🏛️','影音訂閱':'🎬','遊戲':'🎮','其他':'🔑'};
 let ACC_SHOW = null, ACC_T = null;
+/* ---------- 經期：記哪幾天來、預計下次 ---------- */
+function periodInfo(){
+  const T = TODAY(), rows = (D['經期']||[]).filter(r=>r['開始日']).sort((a,b)=>String(a['開始日']).localeCompare(String(b['開始日'])));
+  const lens = rows.filter(r=>r['結束日']).map(r=>diff(r['結束日'], r['開始日'])+1).filter(n=>n>0&&n<=15);
+  const len = lens.length ? Math.round(lens.slice(-6).reduce((a,b)=>a+b,0)/Math.min(6,lens.length)) : 5;
+  const gaps = []; for (let i=1;i<rows.length;i++){ const g = diff(rows[i]['開始日'], rows[i-1]['開始日']); if (g>=15 && g<=60) gaps.push(g); }
+  const cyc = gaps.length ? Math.round(gaps.slice(-6).reduce((a,b)=>a+b,0)/Math.min(6,gaps.length)) : 28;
+  const endOf = r => r['結束日'] || (diff(T, r['開始日']) < 10 ? (T > r['開始日'] ? T : r['開始日']) : addDays(r['開始日'], len-1));
+  const last = rows[rows.length-1];
+  const cur = last && !last['結束日'] && diff(T, last['開始日']) >= 0 && diff(T, last['開始日']) < 10 ? {r:last, day: diff(T, last['開始日'])+1} : null;
+  const next = last ? addDays(last['開始日'], cyc) : null;
+  return {rows, len, cyc, gaps, endOf, last, cur, next, guess: gaps.length < 1};
+}
+function vPeriod(){
+  const T = TODAY(), P = periodInfo(), m = st.pm || T.slice(0,7);
+  const on = new Set(), pred = new Set();
+  P.rows.forEach(r => { for (let d=r['開始日'], e=P.endOf(r); d<=e; d=addDays(d,1)) on.add(d); });
+  if (P.next && !P.cur) for (let i=0;i<P.len;i++){ const d = addDays(P.next > T ? P.next : T, i); if (!on.has(d)) pred.add(d); }
+  const first = m+'-01', lastD = ymd(new Date(+m.slice(0,4), +m.slice(5,7), 0)), gs = weekStart(first), ge = addDays(weekStart(lastD), 6);
+  let cal = ['一','二','三','四','五','六','日'].map(w=>`<div class="wd">${w}</div>`).join('');
+  for (let d=gs; d<=ge; d=addDays(d,1)) { const a = on.has(d), b = on.has(addDays(d,-1)) && toD(d).getDay()!==1, c = on.has(addDays(d,1)) && toD(d).getDay()!==0;
+    cal += `<button class="pd ${d.slice(0,7)!==m?'out':''} ${a?'on':''} ${a&&b?'l':''} ${a&&c?'r':''} ${pred.has(d)?'pr':''} ${d===T?'today':''}" data-act="pday" data-v="${d}"><span>${toD(d).getDate()}</span></button>`; }
+  const n = P.next ? diff(P.next, T) : null;
+  const hero = P.cur
+    ? `<div class="pbig">第 <b>${P.cur.day}</b> 天</div><div class="small muted">${nice(P.cur.r['開始日'])} 開始</div><button class="btn solid" style="margin-top:12px" data-act="pend" data-id="${esc(P.cur.r.ID)}">結束了（今天是最後一天）</button>`
+    : P.next ? `<div class="small muted">預計下次</div><div class="pbig">${n>0 ? `<b>${n}</b> 天後` : n===0 ? '<b>今天</b>' : `晚了 <b>${-n}</b> 天`}</div><div class="small muted">${niceW(P.next)}${P.guess?'（先用 28 天週期估計，記滿兩次之後會照你的週期算）':''}</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`
+    : `<div class="small muted" style="line-height:1.7">還沒有紀錄。<br>按下面「今天來了」，或點月曆上的日期補登之前的。</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`;
+  const hist = P.rows.slice().reverse().slice(0,12).map((r,i,arr) => { const e = P.endOf(r), len = diff(e, r['開始日'])+1, prev = arr[i+1], gap = prev ? diff(r['開始日'], prev['開始日']) : null;
+    return `<div class="row tap" data-edit="經期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:#D9778F"></span><div class="main"><div class="t">${nice(r['開始日'])}${r['結束日'] ? ' – ' + nice(r['結束日']) : ' 開始'}</div><div class="m">${esc([r['結束日'] ? len+' 天' : (P.cur && P.cur.r===r ? '進行中' : '沒填結束日'), gap ? '距離上次 '+gap+' 天' : '', r['備註']].filter(Boolean).join(' · '))}</div></div></div>`; }).join('');
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>經期</h1></div>
+    <section class="card phero">${hero}</section>
+    ${P.rows.length >= 2 ? `<div class="small muted" style="text-align:center;margin:-4px 0 12px">平均週期 ${P.cyc} 天 · 平均 ${P.len} 天${P.gaps.length?'（最近 '+Math.min(6,P.gaps.length)+' 次）':''}</div>` : ''}
+    <div class="card-h" style="padding:0 4px"><h2 style="font-size:16px">月曆</h2><div class="month-nav"><button data-act="pmon" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="pmon" data-v="1">›</button></div></div>
+    <section class="card" style="padding:12px 10px"><div class="cal pcal">${cal}</div>
+      <div class="small muted" style="display:flex;gap:16px;justify-content:center;margin-top:8px"><span><i class="pk on"></i>有來</span><span><i class="pk pr"></i>預計</span></div>
+      <div class="small muted" style="text-align:center;margin-top:4px">點日期可以補登或修改</div></section>
+    ${hist ? `<div class="group-h"><span>紀錄</span><span>${P.rows.length}</span></div><section class="card">${hist}</section>` : ''}`;
+}
+function periodDay(d){
+  const P = periodInfo(), r = P.rows.find(x => x['開始日'] <= d && P.endOf(x) >= d);
+  if (r) return openForm('經期', r.ID);
+  const prev = P.rows.filter(x => P.endOf(x) < d).slice(-1)[0];
+  if (prev && diff(d, P.endOf(prev)) === 1 && prev['結束日']) { return ask('接在 ' + nice(prev['開始日']) + ' 那次後面？', nice(d) + ' 也算在同一次，結束日改成這天', '接上去').then(ok => { if (ok) { run('saveRow', ['經期', {ID:prev.ID, '結束日':d}]); toast('改好了 ✓', 1000); } else openForm('經期', null, {'開始日':d}); }); }
+  openForm('經期', null, {'開始日':d});
+}
 /* ---------- 購物清單：想買／待補貨 ---------- */
 const shopRows = () => D['購物清單']||[];
 const shopWants = () => shopRows().filter(r => r['清單']==='想買' && (r['狀態']||'想買')==='想買');
@@ -5421,6 +5478,7 @@ function readForm(form){
   if (name==='收納') o['更新時間'] = nowStr();
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name==='經期' && o['結束日'] && o['結束日'] < o['開始日']) { toast('結束日比開始日早，請再看一下', 1800); return null; }
   if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
     if (/已買|不買了/.test(o['狀態']||'') && (!old || old['狀態']!==o['狀態'])) o['完成時間'] = nowStr(); else if (!/已買|不買了/.test(o['狀態']||'')) o['完成時間'] = ''; }
   if (name==='帳號清單') { if (!form.dataset.id) o['建立時間'] = nowStr();
@@ -5543,6 +5601,10 @@ document.addEventListener('click', e => {
     else if (d.act==='rtadd') rtAddSheet(id);
     else if (d.act==='wadd') { const sh = $('#sheet').classList.contains('show'); WDS.back = !sh ? null : $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book:id} : null; wordSheet(id); }
     else if (d.act==='wedit') { WDS.back = $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book: wBooks(words().find(x=>x.ID===id)||{})[0]} : null; wordSheet('', id); }
+    else if (d.act==='pstart') { run('saveRow', ['經期', {'開始日':TODAY(), '結束日':'', '備註':''}]); toast('記下來了，照顧好自己 🌸', 1600); }
+    else if (d.act==='pend') { run('saveRow', ['經期', {ID:id, '結束日':TODAY()}]); toast('記下來了 ✓', 1100); }
+    else if (d.act==='pday') periodDay(d.v);
+    else if (d.act==='pmon') { const b = toD((st.pm || TODAY().slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.pm = ymd(b).slice(0,7); render(); }
     else if (d.act==='shk') { st.shk = d.v; render(); }
     else if (d.act==='shquick') shopQuick();
     else if (d.act==='shrestock') lotAddSheet(id);
@@ -5890,6 +5952,7 @@ $('#fab').onclick = () => {
     else openForm('工作事項', null, {'類別': st.wseg}); }
   else if (st.tab==='notes') openNote(null);
   else if (st.tab==='money') openForm('記帳');
+  else if (st.tab==='more' && st.more==='經期') openForm('經期');
   else if (st.tab==='more' && st.more==='購物清單') openForm(st.shk==='想買' ? '購物_想買' : '購物_補貨');
   else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : null);
   else if (st.tab==='more' && st.more==='紀錄區') openForm('紀錄_'+st.rk);
@@ -5981,6 +6044,7 @@ const Local = (() => {
       {ID:'K5',物品:'OK 繃',區域:'客廳',位置:'藥箱（書櫃下層）',類別:'藥品',慣用規格:'3M 綜合型',數量:12,單位:'片',安全庫存:10,備註:'',更新時間:d(-8)+' 21:00'},
       {ID:'K6',物品:'白板筆',區域:'書房',位置:'書桌第一個抽屜',類別:'文具',慣用規格:'SKB 黑/紅/藍',數量:3,單位:'支',安全庫存:4,備註:'學校用',更新時間:d(-2)+' 07:30'}],
     '閱讀紀錄':[],
+    '經期':[{ID:'PE1',開始日:d(-88),結束日:d(-84),備註:''},{ID:'PE2',開始日:d(-59),結束日:d(-54),備註:''},{ID:'PE3',開始日:d(-30),結束日:d(-26),備註:'第一天比較痛'}],
     '購物清單':[{ID:'SH1',名稱:'牛奶',清單:'補貨',數量:'2 瓶',備註:'',狀態:'待買',建立時間:d(-1)+' 20:00'},
       {ID:'SH2',名稱:'雞蛋',清單:'補貨',數量:'1 盒',備註:'',狀態:'已買',建立時間:d(-3)+' 20:00',完成時間:d(-1)+' 18:00'},
       {ID:'SH3',名稱:'無線吸塵器',清單:'想買',預算:6990,通路:'momo',連結:'',原因:'有線的每次都要找插座，客廳打掃太麻煩',狀態:'想買',建立時間:d(-18)+' 22:00'},
