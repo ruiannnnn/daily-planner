@@ -176,6 +176,8 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.pnext{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}.pnext b{color:#C75B76}
+.month-nav .ptoday{width:auto;padding:0 12px;border-radius:99px;font-size:13px;margin-right:4px}
 .pk{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}.pk.on{background:#D9778F}.pk.pr{box-shadow:inset 0 0 0 1.8px #D9778F}
 .kpar{font-size:12px;color:var(--muted);line-height:1.3;margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbar{height:4px;border-radius:99px;background:var(--line);margin:5px 0 2px;max-width:160px;overflow:hidden}.kbar i{display:block;height:100%;background:var(--green);border-radius:99px}
@@ -2243,7 +2245,7 @@ function vMore(){
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
     '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
-    '經期': (()=>{ const P = periodInfo(); if (P.cur) return '第 ' + P.cur.day + ' 天'; if (!P.next) return '記錄哪幾天來、預計下次'; const n = diff(P.next, TODAY()); return n > 0 ? '預計 ' + nice(P.next) + ' · 還有 ' + n + ' 天' : n === 0 ? '預計今天' : '比預計晚 ' + (-n) + ' 天'; })(),
+    '經期': (()=>{ const P = periodInfo(); if (P.cur) return '第 ' + P.cur.day + ' 天 · 下次預計 ' + nice(P.next); if (!P.next) return '記錄哪幾天來、預計下次'; const n = diff(P.next, TODAY()); return n > 0 ? '預計 ' + nice(P.next) + ' · 還有 ' + n + ' 天' : n === 0 ? '預計今天' : '比預計晚 ' + (-n) + ' 天'; })(),
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})()
@@ -3269,14 +3271,14 @@ function vPeriod(){
   const T = TODAY(), P = periodInfo(), m = st.pm || T.slice(0,7);
   const on = new Set(), pred = new Set();
   P.rows.forEach(r => { for (let d=r['開始日'], e=P.endOf(r); d<=e; d=addDays(d,1)) on.add(d); });
-  if (P.next && !P.cur) for (let i=0;i<P.len;i++){ const d = addDays(P.next > T ? P.next : T, i); if (!on.has(d)) pred.add(d); }
+  if (P.next) for (let i=0;i<P.len;i++){ const d = addDays(P.next > T ? P.next : T, i); if (!on.has(d)) pred.add(d); }
   const first = m+'-01', lastD = ymd(new Date(+m.slice(0,4), +m.slice(5,7), 0)), gs = weekStart(first), ge = addDays(weekStart(lastD), 6);
   let cal = ['一','二','三','四','五','六','日'].map(w=>`<div class="wd">${w}</div>`).join('');
   for (let d=gs; d<=ge; d=addDays(d,1)) { const a = on.has(d), b = on.has(addDays(d,-1)) && toD(d).getDay()!==1, c = on.has(addDays(d,1)) && toD(d).getDay()!==0;
     cal += `<button class="pd ${d.slice(0,7)!==m?'out':''} ${a?'on':''} ${a&&b?'l':''} ${a&&c?'r':''} ${pred.has(d)?'pr':''} ${d===T?'today':''}" data-act="pday" data-v="${d}"><span>${toD(d).getDate()}</span></button>`; }
   const n = P.next ? diff(P.next, T) : null;
   const hero = P.cur
-    ? `<div class="pbig">第 <b>${P.cur.day}</b> 天</div><div class="small muted">${nice(P.cur.r['開始日'])} 開始</div><button class="btn solid" style="margin-top:12px" data-act="pend" data-id="${esc(P.cur.r.ID)}">結束了（今天是最後一天）</button>`
+    ? `<div class="pbig">第 <b>${P.cur.day}</b> 天</div><div class="small muted">${nice(P.cur.r['開始日'])} 開始</div><button class="btn solid" style="margin-top:12px" data-act="pend" data-id="${esc(P.cur.r.ID)}">結束了（今天是最後一天）</button><div class="pnext">預計下次 <b>${niceW(P.next)}</b>（${diff(P.next, T)} 天後）</div>`
     : P.next ? `<div class="small muted">預計下次</div><div class="pbig">${n>0 ? `<b>${n}</b> 天後` : n===0 ? '<b>今天</b>' : `晚了 <b>${-n}</b> 天`}</div><div class="small muted">${niceW(P.next)}${P.guess?'（先用 28 天週期估計，記滿兩次之後會照你的週期算）':''}</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`
     : `<div class="small muted" style="line-height:1.7">還沒有紀錄。<br>按下面「今天來了」，或點月曆上的日期補登之前的。</div><button class="btn solid" style="margin-top:12px" data-act="pstart">今天來了</button>`;
   const hist = P.rows.slice().reverse().slice(0,12).map((r,i,arr) => { const e = P.endOf(r), len = diff(e, r['開始日'])+1, prev = arr[i+1], gap = prev ? diff(r['開始日'], prev['開始日']) : null;
@@ -3284,7 +3286,7 @@ function vPeriod(){
   return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>經期</h1></div>
     <section class="card phero">${hero}</section>
     ${P.rows.length >= 2 ? `<div class="small muted" style="text-align:center;margin:-4px 0 12px">平均週期 ${P.cyc} 天 · 平均 ${P.len} 天${P.gaps.length?'（最近 '+Math.min(6,P.gaps.length)+' 次）':''}</div>` : ''}
-    <div class="card-h" style="padding:0 4px"><h2 style="font-size:16px">月曆</h2><div class="month-nav"><button data-act="pmon" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="pmon" data-v="1">›</button></div></div>
+    <div class="card-h" style="padding:0 4px"><h2 style="font-size:16px">月曆</h2><div class="month-nav">${m !== T.slice(0,7) ? `<button class="ptoday" data-act="pmon" data-v="0">今天</button>` : ''}<button data-act="pmon" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="pmon" data-v="1">›</button></div></div>
     <section class="card" style="padding:12px 10px"><div class="cal pcal">${cal}</div>
       <div class="small muted" style="display:flex;gap:16px;justify-content:center;margin-top:8px"><span><i class="pk on"></i>有來</span><span><i class="pk pr"></i>預計</span></div>
       <div class="small muted" style="text-align:center;margin-top:4px">點日期可以補登或修改</div></section>
@@ -5604,6 +5606,7 @@ document.addEventListener('click', e => {
     else if (d.act==='pstart') { run('saveRow', ['經期', {'開始日':TODAY(), '結束日':'', '備註':''}]); toast('記下來了，照顧好自己 🌸', 1600); }
     else if (d.act==='pend') { run('saveRow', ['經期', {ID:id, '結束日':TODAY()}]); toast('記下來了 ✓', 1100); }
     else if (d.act==='pday') periodDay(d.v);
+    else if (d.act==='pmon' && d.v==='0') { st.pm = ''; render(); }
     else if (d.act==='pmon') { const b = toD((st.pm || TODAY().slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.pm = ymd(b).slice(0,7); render(); }
     else if (d.act==='shk') { st.shk = d.v; render(); }
     else if (d.act==='shquick') shopQuick();
