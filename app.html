@@ -176,12 +176,16 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.jph{grid-template-columns:repeat(3,1fr);margin:10px 0 0}.jph .ph{aspect-ratio:1}.jph .addph{aspect-ratio:1}
+.jph .jmore{left:0;right:0;top:0;bottom:0;border-radius:0;display:grid;place-items:center;font-size:18px;background:rgba(0,0,0,.4)}
+.jphbig{position:relative;border-radius:12px;overflow:hidden;background:var(--line)}.jphbig img{width:100%;display:block;max-height:68vh;object-fit:contain}
+.jnavb{position:absolute;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.85);font-size:20px}.jnavb.l{left:8px}.jnavb.r{right:8px}
 .jnav{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 12px;text-align:center;font-family:var(--serif);font-size:17px}.jnav button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:20px}.jnav button:disabled{opacity:.3}
 .jcard{padding:16px}.jhead{font-size:13px;color:var(--muted);margin-bottom:8px}.jhead b{color:#9B72B0}
 .jtxt{white-space:pre-wrap;line-height:1.75;font-size:15px}.jtxt.clip{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}.jmood{font-size:20px;margin-right:6px;vertical-align:-2px}
 .jempty{text-align:center;padding:24px 16px;line-height:1.8}
 .jmoods{flex-wrap:nowrap;overflow-x:auto;gap:6px}.jmoods button{font-size:19px;padding:3px 6px;flex:none}
-textarea.jedit{width:100%;min-height:46vh;font-size:16px;line-height:1.7;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);resize:vertical;box-sizing:border-box;font-family:inherit;color:inherit}
+textarea.jedit{width:100%;min-height:36vh;font-size:16px;line-height:1.7;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);resize:vertical;box-sizing:border-box;font-family:inherit;color:inherit}
 .pnext{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}.pnext b{color:#C75B76}
 .month-nav .ptoday{width:auto;padding:0 12px;border-radius:99px;font-size:13px;margin-right:4px}
 .pk{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}.pk.on{background:#D9778F}.pk.pr{box-shadow:inset 0 0 0 1.8px #D9778F}
@@ -837,6 +841,7 @@ setTimeout(function(){ if(!window.__booted) window.__bootErr('等候超過 25 �
 <input type="file" id="photoInput" accept="image/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="coverInput" accept="image/*" class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="ophInput" accept="image/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
+<input type="file" id="jphInput" accept="image/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="camInput" accept="image/*" capture="environment" class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="mediaInput" accept="image/*,video/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <div id="toast"></div>
@@ -3266,20 +3271,52 @@ let ACC_SHOW = null, ACC_T = null;
 /* ---------- 日記：一天一篇，看得到往年的同一天 ---------- */
 const diaryRows = () => (D['日記']||[]).filter(r=>r['日期']);
 const diaryOf = d => diaryRows().find(r => r['日期']===d);
-const diaryPast = d => diaryRows().filter(r => r['日期'].slice(5)===d.slice(5) && r['日期'] < d).sort((a,b)=>b['日期'].localeCompare(a['日期']));
+const diaryPast = d => { const rs = diaryRows().filter(r => r['日期'].slice(5)===d.slice(5) && r['日期'] < d), have = new Set(rs.map(r=>r['日期']));
+  (JPH||[]).forEach(p => { const pd = String(p['日期']).slice(0,10); if (pd.slice(5)===d.slice(5) && pd < d && !have.has(pd)) { have.add(pd); rs.push({'日期':pd, '內容':''}); } });
+  return rs.sort((a,b)=>b['日期'].localeCompare(a['日期'])); };
+let JPH = null, jphLoading = false, JUP = null;
+function loadJournalPhotos(){ if (JPH || jphLoading) return; jphLoading = true;
+  call('getPhotos', '日記照片').then(p => { JPH = p || []; jphLoading = false; jphRefresh(); }).catch(() => { JPH = []; jphLoading = false; }); }
+const dayPhotos = d => (JPH||[]).filter(p => String(p['日期']).slice(0,10)===d).sort((a,b)=>String(a['上傳時間']).localeCompare(String(b['上傳時間'])));
+function jphTiles(d, add, max){ const ps = dayPhotos(d), show = max ? ps.slice(0, max) : ps, more = ps.length - show.length;
+  return show.map((p,i)=>`<div class="ph tap" data-act="jphview" data-id="${esc(p.ID)}">${p['縮圖']?`<img src="${esc(p['縮圖'])}" alt="" loading="lazy">`:''}${more>0 && i===show.length-1?`<span class="jmore">+${more}</span>`:''}</div>`).join('')
+    + (add ? `<label class="addph" for="jphInput" data-act="jaddph" data-v="${esc(d)}"><span style="font-size:22px;line-height:1">＋</span>${ps.length?'再加照片':'加照片'}</label>` : '')
+    + (!JPH && add ? '<div class="small muted" style="grid-column:1/-1">照片載入中…</div>' : ''); }
+function jphRefresh(){ const g = $('#jphSheet'); if (g && g.dataset.d) g.innerHTML = jphTiles(g.dataset.d, true); if (st.tab==='more' && st.more==='日記' && !$('#sheet').classList.contains('show')) render(); }
+async function uploadJournalPhotos(d, files){
+  if (!JPH) JPH = []; let okN = 0, err = '';
+  for (let i = 0; i < files.length; i++) {
+    try { toast(`上傳照片${files.length>1?' '+(i+1)+'/'+files.length:''}…`);
+      const full = await resizeImage(files[i], 1600, 0.85), thumb = await makeThumb(files[i], true);
+      JPH.push(await call('uploadPhoto2', '日記照片', {'日期': d}, full.split(',')[1], thumb, 'diary-' + d + '.jpg')); okN++; jphRefresh();
+    } catch(e) { err = String(e && e.message || e).replace(/^Error:\s*/,''); break; }
+  }
+  if (err) toast((okN ? `已上傳 ${okN} 張，第 ${okN+1} 張失敗：` : '上傳失敗：') + err, 9000); else if (okN) toast('照片已加入 ✓', 1200);
+  jphRefresh();
+}
+function jphSheet(pid){
+  const p = (JPH||[]).find(x=>x.ID===pid); if (!p) return; const d = String(p['日期']).slice(0,10), ps = dayPhotos(d), i = ps.findIndex(x=>x.ID===pid);
+  openSheet(`<div class="jphbig"><img id="jphFull" src="${esc(p['縮圖'])}" alt="">${ps.length>1?`<button class="jnavb l" data-act="jphview" data-id="${esc(ps[(i-1+ps.length)%ps.length].ID)}" aria-label="上一張">‹</button><button class="jnavb r" data-act="jphview" data-id="${esc(ps[(i+1)%ps.length].ID)}" aria-label="下一張">›</button>`:''}</div>
+    <div class="small muted" style="margin:8px 0">${esc(niceW(d))}${ps.length>1?' · '+(i+1)+' / '+ps.length:''}</div>
+    <div class="actions"><button type="button" class="del" data-act="jphdel" data-id="${esc(pid)}">刪除這張</button><button type="button" class="save" data-act="jphback" data-v="${esc(d)}">返回</button></div>`);
+  const show = src => { const im = $('#jphFull'); if (im && src) im.src = src; };
+  if (FULLCACHE[pid]) show(FULLCACHE[pid]); else call('getMediaFull', p['檔案ID']).then(src => { FULLCACHE[pid] = src; show(src); }).catch(() => {});
+}
 function journalCard(r, head){
-  const txt = String(r['內容']||''), long = txt.length > 220;
-  return `<section class="card jcard tap" data-act="jedit" data-v="${esc(r['日期'])}">${head?`<div class="jhead">${head}</div>`:''}
-    <div class="jtxt ${long?'clip':''}">${esc(txt)}</div>${long?'<div class="small muted" style="margin-top:4px">點開看全文 ›</div>':''}</section>`;
+  const txt = String(r['內容']||''), long = txt.length > 220, ph = dayPhotos(r['日期']).length;
+  return `<section class="card jcard"><div class="tap" data-act="jedit" data-v="${esc(r['日期'])}">${head?`<div class="jhead">${head}</div>`:''}
+    ${txt ? `<div class="jtxt ${long?'clip':''}">${esc(txt)}</div>${long?'<div class="small muted" style="margin-top:4px">點開看全文 ›</div>':''}` : '<div class="small muted">（只有照片）</div>'}</div>
+    ${ph ? `<div class="oph jph">${jphTiles(r['日期'], false, head ? 3 : 6)}</div>` : ''}</section>`;
 }
 function vJournal(){
-  const T = TODAY(), d = st.dy || T, m = st.dym || d.slice(0,7), r = diaryOf(d), past = diaryPast(d);
-  const has = new Set(diaryRows().map(x=>x['日期']));
+  if (!JPH) loadJournalPhotos();
+  const T = TODAY(), d = st.dy || T, m = st.dym || d.slice(0,7), r = diaryOf(d) || (dayPhotos(d).length ? {'日期':d, '內容':''} : null), past = diaryPast(d);
+  const has = new Set(diaryRows().map(x=>x['日期']).concat((JPH||[]).map(p=>String(p['日期']).slice(0,10))));
   const monthN = diaryRows().filter(x=>x['日期'].slice(0,7)===m).length;
   const cal = monthCells(m, d, x => has.has(x) ? ['#9B72B0'] : [], 'data-act="jday" data-v');
   return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>日記</h1>${d!==T?'<button class="btn" data-act="jday" data-v="'+T+'">回到今天</button>':''}</div>
     <div class="jnav"><button data-act="jday" data-v="${addDays(d,-1)}" aria-label="前一天">‹</button><div><b>${nice(d)}</b> ${'週'+WD[toD(d).getDay()]}<div class="small muted">${d===T?'今天':d.slice(0,4)+' 年'}</div></div><button data-act="jday" data-v="${addDays(d,1)}" aria-label="後一天" ${d>=T?'disabled':''}>›</button></div>
-    ${r ? journalCard(r) : `<section class="card jempty tap" data-act="jedit" data-v="${d}"><div style="font-size:26px">✍️</div><div>${d===T?'今天過得怎麼樣？':'這天還沒寫'}</div><div class="small muted">點這裡開始寫</div></section>`}
+    ${r ? journalCard(r) : `<section class="card jempty tap" data-act="jedit" data-v="${d}"><div style="font-size:26px">✍️</div><div>${d===T?'今天過得怎麼樣？':'這天還沒寫'}</div><div class="small muted">點這裡開始寫，也可以加照片</div></section>`}
     ${past.length ? `<div class="group-h"><span>📅 往年的 ${nice(d)}</span><span>${past.length} 篇</span></div>${past.map(x => { const y = +d.slice(0,4) - +x['日期'].slice(0,4); return journalCard(x, `<b>${y} 年前</b> · ${x['日期'].slice(0,4)}年 ${'週'+WD[toD(x['日期']).getDay()]}`); }).join('')}` : `<div class="small muted" style="text-align:center;margin:4px 0 14px">${diaryRows().length ? '往年的這一天還沒有日記，明年的今天就看得到今年寫的了' : '寫下的日記，明年的同一天會出現在這裡'}</div>`}
     <div class="card-h" style="padding:0 4px;margin-top:8px"><h2 style="font-size:16px">月曆</h2><div class="month-nav"><button data-act="jmon" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="jmon" data-v="1">›</button></div></div>
     <section class="card" style="padding:12px 10px"><div class="cal">${cal}</div><div class="small muted" style="text-align:center;margin-top:6px">這個月寫了 ${monthN} 天</div></section>`;
@@ -3288,12 +3325,13 @@ function journalSheet(d){
   const r = diaryOf(d), T = TODAY();
   openSheet(`<h2>${nice(d)} ${'週'+WD[toD(d).getDay()]}${d===T?' · 今天':''}</h2>
     <textarea id="jText" class="jedit" placeholder="今天發生了什麼？想記住什麼？">${esc(r?r['內容']:'')}</textarea>
+    <div class="oph jph" id="jphSheet" data-d="${esc(d)}" style="margin-top:10px">${jphTiles(d, true)}</div>
     <div class="actions">${r?`<button type="button" class="del" data-act="jdel" data-v="${d}">刪除</button>`:''}<button type="button" class="save" data-act="jsave" data-v="${d}">儲存</button></div>`);
   setTimeout(() => { const t = $('#jText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 280);
 }
 function journalSave(d){
   const txt = $('#jText').value.replace(/\s+$/,''), r = diaryOf(d);
-  if (!txt.trim()) { if (r) return ask('內容是空的，要刪除這天的日記嗎？', '', '刪除').then(ok => { if (ok) { run('deleteRow', ['日記', r.ID]); closeSheet(); } }); closeSheet(); return; }
+  if (!txt.trim()) { if (r && !dayPhotos(d).length) return ask('內容是空的，要刪除這天的日記嗎？', '', '刪除').then(ok => { if (ok) { run('deleteRow', ['日記', r.ID]); closeSheet(); } }); closeSheet(); return; }
   run('saveRow', ['日記', r ? {ID:r.ID, '內容':txt, '更新時間':nowStr()} : {'日期':d, '內容':txt, '建立時間':nowStr(), '更新時間':nowStr()}]);
   closeSheet(); toast('寫好了 ✓', 1000);
 }
@@ -5651,6 +5689,10 @@ document.addEventListener('click', e => {
     else if (d.act==='jday') { st.dy = d.v===TODAY() ? '' : d.v; st.dym = ''; render(); }
     else if (d.act==='jmon') { const b = toD((st.dym || (st.dy||TODAY()).slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.dym = ymd(b).slice(0,7); render(); }
     else if (d.act==='jedit') journalSheet(d.v);
+    else if (d.act==='jaddph') { JUP = d.v; }
+    else if (d.act==='jphview') jphSheet(id);
+    else if (d.act==='jphback') journalSheet(d.v);
+    else if (d.act==='jphdel') { const p = (JPH||[]).find(x=>x.ID===id); if (!p) return; const dd = String(p['日期']).slice(0,10); ask('刪除這張照片？', '', '刪除').then(ok => { if (!ok) return; JPH = JPH.filter(x=>x.ID!==id); call('deletePhoto', id, '日記照片').catch(e => toast('刪除失敗：' + (e.message||e), 4000)); toast('刪除了', 900); journalSheet(dd); }); }
     else if (d.act==='jsave') journalSave(d.v);
     else if (d.act==='jdel') { const r = diaryOf(d.v); ask('刪除這天的日記？', '刪除後無法復原', '刪除').then(ok => { if (ok && r) { run('deleteRow', ['日記', r.ID]); toast('刪除了', 900); } }); }
     else if (d.act==='pstart') { run('saveRow', ['經期', {'開始日':TODAY(), '結束日':'', '備註':''}]); toast('記下來了，照顧好自己 🌸', 1600); }
@@ -5992,6 +6034,7 @@ async function applyCover(target, f){
     else { run('saveRow', ['觀影閱讀', {ID: target, '封面': d}]); toast('封面換好了 ✓', 1200); if ($('#sheet').classList.contains('show')) setTimeout(() => viewRecord(target), 50); }
   } catch(err) { toast(String(err && err.message || err), 2500); } }
 document.addEventListener('input', e => { if (e.target && e.target.id === 'accSearch') { st.aq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#accSearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch(_){} } } });
+$('#jphInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (JUP && files.length) { const d = JUP; JUP = null; uploadJournalPhotos(d, files); } };
 $('#ophInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (OUP && files.length) { const o = OUP; OUP = null; uploadOutfitPhotos(o, files); } };
 $('#camInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (CAMW && files.length) { const w = CAMW; CAMW = null; uploadWardPhotos(w, files); } };
 $('#photoInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (SUP) { const x = SUP; SUP = null; uploadShowPhotos(x, files); } else if (NUP) { const n = NUP; NUP = null; uploadNailPhotos(n, files); } else if (WUP) { const w = WUP; WUP = null; uploadWardPhotos(w, files); } else if (TUP) { const t = TUP; TUP = null; uploadTripPhotos(t.tid, t.day, files); } else if (UPLOAD_EVENT) uploadPhotos(UPLOAD_EVENT, files); };
@@ -6207,6 +6250,7 @@ const Local = (() => {
   db['穿著紀錄'] = [{ID:'WR1','日期':d(-2),'穿搭ID':'OF1','衣物':'WC1,WC3,WC5,WC6','備註':''},{ID:'WR2','日期':d(-9),'穿搭ID':'','衣物':'WC2','備註':''}];
   db['穿搭'] = [{ID:'OF1','名稱':'上課日 · 襯衫配寬褲','衣物':'WC1,WC3,WC5,WC6','場合':'上班','季節':'春、秋','備註':'','建立時間':'2026-11-01'}];
   let ophotos = [];
+  let jphotos = [];
   let wphotos = [['WC1','#FAF7F0','#E6D8BF','襯衫'],['WC3','#2B2925','#5a5650','寬褲'],['WC5','#E6D8BF','#C2A878','風衣']]
     .map(([c,a,b,x],i)=>({ID:'WP'+i,'衣物ID':c,'檔案ID':'','縮圖':demo(a,b,x),'說明':'','上傳時間':'2026-01-0'+(i+1)}));
   let tphotos = [['YT2',d(-45),'#C46F8E','#E9C46A','孔廟'],['YT2',d(-45),'#3F7A68','#7DB9E2','安平'],['YT2',d(-44),'#B5523B','#E9A86A','牛肉湯']]
@@ -6253,7 +6297,7 @@ const Local = (() => {
       for (let k=have; k<Math.min(12, have+5); k++) { photos.push({ID:'CP'+(seq++),'行程ID':ev,'檔案ID':'F'+k,'縮圖':demo(cols[k%5],cols[(k+2)%5],'☁ '+(k+1)),'說明':'','上傳時間':'2026-11-0'+(k%9+1),'來源':'雲端資料夾'}); n++; }
       return {added:n, removed:0, total:30, photos:photos.slice()}; },
     uploadPhoto(ev, full, thumb, name){ const p={ID:'PH'+(seq++),'行程ID':ev,'檔案ID':'','縮圖':thumb,'說明':'','上傳時間':new Date().toISOString()}; photos.push(p); return p; },
-    deletePhoto(id){ ophotos = ophotos.filter(p=>p.ID!==id); photos = photos.filter(p=>p.ID!==id); tphotos = tphotos.filter(p=>p.ID!==id); pmedia = pmedia.filter(p=>p.ID!==id); wphotos = wphotos.filter(p=>p.ID!==id); nphotos = nphotos.filter(p=>p.ID!==id); sphotos = sphotos.filter(p=>p.ID!==id); return true; },
+    deletePhoto(id){ jphotos = jphotos.filter(p=>p.ID!==id); ophotos = ophotos.filter(p=>p.ID!==id); photos = photos.filter(p=>p.ID!==id); tphotos = tphotos.filter(p=>p.ID!==id); pmedia = pmedia.filter(p=>p.ID!==id); wphotos = wphotos.filter(p=>p.ID!==id); nphotos = nphotos.filter(p=>p.ID!==id); sphotos = sphotos.filter(p=>p.ID!==id); return true; },
     importRows(n,list,keys){ db[n]=db[n]||[]; list.forEach(o=>{ if(!db[n].some(r=>keys.every(k=>String(r[k]||'')===String(o[k]||'')))) upsert(n,Object.assign({},o)); }); return snap(); },
     adjustQty(id,delta){ const r=get('收納',id); r.數量=Math.max(0,num(r.數量)+delta); r.更新時間=ymd(new Date())+' '+pad(new Date().getHours())+':'+pad(new Date().getMinutes()); return snap(); },
     completeTask(id,name){ name=name||'待辦行程'; const dk=name==='工作事項'?'截止日':'日期'; const t=get(name,id); if(t&&t.狀態!=='完成'){ t.狀態='完成'; const r={'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t.重複]; if(r&&t[dk]){ const n=Object.assign({},t,{狀態:'未開始',[dk]:shift(t[dk],r[0],r[1])}); delete n.ID; if(!t['重複結束']||n[dk]<=t['重複結束']) upsert(name,n);} } return snap(); },
