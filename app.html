@@ -176,6 +176,12 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.jnav{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 12px;text-align:center;font-family:var(--serif);font-size:17px}.jnav button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);font-size:20px}.jnav button:disabled{opacity:.3}
+.jcard{padding:16px}.jhead{font-size:13px;color:var(--muted);margin-bottom:8px}.jhead b{color:#9B72B0}
+.jtxt{white-space:pre-wrap;line-height:1.75;font-size:15px}.jtxt.clip{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}.jmood{font-size:20px;margin-right:6px;vertical-align:-2px}
+.jempty{text-align:center;padding:24px 16px;line-height:1.8}
+.jmoods{flex-wrap:nowrap;overflow-x:auto;gap:6px}.jmoods button{font-size:19px;padding:3px 6px;flex:none}
+textarea.jedit{width:100%;min-height:46vh;font-size:16px;line-height:1.7;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card);resize:vertical;box-sizing:border-box;font-family:inherit;color:inherit}
 .pnext{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted)}.pnext b{color:#C75B76}
 .month-nav .ptoday{width:auto;padding:0 12px;border-radius:99px;font-size:13px;margin-right:4px}
 .pk{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}.pk.on{background:#D9778F}.pk.pr{box-shadow:inset 0 0 0 1.8px #D9778F}
@@ -1687,6 +1693,7 @@ const MORE = [
   ['追星紀錄','演出紀錄','<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'],
   ['衣櫃','衣櫃','<path d="M12 7.6a2.1 2.1 0 1 1 2.1-2.1c0 1.3-2.1 1.7-2.1 3.3"/><path d="M12 8.8 3.6 15.6a1.1 1.1 0 0 0 .7 2h15.4a1.1 1.1 0 0 0 .7-2z"/>'],
   ['美甲紀錄','美甲紀錄','<path d="M8.5 21v-9.5a3.5 3.5 0 0 1 7 0V21"/><path d="M9.5 11.5c0-3 1-6.5 2.5-8 1.5 1.5 2.5 5 2.5 8"/><path d="M8.5 16h7"/>'],
+  ['日記','日記','<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v18M11 8h4M11 12h4"/>'],
   ['經期','經期','<path d="M12 3c3.2 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-11Z"/>'],
   ['購物清單','購物清單','<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 8H6.1"/><circle cx="9.5" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/>'],
   ['收納','收納','<path d="M4 7h16v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M3 4h18v3H3zM10 11h4"/>'],
@@ -1701,7 +1708,7 @@ const MORE = [
 
 /* ================= 狀態與工具 ================= */
 let D = null;
-const st = { pm:'', shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
+const st = { dy:'', dym:'', pm:'', shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => ('0'+n).slice(-2);
@@ -2218,6 +2225,7 @@ function vMore(){
   if (st.more==='收納') return vStorage();
   if (st.more==='購物清單') return vShop();
   if (st.more==='經期') return vPeriod();
+  if (st.more==='日記') return vJournal();
   if (st.more==='衣櫃') return vWardrobe();
   if (st.more==='帳號清單') return vAccts();
   if (st.more==='美甲紀錄') return vNails();
@@ -2245,6 +2253,7 @@ function vMore(){
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
     '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
+    '日記': (()=>{ const T = TODAY(), r = diaryOf(T), past = diaryPast(T).length; return (r ? '今天寫了 ✓' : '今天還沒寫') + (past ? ' · 往年今天 ' + past + ' 篇' : ''); })(),
     '經期': (()=>{ const P = periodInfo(); if (P.cur) return '第 ' + P.cur.day + ' 天 · 下次預計 ' + nice(P.next); if (!P.next) return '記錄哪幾天來、預計下次'; const n = diff(P.next, TODAY()); return n > 0 ? '預計 ' + nice(P.next) + ' · 還有 ' + n + ' 天' : n === 0 ? '預計今天' : '比預計晚 ' + (-n) + ' 天'; })(),
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
@@ -3254,6 +3263,40 @@ async function showPosterUpload(id, url){
 /* ---------- 帳號清單：只記提示，不存完整密碼 ---------- */
 const ACC_IC = {'銀行金融':'🏦','購物':'🛍️','餐飲':'🍽️','售票網站':'🎫','社群':'💬','學校工作':'🏫','政府':'🏛️','影音訂閱':'🎬','遊戲':'🎮','其他':'🔑'};
 let ACC_SHOW = null, ACC_T = null;
+/* ---------- 日記：一天一篇，看得到往年的同一天 ---------- */
+const diaryRows = () => (D['日記']||[]).filter(r=>r['日期']);
+const diaryOf = d => diaryRows().find(r => r['日期']===d);
+const diaryPast = d => diaryRows().filter(r => r['日期'].slice(5)===d.slice(5) && r['日期'] < d).sort((a,b)=>b['日期'].localeCompare(a['日期']));
+function journalCard(r, head){
+  const txt = String(r['內容']||''), long = txt.length > 220;
+  return `<section class="card jcard tap" data-act="jedit" data-v="${esc(r['日期'])}">${head?`<div class="jhead">${head}</div>`:''}
+    <div class="jtxt ${long?'clip':''}">${esc(txt)}</div>${long?'<div class="small muted" style="margin-top:4px">點開看全文 ›</div>':''}</section>`;
+}
+function vJournal(){
+  const T = TODAY(), d = st.dy || T, m = st.dym || d.slice(0,7), r = diaryOf(d), past = diaryPast(d);
+  const has = new Set(diaryRows().map(x=>x['日期']));
+  const monthN = diaryRows().filter(x=>x['日期'].slice(0,7)===m).length;
+  const cal = monthCells(m, d, x => has.has(x) ? ['#9B72B0'] : [], 'data-act="jday" data-v');
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>日記</h1>${d!==T?'<button class="btn" data-act="jday" data-v="'+T+'">回到今天</button>':''}</div>
+    <div class="jnav"><button data-act="jday" data-v="${addDays(d,-1)}" aria-label="前一天">‹</button><div><b>${nice(d)}</b> ${'週'+WD[toD(d).getDay()]}<div class="small muted">${d===T?'今天':d.slice(0,4)+' 年'}</div></div><button data-act="jday" data-v="${addDays(d,1)}" aria-label="後一天" ${d>=T?'disabled':''}>›</button></div>
+    ${r ? journalCard(r) : `<section class="card jempty tap" data-act="jedit" data-v="${d}"><div style="font-size:26px">✍️</div><div>${d===T?'今天過得怎麼樣？':'這天還沒寫'}</div><div class="small muted">點這裡開始寫</div></section>`}
+    ${past.length ? `<div class="group-h"><span>📅 往年的 ${nice(d)}</span><span>${past.length} 篇</span></div>${past.map(x => { const y = +d.slice(0,4) - +x['日期'].slice(0,4); return journalCard(x, `<b>${y} 年前</b> · ${x['日期'].slice(0,4)}年 ${'週'+WD[toD(x['日期']).getDay()]}`); }).join('')}` : `<div class="small muted" style="text-align:center;margin:4px 0 14px">${diaryRows().length ? '往年的這一天還沒有日記，明年的今天就看得到今年寫的了' : '寫下的日記，明年的同一天會出現在這裡'}</div>`}
+    <div class="card-h" style="padding:0 4px;margin-top:8px"><h2 style="font-size:16px">月曆</h2><div class="month-nav"><button data-act="jmon" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="jmon" data-v="1">›</button></div></div>
+    <section class="card" style="padding:12px 10px"><div class="cal">${cal}</div><div class="small muted" style="text-align:center;margin-top:6px">這個月寫了 ${monthN} 天</div></section>`;
+}
+function journalSheet(d){
+  const r = diaryOf(d), T = TODAY();
+  openSheet(`<h2>${nice(d)} ${'週'+WD[toD(d).getDay()]}${d===T?' · 今天':''}</h2>
+    <textarea id="jText" class="jedit" placeholder="今天發生了什麼？想記住什麼？">${esc(r?r['內容']:'')}</textarea>
+    <div class="actions">${r?`<button type="button" class="del" data-act="jdel" data-v="${d}">刪除</button>`:''}<button type="button" class="save" data-act="jsave" data-v="${d}">儲存</button></div>`);
+  setTimeout(() => { const t = $('#jText'); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 280);
+}
+function journalSave(d){
+  const txt = $('#jText').value.replace(/\s+$/,''), r = diaryOf(d);
+  if (!txt.trim()) { if (r) return ask('內容是空的，要刪除這天的日記嗎？', '', '刪除').then(ok => { if (ok) { run('deleteRow', ['日記', r.ID]); closeSheet(); } }); closeSheet(); return; }
+  run('saveRow', ['日記', r ? {ID:r.ID, '內容':txt, '更新時間':nowStr()} : {'日期':d, '內容':txt, '建立時間':nowStr(), '更新時間':nowStr()}]);
+  closeSheet(); toast('寫好了 ✓', 1000);
+}
 /* ---------- 經期：記哪幾天來、預計下次 ---------- */
 function periodInfo(){
   const T = TODAY(), rows = (D['經期']||[]).filter(r=>r['開始日']).sort((a,b)=>String(a['開始日']).localeCompare(String(b['開始日'])));
@@ -5605,6 +5648,11 @@ document.addEventListener('click', e => {
     else if (d.act==='rtadd') rtAddSheet(id);
     else if (d.act==='wadd') { const sh = $('#sheet').classList.contains('show'); WDS.back = !sh ? null : $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book:id} : null; wordSheet(id); }
     else if (d.act==='wedit') { WDS.back = $('#wlBody') ? {list: WL.book} : $('#rtNow') ? {book: wBooks(words().find(x=>x.ID===id)||{})[0]} : null; wordSheet('', id); }
+    else if (d.act==='jday') { st.dy = d.v===TODAY() ? '' : d.v; st.dym = ''; render(); }
+    else if (d.act==='jmon') { const b = toD((st.dym || (st.dy||TODAY()).slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.dym = ymd(b).slice(0,7); render(); }
+    else if (d.act==='jedit') journalSheet(d.v);
+    else if (d.act==='jsave') journalSave(d.v);
+    else if (d.act==='jdel') { const r = diaryOf(d.v); ask('刪除這天的日記？', '刪除後無法復原', '刪除').then(ok => { if (ok && r) { run('deleteRow', ['日記', r.ID]); toast('刪除了', 900); } }); }
     else if (d.act==='pstart') { run('saveRow', ['經期', {'開始日':TODAY(), '結束日':'', '備註':''}]); toast('記下來了，照顧好自己 🌸', 1600); }
     else if (d.act==='pend') { run('saveRow', ['經期', {ID:id, '結束日':TODAY()}]); toast('記下來了 ✓', 1100); }
     else if (d.act==='pday') periodDay(d.v);
@@ -5958,6 +6006,7 @@ $('#fab').onclick = () => {
   else if (st.tab==='notes') openNote(null);
   else if (st.tab==='money') openForm('記帳');
   else if (st.tab==='more' && st.more==='經期') openForm('經期');
+  else if (st.tab==='more' && st.more==='日記') journalSheet(st.dy || TODAY());
   else if (st.tab==='more' && st.more==='購物清單') openForm(st.shk==='想買' ? '購物_想買' : '購物_補貨');
   else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : null);
   else if (st.tab==='more' && st.more==='紀錄區') openForm('紀錄_'+st.rk);
@@ -6049,6 +6098,7 @@ const Local = (() => {
       {ID:'K5',物品:'OK 繃',區域:'客廳',位置:'藥箱（書櫃下層）',類別:'藥品',慣用規格:'3M 綜合型',數量:12,單位:'片',安全庫存:10,備註:'',更新時間:d(-8)+' 21:00'},
       {ID:'K6',物品:'白板筆',區域:'書房',位置:'書桌第一個抽屜',類別:'文具',慣用規格:'SKB 黑/紅/藍',數量:3,單位:'支',安全庫存:4,備註:'學校用',更新時間:d(-2)+' 07:30'}],
     '閱讀紀錄':[],
+    '日記':[{ID:'J1',日期:'2025-12-04',心情:'🙂',內容:'第一次帶國三的期末考週，一整天都在改考卷。晚上跟家人吃火鍋，好冷但很開心。',建立時間:'2025-12-04 22:30'},{ID:'J2',日期:'2024-12-04',心情:'😴',內容:'下雨，好想睡覺。\n讀完了《原子習慣》第三章，決定每天睡前讀 20 分鐘。',建立時間:'2024-12-04 23:10'},{ID:'J3',日期:d(-2),心情:'😄',內容:'學生送了自己畫的卡片！',建立時間:d(-2)+' 21:00'}],
     '經期':[{ID:'PE1',開始日:d(-88),結束日:d(-84),備註:''},{ID:'PE2',開始日:d(-59),結束日:d(-54),備註:''},{ID:'PE3',開始日:d(-30),結束日:d(-26),備註:'第一天比較痛'}],
     '購物清單':[{ID:'SH1',名稱:'牛奶',清單:'補貨',數量:'2 瓶',備註:'',狀態:'待買',建立時間:d(-1)+' 20:00'},
       {ID:'SH2',名稱:'雞蛋',清單:'補貨',數量:'1 盒',備註:'',狀態:'已買',建立時間:d(-3)+' 20:00',完成時間:d(-1)+' 18:00'},
