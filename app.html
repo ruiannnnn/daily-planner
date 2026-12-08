@@ -3124,6 +3124,7 @@ const PACK_TODO = {
 const PACK_CATS = ['證件與重要文件','電子用品','隨身小物','衣物','盥洗與保養','藥品','其他'];
 const PACK_IC = {'證件與重要文件':'🪪','電子用品':'🔌','隨身小物':'👛','衣物':'👕','盥洗與保養':'🧴','藥品':'💊','其他':'📦','未分類':'📋'};
 let PK = { tid:'', tab:'行李', bag:'隨身', shut:{}, showHid:{}, adding:'' };
+const packSplit = tid => { const t = (D['旅遊']||[]).find(x=>x.ID===tid) || {}; return t['範圍']==='國外' || packAll(tid).some(c=>packType(c)==='行李' && packBag(c)==='托運'); };
 const packAll = tid => (D['旅遊清單']||[]).filter(c=>c['旅遊ID']===tid);
 const packType = c => c['類型'] || '行李';
 const packBag = c => c['行李'] || '隨身';
@@ -3145,7 +3146,7 @@ function packSheet(tid, keep){
   let body = '';
   if (PK.tab==='行李') {
     const L = all.filter(c=>packType(c)==='行李' && (!split || packBag(c)===PK.bag));
-    const cats = [...new Set(PACK_CATS.concat(L.map(packCat), PK.adding ? [PK.adding] : []))].filter(k => L.some(c=>packCat(c)===k) || PK.adding===k);
+    const xc = packXCats(tid, split ? PK.bag : ''), cats = [...new Set(PACK_CATS.concat(L.map(packCat), xc, PK.adding ? [PK.adding] : []))].filter(k => L.some(c=>packCat(c)===k) || PK.adding===k || xc.includes(k));
     const vis = L.filter(c=>!isOn(c['隱藏'])), d0 = vis.filter(c=>isOn(c['完成'])).length;
     body = (split ? `<div class="pkbags">${['隨身','托運'].map(b=>{ const x = all.filter(c=>packType(c)==='行李' && packBag(c)===b && !isOn(c['隱藏'])); return `<button class="${PK.bag===b?'on':''}" data-act="pkbag" data-v="${b}"><b>${b==='隨身'?'🎒 隨身行李':'🧳 托運行李'}</b><span class="small muted">${b==='隨身'?'登機時帶在身上':'交給航空公司'}</span><span class="small">${x.filter(c=>isOn(c['完成'])).length} / ${x.length}</span></button>`; }).join('')}</div>` : '')
       + (vis.length ? `<div class="pkprog"><b>${d0}</b> / ${vis.length} 項完成<span>完成度 ${Math.round(d0/vis.length*100)}%</span><div class="bar"><i style="width:${d0/vis.length*100}%;background:${tagColor('旅遊')}"></i></div></div>` : '')
@@ -3175,7 +3176,7 @@ function packHidRow(tid, key, hid){ if (!hid.length) return ''; const open = PK.
 function packCatBlock(tid, k, items, split){
   const vis = items.filter(c=>!isOn(c['隱藏'])), hid = items.filter(c=>isOn(c['隱藏'])), d0 = vis.filter(c=>isOn(c['完成'])).length, key = (split?PK.bag:'')+k, shut = PK.shut[key];
   return `<section class="pkcat"><button class="pkhead" data-act="pkfold" data-v="${esc(key)}"><span class="pkic">${PACK_IC[k]||'📦'}</span><b>${esc(k)}</b><span class="pkarr">${shut?'›':'⌄'}</span><span class="pkn ${vis.length && d0===vis.length?'full':''}">${d0}/${vis.length}</span></button>
-    ${shut ? '' : vis.map(packRow).join('') + packHidRow(tid, key, hid)
+    ${shut ? '' : (items.length ? '' : `<div class="small muted" style="padding:8px 12px">還沒有東西，可以從下面加，或用其他東西的 ⋯「換分類」移過來 · <button class="small" data-act="pkcatdel" data-v="${esc(k)}" style="color:var(--red);text-decoration:underline">刪除這個分類</button></div>`) + vis.map(packRow).join('') + packHidRow(tid, key, hid)
       + (PK.adding===k ? `<div class="pkadd"><input id="pkNew" data-cat="${esc(k)}" placeholder="打好按 Enter，可以連續加" enterkeyhint="done" autocomplete="off"></div>` : `<button class="pkaddbtn" data-act="pkadd" data-v="${esc(k)}">＋ 新增到「${esc(k)}」</button>`)}</section>`;
 }
 function packAdd(input){
@@ -3192,7 +3193,7 @@ function packMenu(id){
     ${packType(c)==='行李' && t['範圍']==='國外' ? `<button data-act="pkmove" data-id="${esc(id)}" data-v="${other}">${other==='托運'?'🧳 移到托運行李':'🎒 移到隨身行李'}</button>` : ''}
     <button data-act="pkrename" data-id="${esc(id)}">✏️ 改名字</button>
     <button data-act="pkdel" data-id="${esc(id)}" style="color:var(--red)">🗑️ 刪除</button></div>
-    ${packType(c)==='行李' ? `<div class="small muted" style="margin:14px 2px 6px">換分類</div><div class="chips">${[...new Set(PACK_CATS.concat(packAll(PK.tid).filter(x=>packType(x)==='行李' && x['分類']).map(packCat)))].map(k=>`<button type="button" data-act="pkcat" data-id="${esc(id)}" data-v="${esc(k)}" class="${packCat(c)===k?'on':''}">${PACK_IC[k]||'📦'} ${esc(k)}</button>`).join('')}</div>` : ''}
+    ${packType(c)==='行李' ? `<div class="small muted" style="margin:14px 2px 6px">換分類</div><div class="chips">${[...new Set(PACK_CATS.concat(packAll(PK.tid).filter(x=>packType(x)==='行李' && x['分類']).map(packCat), packXCats(PK.tid)))].map(k=>`<button type="button" data-act="pkcat" data-id="${esc(id)}" data-v="${esc(k)}" class="${packCat(c)===k?'on':''}">${PACK_IC[k]||'📦'} ${esc(k)}</button>`).join('')}</div>` : ''}
     <div class="actions"><button type="button" class="save" data-act="pkopen" data-id="${esc(PK.tid)}">返回</button></div>`);
 }
 function packApplyTpl(tid, todo){
@@ -3201,7 +3202,11 @@ function packApplyTpl(tid, todo){
   else Object.entries(PACK_TPL[scope]).forEach(([bag, cats]) => Object.entries(cats).forEach(([cat, xs]) => xs.forEach(x => rows.push({'旅遊ID':tid, '項目':x, '完成':false, '類型':'行李', '分類':cat, '行李':bag, '隱藏':false}))));
   run('saveRows', ['旅遊清單', rows]); toast('已套用 ' + rows.length + ' 項，用不到的可以按 ⋯ 隱藏', 2200); packSheet(tid);
 }
-function packNewCat(){ const i = $('#pkCatNew'); const n = i && i.value.trim(); if (!n) { if (i) i.focus(); return; } PK.newcat = false; PK.adding = n; packSheet(PK.tid, true); const x = $('#pkNew'); if (x) { x.placeholder = '先加第一個東西到「' + n + '」'; x.scrollIntoView({block:'center'}); x.focus(); } }
+/* 自己新增的空分類先記在這台裝置，放了東西之後就跟著資料走 */
+const packXKey = (tid, bag) => tid + '|' + (bag || '');
+function packXCats(tid, bag){ try { const m = JSON.parse(localStorage.getItem('packCats') || '{}'); return bag === undefined ? Object.keys(m).filter(k=>k.startsWith(tid+'|')).flatMap(k=>m[k]) : (m[packXKey(tid, bag)] || []); } catch(e){ return []; } }
+function packXSet(tid, bag, fn){ try { const m = JSON.parse(localStorage.getItem('packCats') || '{}'), k = packXKey(tid, bag); m[k] = fn(m[k] || []); if (!m[k].length) delete m[k]; localStorage.setItem('packCats', JSON.stringify(m)); } catch(e){} }
+function packNewCat(){ const i = $('#pkCatNew'); const n = i && i.value.trim(); if (!n) { if (i) i.focus(); return; } PK.newcat = false; PK.adding = n; packXSet(PK.tid, packSplit(PK.tid) ? PK.bag : '', a => a.includes(n) ? a : a.concat(n)); packSheet(PK.tid, true); const x = $('#pkNew'); if (x) { x.placeholder = '先加第一個東西到「' + n + '」'; x.scrollIntoView({block:'center'}); x.focus(); } }
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='pkCatNew' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); packNewCat(); } });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='pkNew' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); packAdd(e.target); } });
 const PACKING = ['護照／證件','機票／訂房確認','當地貨幣／信用卡','網卡／eSIM','充電器／行動電源','轉接頭','旅遊保險','常備藥品','換洗衣物','盥洗用品'];
@@ -5823,7 +5828,8 @@ document.addEventListener('click', e => {
     else if (d.act==='pkadd') { PK.adding = d.v; packSheet(PK.tid, true); const n = $('#pkNew'); if (n) n.focus(); }
     else if (d.act==='pknewcat') { PK.newcat = true; packSheet(PK.tid, true); const i = $('#pkCatNew'); if (i) { i.scrollIntoView({block:'center'}); i.focus(); } }
     else if (d.act==='pkcatok') packNewCat();
-    else if (d.act==='pkcat') { run('saveRow', ['旅遊清單', {ID:id, '分類':d.v, '類型':'行李'}]); toast('移到「' + d.v + '」了', 1100); PK.shut = {}; packSheet(PK.tid); }
+    else if (d.act==='pkcatdel') { packXSet(PK.tid, packSplit(PK.tid) ? PK.bag : '', a => a.filter(x=>x!==d.v)); if (PK.adding===d.v) PK.adding = ''; packSheet(PK.tid, true); }
+    else if (d.act==='pkcat') { const bagOf = ['隨身','托運'].find(b => packXCats(PK.tid, b).includes(d.v)), ex = {}; if (bagOf && !packAll(PK.tid).some(x=>packType(x)==='行李' && packCat(x)===d.v)) ex['行李'] = bagOf; run('saveRow', ['旅遊清單', Object.assign({ID:id, '分類':d.v, '類型':'行李'}, ex)]); toast('移到「' + d.v + '」了', 1100); PK.shut = {}; packSheet(PK.tid); }
     else if (d.act==='pkmenu') packMenu(id);
     else if (d.act==='pkhide') { run('saveRow', ['旅遊清單', {ID:id, '隱藏':true}]); toast('先隱藏了，需要時可以恢復', 1400); packSheet(PK.tid); }
     else if (d.act==='pkunhide') { run('saveRow', ['旅遊清單', {ID:id, '隱藏':false}]); packSheet(PK.tid, true); }
