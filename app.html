@@ -176,6 +176,7 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
+.wkview{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}.wkview button{font-size:13px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--muted)}.wkview button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pkentry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;margin:0}.pkmini{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
 .pktabs{margin-bottom:12px}.pktabs .small{opacity:.7;margin-left:2px}
 .pkbags{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.pkbags button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}.pkbags button.on{border-color:var(--ink);background:var(--bg);box-shadow:2px 2px 0 var(--ink)}
@@ -1729,7 +1730,7 @@ const MORE = [
 
 /* ================= 狀態與工具 ================= */
 let D = null;
-const st = { dy:'', dym:'', pm:'', shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
+const st = { wkv:'清單', wkm:'', wkd:'', dy:'', dym:'', pm:'', shk:'待補貨', shdone:false, nshop:'全部', wwdone:false, widle:false, wall:false, wd:'衣物', wcat:'全部', wcol:'全部', wq:'', wold:false, proj:null, pjTab:'步驟', pjF:'全部', pjList:'進行中', calYear:null, wv:'清單', wf:'想去', wt:'全部', tv:'旅行', rk:'電影', rs:'全部', pq:'', pp:'全部', pt:'全部', wk:'行程', wkf:'全部', sq:'', sfilter:'全部', tab:'home', more:null, month:null, taskFilter:'全部', media:'進行中', calMonth:null, calDay:null, calTag:'全部', calMode:'月曆', wseg:'班級事務', wclass:'全部', cview:'待辦事項', cMonth:null, cDay:null, lc:'國一班', ls:'地理', sp:'全部', nfolder:'全部', nq:'' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => ('0'+n).slice(-2);
@@ -5040,6 +5041,21 @@ function vMerch(){
     ${!list.length?'<section class="card"><div class="empty">還沒有收藏紀錄，按右下角 + 新增。</div></section>':''}`;
 }
 
+/* 韋基行程：月曆視圖 */
+const WK_COLOR = {'演唱會':'#C9604E','公開商演':'#D08A3C','非公開商演':'#A58B5C','音樂節':'#7A9A5B','校園演出':'#5B8FA8','簽唱／見面會':'#B3709A','電視／廣播／網路':'#7C6FB0','其他':'#9A9184'};
+function wikiCal(list){
+  const T = TODAY(), m = st.wkm || T.slice(0,7), sel = st.wkd && st.wkd.slice(0,7)===m ? st.wkd : (T.slice(0,7)===m ? T : m + '-01');
+  const by = {}; list.forEach(r => { if (r['日期']) (by[r['日期']] = by[r['日期']] || []).push(r); });
+  const lab = d => { const r = (by[d]||[])[0]; if (!r) return null; const nm = String(r['名稱']||''); return {t: nm.length <= 4 ? nm : (r['類型']==='電視／廣播／網路' ? '節目' : r['類型']==='簽唱／見面會' ? '簽唱' : String(r['類型']||nm).slice(0,4)), c: r['參與']==='已參加' || r['參與']==='已購票' ? '#3E3A39' : (WK_COLOR[r['類型']] || '#9A9184')}; };
+  const dots = d => (by[d]||[]).slice(1).map(r => WK_COLOR[r['類型']] || '#9A9184');
+  const mon = list.filter(r => String(r['日期']).slice(0,7)===m), day = (by[sel]||[]).slice().sort((a,b)=>String(a['時間']).localeCompare(String(b['時間'])));
+  const used = [...new Set(mon.map(r=>r['類型']))];
+  return `<div class="card-h" style="padding:0 4px"><h2 style="font-size:16px">${mon.length ? '這個月 ' + mon.length + ' 場' : '這個月沒有行程'}</h2><div class="month-nav">${m !== T.slice(0,7) ? `<button class="ptoday" data-act="wkm" data-v="0">今天</button>` : ''}<button data-act="wkm" data-v="-1">‹</button><span style="min-width:76px;text-align:center;font-family:var(--serif);font-weight:700">${monthLabel(m)}</span><button data-act="wkm" data-v="1">›</button></div></div>
+    <section class="card" style="padding:12px 10px"><div class="cal">${monthCells(m, sel, dots, 'data-act="wkday" data-v', lab)}</div>
+      ${used.length ? `<div class="small muted" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px">${used.map(k=>`<span><i class="dot" style="background:${WK_COLOR[k]||'#9A9184'}"></i>${esc(k)}</span>`).join('')}<span><i class="dot" style="background:#3E3A39"></i>我要去／去過</span></div>` : ''}</section>
+    <div class="group-h"><span>${niceW(sel)}${sel===T?' · 今天':''}</span><span>${day.length ? day.length + ' 場' : ''}</span></div>
+    <section class="card">${day.length ? day.map(wikiEventRow).join('') : '<div class="empty">這天沒有行程</div>'}</section>`;
+}
 function vWiki(){
   const T = TODAY(), tab = st.wk;
   if (!PHOTOS) loadPhotos();
@@ -5061,9 +5077,10 @@ function vWiki(){
       <div><div class="l">即將到來</div><div class="v">${all.filter(r=>r['日期']>=T).length} 場</div></div>
       <div><div class="l">我參加過</div><div class="v">${all.filter(r=>r['參與']==='已參加').length} 場</div></div></div></section>
       ${types.length>1?`<div class="seg">${['全部',...types].map(x=>`<button class="${st.wkf===x?'on':''}" data-wkf="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
-      ${up.length?`<div class="group-h"><span>即將到來</span><span>${up.length}</span></div><section class="card">${up.map(wikiEventRow).join('')}</section>`:''}
+      <div class="wkview"><button class="${st.wkv!=='月曆'?'on':''}" data-act="wkv" data-v="清單">☰ 清單</button><button class="${st.wkv==='月曆'?'on':''}" data-act="wkv" data-v="月曆">📅 月曆</button></div>
+      ${st.wkv==='月曆' ? wikiCal(list) : `${up.length?`<div class="group-h"><span>即將到來</span><span>${up.length}</span></div><section class="card">${up.map(wikiEventRow).join('')}</section>`:''}
       ${Object.keys(years).sort().reverse().map(k=>`<div class="group-h"><span>${k} 年</span><span>${years[k].length} 場</span></div><section class="card">${years[k].map(wikiEventRow).join('')}</section>`).join('')}
-      ${!list.length?'<section class="card"><div class="empty">還沒有行程，按右下角 + 新增。</div></section>':''}`;
+      `}${!list.length?'<section class="card"><div class="empty">還沒有行程，按右下角 + 新增。</div></section>':''}`;
   }
   const all = D['韋基作品']||[], types = WORK_TYPES.filter(t=>all.some(r=>normWT(r['類型'])===t));
   if (st.wkf!=='全部' && !types.includes(st.wkf)) st.wkf='全部';
@@ -6024,6 +6041,9 @@ document.addEventListener('click', e => {
     else if (d.act==='tlnew') { const s0 = toMin(d.t); openForm('待辦行程', null, {'日期': d.d || tlDay(), '時間': d.t, '結束時間': hhmm(Math.min(s0+60, 23*60+59)), '類型':'行程'}); }
     else if (d.act==='dur') { const f=$('#form'), st0=f.querySelector('[name="時間"]'), en=f.querySelector('[name="結束時間"]'); if (!st0 || !en) return; const m0 = toMin(st0.value); if (m0===null) { toast('先選開始時間', 1400); st0.focus(); return; } en.value = hhmm(Math.min(m0 + Number(d.m), 23*60+59)); f.querySelectorAll('.durs button').forEach(b=>b.classList.toggle('on', b===el)); }
     else if (d.act==='tf') { if (d.k==='clear') { st.taskTag='全部'; st.taskPri='全部'; } else st[d.k]=d.v; render(); }
+    else if (d.act==='wkv') { st.wkv = d.v; render(); }
+    else if (d.act==='wkday') { st.wkd = d.v; render(); }
+    else if (d.act==='wkm') { if (d.v==='0') { st.wkm = ''; st.wkd = ''; } else { const b = toD((st.wkm || TODAY().slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.wkm = ymd(b).slice(0,7); } render(); }
     else if (d.act==='calplan') { try { localStorage.setItem('calOnlyPlan', calOnlyPlan() ? '0' : '1'); } catch(e){} toast(calOnlyPlan() ? '只看行程：待辦先藏起來了' : '待辦和行程都顯示', 1500); render(); }
     else if (d.act==='calhide') { try { localStorage.setItem('calHideDaily', calHideDaily() ? '0' : '1'); } catch(e){} toast(calHideDaily() ? '月曆不顯示每天重複的事項（今日和時間軸照常顯示）' : '月曆顯示每天重複的事項', 2200); render(); }
     else if (d.act==='search') openSearch();
@@ -6206,7 +6226,7 @@ $('#fab').onclick = () => {
   else if (st.tab==='more' && st.more==='經期') openForm('經期');
   else if (st.tab==='more' && st.more==='日記') journalSheet(st.dy || TODAY());
   else if (st.tab==='more' && st.more==='購物清單') openForm(st.shk==='想買' ? '購物_想買' : '購物_補貨');
-  else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : null);
+  else if (st.tab==='more' && st.more==='韋基百科') openForm(WIKI_TABS[st.wk], null, st.wk==='收藏' && st.wkf!=='全部' ? {'分類':st.wkf} : st.wk==='行程' && st.wkv==='月曆' ? {'日期': st.wkd || TODAY()} : null);
   else if (st.tab==='more' && st.more==='紀錄區') openForm('紀錄_'+st.rk);
   else if (st.tab==='more' && st.more==='專案' && !st.proj) openSheet(`<h2>新增專案</h2><div class="small muted" style="margin:-4px 0 10px">從範本開始，會幫你排好步驟和日期</div><div class="menu">${Object.entries(PJ_TPL).map(([k,t])=>`<button data-act="pttpl" data-v="${k}">${t.icon} ${t.name}<span class="muted small" style="margin-left:auto">${t.sub}</span></button>`).join('')}<button data-act="ptpl">🎁 交換卡片<span class="muted small" style="margin-left:auto">聖誕交換卡片</span></button><button data-act="pnew">📝 空白專案</button></div>`);
   else if (st.tab==='more' && st.more==='專案') { const pid = st.proj, t = st.pjTab;
