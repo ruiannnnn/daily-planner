@@ -3145,14 +3145,14 @@ function packSheet(tid, keep){
   let body = '';
   if (PK.tab==='行李') {
     const L = all.filter(c=>packType(c)==='行李' && (!split || packBag(c)===PK.bag));
-    const cats = [...new Set(PACK_CATS.concat(L.map(packCat)))].filter(k => L.some(c=>packCat(c)===k) || PK.adding===k);
+    const cats = [...new Set(PACK_CATS.concat(L.map(packCat), PK.adding ? [PK.adding] : []))].filter(k => L.some(c=>packCat(c)===k) || PK.adding===k);
     const vis = L.filter(c=>!isOn(c['隱藏'])), d0 = vis.filter(c=>isOn(c['完成'])).length;
     body = (split ? `<div class="pkbags">${['隨身','托運'].map(b=>{ const x = all.filter(c=>packType(c)==='行李' && packBag(c)===b && !isOn(c['隱藏'])); return `<button class="${PK.bag===b?'on':''}" data-act="pkbag" data-v="${b}"><b>${b==='隨身'?'🎒 隨身行李':'🧳 托運行李'}</b><span class="small muted">${b==='隨身'?'登機時帶在身上':'交給航空公司'}</span><span class="small">${x.filter(c=>isOn(c['完成'])).length} / ${x.length}</span></button>`; }).join('')}</div>` : '')
       + (vis.length ? `<div class="pkprog"><b>${d0}</b> / ${vis.length} 項完成<span>完成度 ${Math.round(d0/vis.length*100)}%</span><div class="bar"><i style="width:${d0/vis.length*100}%;background:${tagColor('旅遊')}"></i></div></div>` : '')
       + (vis.length && d0===vis.length ? `<div class="pkdone">🎉 ${split ? PK.bag+'行李' : '行李'}都準備好了！</div>` : '')
       + cats.map(k => packCatBlock(tid, k, L.filter(c=>packCat(c)===k), split)).join('')
       + (!L.length ? `<div class="empty">${all.some(c=>packType(c)==='行李') ? '這個行李還沒有東西' : '還沒有行李清單'}<div style="margin-top:10px"><button class="btn solid" data-act="pktpl" data-id="${esc(tid)}">套用${scope}旅遊常用清單</button></div></div>` : '')
-      + `<div style="text-align:center;margin:10px 0 4px"><button class="small muted" data-act="pknewcat" style="text-decoration:underline">＋ 新增分類</button></div>`;
+      + (PK.newcat ? `<div class="pkcat"><div class="pkadd" style="display:flex;gap:6px"><input id="pkCatNew" placeholder="新分類名稱，例如：拍照器材" enterkeyhint="done" autocomplete="off" style="flex:1"><button class="btn solid" data-act="pkcatok">建立</button></div></div>` : `<div style="text-align:center;margin:10px 0 4px"><button class="small muted" data-act="pknewcat" style="text-decoration:underline">＋ 新增分類</button></div>`);
   } else {
     const T = all.filter(c=>packType(c)==='待辦'), vis = T.filter(c=>!isOn(c['隱藏'])), d0 = vis.filter(c=>isOn(c['完成'])).length;
     body = (vis.length ? `<div class="pkprog"><b>${d0}</b> / ${vis.length} 項完成<span>完成度 ${Math.round(d0/vis.length*100)}%</span><div class="bar"><i style="width:${d0/vis.length*100}%;background:${tagColor('旅遊')}"></i></div></div>` : '')
@@ -3192,6 +3192,7 @@ function packMenu(id){
     ${packType(c)==='行李' && t['範圍']==='國外' ? `<button data-act="pkmove" data-id="${esc(id)}" data-v="${other}">${other==='托運'?'🧳 移到托運行李':'🎒 移到隨身行李'}</button>` : ''}
     <button data-act="pkrename" data-id="${esc(id)}">✏️ 改名字</button>
     <button data-act="pkdel" data-id="${esc(id)}" style="color:var(--red)">🗑️ 刪除</button></div>
+    ${packType(c)==='行李' ? `<div class="small muted" style="margin:14px 2px 6px">換分類</div><div class="chips">${[...new Set(PACK_CATS.concat(packAll(PK.tid).filter(x=>packType(x)==='行李' && x['分類']).map(packCat)))].map(k=>`<button type="button" data-act="pkcat" data-id="${esc(id)}" data-v="${esc(k)}" class="${packCat(c)===k?'on':''}">${PACK_IC[k]||'📦'} ${esc(k)}</button>`).join('')}</div>` : ''}
     <div class="actions"><button type="button" class="save" data-act="pkopen" data-id="${esc(PK.tid)}">返回</button></div>`);
 }
 function packApplyTpl(tid, todo){
@@ -3200,6 +3201,8 @@ function packApplyTpl(tid, todo){
   else Object.entries(PACK_TPL[scope]).forEach(([bag, cats]) => Object.entries(cats).forEach(([cat, xs]) => xs.forEach(x => rows.push({'旅遊ID':tid, '項目':x, '完成':false, '類型':'行李', '分類':cat, '行李':bag, '隱藏':false}))));
   run('saveRows', ['旅遊清單', rows]); toast('已套用 ' + rows.length + ' 項，用不到的可以按 ⋯ 隱藏', 2200); packSheet(tid);
 }
+function packNewCat(){ const i = $('#pkCatNew'); const n = i && i.value.trim(); if (!n) { if (i) i.focus(); return; } PK.newcat = false; PK.adding = n; packSheet(PK.tid, true); const x = $('#pkNew'); if (x) { x.placeholder = '先加第一個東西到「' + n + '」'; x.scrollIntoView({block:'center'}); x.focus(); } }
+document.addEventListener('keydown', e => { if (e.target && e.target.id==='pkCatNew' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); packNewCat(); } });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='pkNew' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); packAdd(e.target); } });
 const PACKING = ['護照／證件','機票／訂房確認','當地貨幣／信用卡','網卡／eSIM','充電器／行動電源','轉接頭','旅遊保險','常備藥品','換洗衣物','盥洗用品'];
 const tripDays = t => t['出發日'] ? diff(t['回程日']||t['出發日'], t['出發日'])+1 : 0;
@@ -5812,13 +5815,15 @@ document.addEventListener('click', e => {
     else if (d.act==='jedit') journalSheet(d.v);
     else if (d.act==='pkopen') { PK.adding = ''; packSheet(id); }
     else if (d.act==='pkback') viewTrip(id);
-    else if (d.act==='pktab') { PK.tab = d.v; PK.adding = ''; packSheet(PK.tid); }
+    else if (d.act==='pktab') { PK.tab = d.v; PK.adding = ''; PK.newcat = false; packSheet(PK.tid); }
     else if (d.act==='pkbag') { PK.bag = d.v; PK.adding = ''; packSheet(PK.tid, true); }
     else if (d.act==='pkfold') { PK.shut[d.v] = !PK.shut[d.v]; packSheet(PK.tid, true); }
     else if (d.act==='pkhid') { PK.showHid[d.v] = !PK.showHid[d.v]; packSheet(PK.tid, true); }
     else if (d.act==='pkck') { const c = packAll(PK.tid).find(x=>x.ID===id); if (!c) return; run('saveRow', ['旅遊清單', {ID:id, '完成':!isOn(c['完成'])}]); packSheet(PK.tid, true); }
     else if (d.act==='pkadd') { PK.adding = d.v; packSheet(PK.tid, true); const n = $('#pkNew'); if (n) n.focus(); }
-    else if (d.act==='pknewcat') { const n = prompt('新分類的名稱（例如：拍照器材）'); if (n && n.trim()) { PK.adding = n.trim(); packSheet(PK.tid, true); const i = $('#pkNew'); if (i) i.focus(); } }
+    else if (d.act==='pknewcat') { PK.newcat = true; packSheet(PK.tid, true); const i = $('#pkCatNew'); if (i) { i.scrollIntoView({block:'center'}); i.focus(); } }
+    else if (d.act==='pkcatok') packNewCat();
+    else if (d.act==='pkcat') { run('saveRow', ['旅遊清單', {ID:id, '分類':d.v, '類型':'行李'}]); toast('移到「' + d.v + '」了', 1100); PK.shut = {}; packSheet(PK.tid); }
     else if (d.act==='pkmenu') packMenu(id);
     else if (d.act==='pkhide') { run('saveRow', ['旅遊清單', {ID:id, '隱藏':true}]); toast('先隱藏了，需要時可以恢復', 1400); packSheet(PK.tid); }
     else if (d.act==='pkunhide') { run('saveRow', ['旅遊清單', {ID:id, '隱藏':false}]); packSheet(PK.tid, true); }
