@@ -170,7 +170,7 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .wrow{padding:8px 0;align-items:flex-start}.wrow .wd{font-size:16px;font-family:Georgia,'Times New Roman',serif;letter-spacing:.2px}
 .accsw{flex-wrap:nowrap;overflow-x:auto}.accsw button{flex:none}
 .pttpl{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;line-height:1.5;margin-bottom:6px}.pttpl div{display:flex;gap:10px;padding:3px 0}.pttpl span{flex:none;width:54px;color:var(--muted);font-size:12.5px;padding-top:1px}
-.cd .cdlab{display:block;margin:1px auto 0;max-width:100%;padding:0 3px;border-radius:5px;color:#fff;font-size:10px;line-height:15px;white-space:nowrap;overflow:hidden;font-weight:600;letter-spacing:-.2px}
+.cd .cdlab{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin:1px 1px 0;max-width:calc(100% - 2px);padding:1px 3px;border-radius:5px;color:#fff;font-size:9.5px;line-height:12px;white-space:normal;word-break:break-all;overflow:hidden;text-align:center;font-weight:600;letter-spacing:-.2px}
 .cdlab-key{display:inline-block;width:14px;height:9px;border-radius:3px;background:#B5523B;margin-right:5px;vertical-align:0}
 .phero{text-align:center;padding:20px 16px}.pbig{font-family:var(--serif);font-size:20px;margin:2px 0}.pbig b{font-size:40px;line-height:1.15;margin:0 2px;color:#C75B76}
 .pcal{column-gap:0}.pcal .pd{display:grid;place-items:center;height:40px;background:none;border:0;padding:0;margin:1px 0}.pcal .pd span{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;font-size:14px;font-variant-numeric:tabular-nums}
@@ -412,7 +412,7 @@ body #rtBar{padding-left:12px}
 #toast{position:fixed;left:50%;top:14px;transform:translate(-50%,calc(-100% - 20px));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13.5px;transition:.25s;z-index:40;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5}
 #toast.show{transform:translate(-50%,0)}
 /* calendar */
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .cal .wd{font-size:11px;color:var(--muted);text-align:center;padding-bottom:4px}
 .cd{border-radius:12px;display:flex;flex-direction:column;align-items:center;padding:3px 0 6px;gap:3px;min-height:48px}
 .cd .n{font-size:14px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}
@@ -5046,7 +5046,7 @@ const WK_COLOR = {'演唱會':'#C9604E','公開商演':'#D08A3C','非公開商�
 function wikiCal(list){
   const T = TODAY(), m = st.wkm || T.slice(0,7), sel = st.wkd && st.wkd.slice(0,7)===m ? st.wkd : (T.slice(0,7)===m ? T : m + '-01');
   const by = {}; list.forEach(r => { if (r['日期']) (by[r['日期']] = by[r['日期']] || []).push(r); });
-  const lab = d => { const r = (by[d]||[])[0]; if (!r) return null; const nm = String(r['名稱']||''); return {t: nm.length <= 4 ? nm : (r['類型']==='電視／廣播／網路' ? '節目' : r['類型']==='簽唱／見面會' ? '簽唱' : String(r['類型']||nm).slice(0,4)), c: r['參與']==='已參加' || r['參與']==='已購票' ? '#3E3A39' : (WK_COLOR[r['類型']] || '#9A9184')}; };
+  const lab = d => { const r = (by[d]||[])[0]; if (!r) return null; const nm = String(r['名稱']||''); return {t: nm || r['類型'] || '行程', c: r['參與']==='已參加' || r['參與']==='已購票' ? '#3E3A39' : (WK_COLOR[r['類型']] || '#9A9184')}; };
   const dots = d => (by[d]||[]).slice(1).map(r => WK_COLOR[r['類型']] || '#9A9184');
   const mon = list.filter(r => String(r['日期']).slice(0,7)===m), day = (by[sel]||[]).slice().sort((a,b)=>String(a['時間']).localeCompare(String(b['時間'])));
   const used = [...new Set(mon.map(r=>r['類型']))];
