@@ -481,8 +481,9 @@ body.tl-dragging{overflow:hidden;touch-action:none}
 .tl-now{position:absolute;left:44px;right:0;height:0;border-top:2px solid var(--red);z-index:2;pointer-events:none}
 .tl-now i{position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--red)}
 .vh-file{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
-.calsw{display:flex;justify-content:flex-end;gap:4px;margin:-4px 2px 8px}
-.calsw button{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted);border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 10px}
+.calsw{display:flex;justify-content:flex-end;gap:4px;margin:-4px 2px 8px;overflow-x:auto;scrollbar-width:none}.calsw::-webkit-scrollbar{display:none}
+@media (max-width:480px){.calsw{justify-content:flex-end}.calsw .ct{display:none}.calsw button{padding:3px 8px}}
+.calsw button{display:flex;align-items:center;gap:4px;white-space:nowrap;flex:none;font-size:12.5px;color:var(--muted);border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 10px}
 .calsw button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .mcal-wd{display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;color:var(--muted);text-align:center;padding-bottom:4px}
 .mcal-wd .we{color:var(--muted)}
@@ -2350,7 +2351,8 @@ function calEvents(from, to){
     for (let d=a, k=1; d<=z && k<=60; d=addDays(d,1), k++) if (d>=from && d<=to) ev.push({d, a, z, time:'', title:t['名稱'], tag:'旅遊', src:'旅遊', id:t.ID, done:false, trip:1, meta:[t['目的地'], n>1?'第 '+k+' / '+n+' 天':''].filter(Boolean).join(' · ')}); });
   (D['追星紀錄']||[]).forEach(r => { if (r['日期']>=from && r['日期']<=to) ev.push({d:r['日期'], time:r['時間']||'', title:r['活動名稱'], tag:'追星', src:'追星紀錄', id:r.ID, done:false, star:1, meta:[r['演出者'],r['地點']].filter(Boolean).join(' · ')}); });
   mergeStar(ev);
-  return ev.filter(e => st.calTag==='全部' || e.tag===st.calTag || e.also===st.calTag).sort((a,b)=> a.d<b.d?-1:a.d>b.d?1:String(a.time||'99').localeCompare(String(b.time||'99')));
+  const onlyPlan = calOnlyPlan() && (st.calMode||'月曆')==='月曆';
+  return ev.filter(e => (st.calTag==='全部' || e.tag===st.calTag || e.also===st.calTag) && !(onlyPlan && isTodoEv(e))).sort((a,b)=> a.d<b.d?-1:a.d>b.d?1:String(a.time||'99').localeCompare(String(b.time||'99')));
 }
 /* ---------- 當日時間軸（time blocking） ---------- */
 const TL_PX = 56;   /* 每小時的高度 */
@@ -2525,6 +2527,9 @@ function vTimeline(dayArg, gridOnly){
 })();
 
 /* 月曆樣式：文字（顯示行程名稱）或點點，記在這台裝置上 */
+function calOnlyPlan(){ try { return localStorage.getItem('calOnlyPlan') === '1'; } catch(e) { return false; } }
+/* 待辦類：一般待辦、工作頁事項、專案步驟；行程、重要日期、旅行、追星、小陳的行程都算行程 */
+function isTodoEv(e){ if (e.src==='工作事項' || e.src==='專案步驟') return true; if (e.src!=='待辦行程') return false; const t = (D['待辦行程']||[]).find(x=>x.ID===e.id); return !t || !t['類型'] || t['類型']==='待辦'; }
 function calHideDaily(){ try { return localStorage.getItem('calHideDaily') === '1'; } catch(e) { return false; } }
 function calView(){ try { return localStorage.getItem('calView') === 'dots' ? 'dots' : 'text'; } catch(e) { return 'text'; } }
 /* 月曆格子：每天顯示行程名稱，跨日行程畫成一條橫跨多天的長條 */
@@ -2605,7 +2610,7 @@ function vCal(){
   const tags = ['全部',...CAT_TASK,'追星','旅遊','專案'];
   const day = byDay[sel] || [];
   return head + `<div class="seg">${tags.map(t=>`<button class="${st.calTag===t?'on':''}" data-caltag="${t}">${t!=='全部'?`<i class="dot" style="background:${tagColor(t)}"></i>`:''}${t}</button>`).join('')}</div>
-  <div class="calsw"><button data-act="shiftset" aria-label="班表"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>班表</button><button class="${calView()==='dots'?'on':''}" data-act="calview" data-v="dots" aria-label="只顯示點點"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg>點點</button><button class="${calView()==='text'?'on':''}" data-act="calview" data-v="text" aria-label="顯示文字"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h14"/></svg>文字</button><button class="${calHideDaily()?'on':''}" data-act="calhide" aria-label="隱藏每天重複的事項"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>${calHideDaily()?'<path d="M3 3l18 18"/>':''}</svg>${calHideDaily()?'已隱藏每天重複':'每天重複'}</button></div>
+  <div class="calsw"><button data-act="shiftset" aria-label="班表"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="ct">班表</span></button><button class="${calView()==='dots'?'on':''}" data-act="calview" data-v="dots" aria-label="只顯示點點"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg><span class="ct">點點</span></button><button class="${calView()==='text'?'on':''}" data-act="calview" data-v="text" aria-label="顯示文字"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h14"/></svg><span class="ct">文字</span></button><button class="${calHideDaily()?'on':''}" data-act="calhide" aria-label="隱藏每天重複的事項"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>${calHideDaily()?'<path d="M3 3l18 18"/>':''}</svg>${calHideDaily()?'<span class="ct">已隱藏</span>每天重複':'每天重複'}</button><button data-act="calplan" class="${calOnlyPlan()?'on':''}" aria-label="只看行程"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>${calOnlyPlan()?'':'<path d="M8 15h3"/>'}</svg>${calOnlyPlan()?'只看行程':'只看行程'}</button></div>
   <section class="card ${calView()==='text'?'mcal-card':''}" style="padding:${calView()==='text'?'8px 2px':'12px 10px'}">${cells}</section>
   ${calDayPanel(sel, day)}`;
 }
@@ -6019,6 +6024,7 @@ document.addEventListener('click', e => {
     else if (d.act==='tlnew') { const s0 = toMin(d.t); openForm('待辦行程', null, {'日期': d.d || tlDay(), '時間': d.t, '結束時間': hhmm(Math.min(s0+60, 23*60+59)), '類型':'行程'}); }
     else if (d.act==='dur') { const f=$('#form'), st0=f.querySelector('[name="時間"]'), en=f.querySelector('[name="結束時間"]'); if (!st0 || !en) return; const m0 = toMin(st0.value); if (m0===null) { toast('先選開始時間', 1400); st0.focus(); return; } en.value = hhmm(Math.min(m0 + Number(d.m), 23*60+59)); f.querySelectorAll('.durs button').forEach(b=>b.classList.toggle('on', b===el)); }
     else if (d.act==='tf') { if (d.k==='clear') { st.taskTag='全部'; st.taskPri='全部'; } else st[d.k]=d.v; render(); }
+    else if (d.act==='calplan') { try { localStorage.setItem('calOnlyPlan', calOnlyPlan() ? '0' : '1'); } catch(e){} toast(calOnlyPlan() ? '只看行程：待辦先藏起來了' : '待辦和行程都顯示', 1500); render(); }
     else if (d.act==='calhide') { try { localStorage.setItem('calHideDaily', calHideDaily() ? '0' : '1'); } catch(e){} toast(calHideDaily() ? '月曆不顯示每天重複的事項（今日和時間軸照常顯示）' : '月曆顯示每天重複的事項', 2200); render(); }
     else if (d.act==='search') openSearch();
     else if (d.act==='sgo') searchGo(d.t, d.id);
@@ -6032,8 +6038,7 @@ document.addEventListener('click', e => {
     else if (d.act==='wt') { st.wt=d.v; render(); }
     else if (d.act==='wish-done') { const r=(D['想去清單']||[]).find(x=>x.ID===id); if (!r) return; const been = r['狀態']!=='已去過';
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
-    else if (d.act==='quick-add') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
-      openSheet(`<h2>今天要新增什麼？</h2><div class="menu"><button data-new="待辦行程" data-date="${T0}">${dot(tagColor('個人'))}一般待辦／行程</button><button data-act="quick-work">${dot(tagColor('工作'))}工作<span class="muted" style="margin-left:auto">›</span></button></div>`); }
+    else if (d.act==='quick-add') openForm('待辦行程', null, {'日期': TODAY()});
     else if (d.act==='quick-work') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
       openSheet(`<h2>新增工作待辦</h2><div class="menu"><button data-new="工作事項" data-cls="班級事務" data-date="${T0}">${dot(tagColor('工作'))}班級事務</button><button data-new="工作事項" data-cls="行政庶務" data-date="${T0}">${dot(tagColor('工作'))}行政庶務</button><button data-act="quick-add"><span class="muted">‹ 返回</span></button></div>`); }
     else if (d.act==='place-search') { const f=$('#form'), q=f['地點'].value.trim() || (f['名稱'] ? f['名稱'].value.trim() : ''), box=$('#placeRes'); if (!q) { f['地點'].focus(); return; } if (!f['地點'].value.trim()) f['地點'].value = q;
