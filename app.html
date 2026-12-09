@@ -179,11 +179,15 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .wkview{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}.wkview button{font-size:13px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--muted)}.wkview button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .gfadd{display:flex;gap:6px;margin-bottom:12px}.gfadd input{min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;background:var(--card)}.gfadd #gfWho{width:32%}.gfadd #gfWhat{flex:1}.gfadd .btn{flex:none}
 .tboard{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px;scrollbar-width:none;align-items:flex-start}.tboard::-webkit-scrollbar{display:none}
-.tcol{flex:none;width:min(82%,340px);scroll-snap-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:10px 8px 8px}.tcol.today{border-color:var(--ink)}
+.tcol{flex:none;width:min(88%,360px);scroll-snap-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:10px 8px 8px}.tcol.today{border-color:var(--ink)}
 .tcolh{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 8px;font-family:var(--serif)}.tcolh b{font-size:19px}.tcolh span{font-size:12px;color:var(--muted);font-family:inherit}
+.tlrail{position:relative}.tlrail::before{content:'';position:absolute;left:47px;top:6px;bottom:10px;width:2px;background:var(--line);border-radius:2px}
+.tlrow{display:flex;align-items:flex-start;position:relative}.tltime{flex:none;width:40px;text-align:right;padding-top:11px;font-variant-numeric:tabular-nums;line-height:1.25}.tltime b{display:block;font-size:12.5px;color:#B5605A}.tltime span{display:block;font-size:11px;color:var(--muted)}
+.tldot{flex:none;width:10px;height:10px;border-radius:50%;background:#B5605A;border:2px solid var(--bg);box-sizing:content-box;margin:13px 3px 0 1px;position:relative;z-index:1}.tldot.empty{background:var(--bg);border-color:var(--line)}
+.tlrow .tcard{flex:1;min-width:0}.tlrow.done .tltime b{color:var(--muted)}.tlrow.done .tldot{background:var(--muted)}
 .tcard{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 8px;margin-bottom:8px}.tcard.done{opacity:.55}.tcard.done .tct{text-decoration:line-through}
-.tch{display:flex;gap:9px;align-items:flex-start}.tck{flex:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--muted);background:none;padding:0;margin-top:1px}.tck.on{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 3px var(--card)}
-.tcm{flex:1;min-width:0}.tct{font-size:15.5px;line-height:1.4;font-weight:600}.tcs{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.5}.tcn{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tch{display:flex;gap:9px;align-items:flex-start}.tck{flex:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--muted);background:none;padding:0;margin-top:0.5px}.tck.on{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 3px var(--card)}
+.tcm{flex:1;min-width:0}.tctime{flex:none;font-size:12.5px;font-weight:700;letter-spacing:.2px;font-variant-numeric:tabular-nums;color:#B5605A;line-height:22px;white-space:nowrap;margin-left:4px}.tcard.done .tctime{color:var(--muted)}.tct{font-size:15.5px;line-height:22px;font-weight:600}.tcs{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.5}.tcn{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tcph{margin-top:8px;border-radius:10px;overflow:hidden;position:relative}.tcph img{width:100%;display:block;max-height:220px;object-fit:cover}.tcph.multi{display:grid;grid-template-columns:1fr 1fr;gap:3px}.tcph.multi img{height:110px}.tcph .more{position:absolute;right:0;bottom:0;width:50%;height:110px;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:18px;pointer-events:none}
 .tcmap{width:100%;height:190px;border:0;border-radius:10px;margin-top:8px;display:block}
 .tcf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tcf>*{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3060,24 +3064,24 @@ function tcMapBtns(xid, tid, q, on){ const nav = 'https:' + '//www.google.com/ma
   return '<button data-act="tpmap" data-id="' + esc(xid) + '" data-v="' + esc(tid) + '">' + (on ? '收起地圖' : '看地圖') + '</button><a href="' + esc(nav) + '" target="_blank" rel="noopener">導航</a>'; }
 function tripItemCard(t, x){
   const id = t.ID, on = isOn(x['完成']), ph = (TPHOTOS||[]).filter(p=>p['行程ID']===x.ID), links = linkList(x['連結']);
-  const tm = x['時間'] ? esc(x['時間']) + (x['結束時間'] ? '–' + esc(x['結束時間']) : '') + ' ' : '';
+  const tm = x['時間'] ? esc(x['時間']) + (x['結束時間'] ? '–' + esc(x['結束時間']) : '') : '';
   const q = [x['地點'], t['目的地']].filter(Boolean).join(' '), mapOn = TB.map[x.ID];
-  return `<div class="tcard ${on?'done':''}">
+  return `<div class="tlrow ${on?'done':''}"><div class="tltime">${x['時間'] ? `<b>${esc(x['時間'])}</b>${x['結束時間'] ? `<span>${esc(x['結束時間'])}</span>` : ''}` : ''}</div><i class="tldot ${x['時間']?'':'empty'}"></i><div class="tcard ${on?'done':''}">
     <div class="tch"><button class="tck ${on?'on':''}" data-act="tpdone" data-id="${esc(x.ID)}" data-v="${esc(id)}" aria-label="完成"></button>
-      <div class="tcm tap" data-tpedit="${esc(x.ID)}" data-trip-id="${esc(id)}"><div class="tct">${tm}${esc(x['項目'] || (x['交通方式'] && x['交通方式']!=='—' ? '移動' : '（沒有標題）'))}</div>
+      <div class="tcm tap" data-tpedit="${esc(x.ID)}" data-trip-id="${esc(id)}"><div class="tct">${esc(x['項目'] || (x['交通方式'] && x['交通方式']!=='—' ? '移動' : '（沒有標題）'))}</div>
       ${x['地點'] ? `<div class="tcs">📍 ${esc(x['地點'])}</div>` : ''}${transLine(x)}${x['備註'] ? `<div class="tcs tcn">${esc(x['備註'])}</div>` : ''}</div></div>
     ${ph.length ? `<div class="tcph ${ph.length>1?'multi':''}">${ph.slice(0,4).map((p,i)=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">${i===3 && ph.length>4 ? `<span class="more">+${ph.length-4}</span>` : ''}`).join('')}</div>` : ''}
     ${mapOn && x['地點'] ? tcMapEmbed(q) : ''}
     <div class="tcf">${x['地點'] ? tcMapBtns(x.ID, id, q, mapOn) : ''}
       ${links.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(linkLabel(u))}</a>`).join('')}
-      <label for="photoInput" data-taddph="${esc(id)}" data-tday="${esc(x['日期']||'')}" data-tpid="${esc(x.ID)}">📷 照片</label></div></div>`;
+      <label for="photoInput" data-taddph="${esc(id)}" data-tday="${esc(x['日期']||'')}" data-tpid="${esc(x.ID)}">📷 照片</label></div></div></div>`;
 }
 function tripBoard(t, days, plan, undated){
   const id = t.ID, T = TODAY();
   const col = (key, title, sub, items, day) => { const dph = day ? tripPhotos(id, day).filter(p=>!p['行程ID']) : [];
     return `<div class="tcol ${day===T?'today':''}"><div class="tcolh"><b>${title}</b><span>${sub}</span></div>
       ${dph.length ? `<div class="tstrip" style="padding:0 2px 6px">${dph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">`).join('')}</div>` : ''}
-      ${items.filter(x=>!isOn(x['完成'])).concat(items.filter(x=>isOn(x['完成']))).map(x=>tripItemCard(t, x)).join('')}
+      ${items.length ? `<div class="tlrail">${items.filter(x=>!isOn(x['完成'])).concat(items.filter(x=>isOn(x['完成']))).map(x=>tripItemCard(t, x)).join('')}</div>` : ''}
       <div class="tcadd"><span class="tck"></span><input data-tqadd="${esc(id)}" data-day="${esc(day||'')}" placeholder="新增，例如：13:30 大三巴" enterkeyhint="done" autocomplete="off"></div>
       ${day ? `<label class="tcday small" for="photoInput" data-taddph="${esc(id)}" data-tday="${day}">＋ 這天的照片</label>` : ''}</div>`; };
   const cols = (undated.length ? [col('info', '旅行資訊', undated.length + ' 項', undated, '')] : [])
