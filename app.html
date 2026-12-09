@@ -752,7 +752,7 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .tag.trans{display:inline-flex;align-items:center;gap:4px;color:#3E3A39;font-size:12px;padding:1px 9px}
 .tag.scope{background:var(--aqua);font-size:11px;vertical-align:2px}
 .trans-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:3px}
-.trans-route{font-size:14px}
+.trans-route{font-size:14px;margin-top:3px}.trans-name{font-size:13.5px;font-weight:600}
 .flight{border:3px solid #3E3A39;border-radius:20px;overflow:hidden;margin-bottom:10px;background:#FFFFFF}
 .flight .fl-h{display:flex;justify-content:space-between;background:var(--aqua);border-bottom:3px solid #3E3A39;padding:7px 14px;font-size:14px}
 .flight.fl-back .fl-h{background:var(--bamboo)}
@@ -1714,8 +1714,8 @@ const TRANS_ICON = {'捷運':'<rect x="6" y="3.5" width="12" height="14" rx="3"/
 const transTag = x => `<span class="tag trans" style="background:${TRANS_COLOR[x]||'#E4DCD2'}">${icon(TRANS_ICON[x]||TRANS_ICON['其他'],13)}${esc(x)}</span>`;
 function transLine(x){ const m = x['交通方式']; if (!m || m==='—') return '';
   const route = [x['交通起點'], x['交通終點']].filter(Boolean).join(' → ');
-  const sub = [x['交通路線'], x['交通時間'] ? '約 '+String(x['交通時間']).replace(/^約\s*/,'') : ''].filter(Boolean).join(' · ');
-  return `<div class="trans-line">${transTag(m)}<span class="trans-route">${esc(route)}</span></div>${sub?`<div class="m">${esc(sub)}</div>`:''}`; }
+  const tm = x['交通時間'] ? '約 '+String(x['交通時間']).replace(/^約\s*/,'') : '';
+  return `<div class="trans-line">${transTag(m)}${x['交通路線']?`<span class="trans-name">${esc(x['交通路線'])}</span>`:''}</div>${route?`<div class="trans-route">${esc(route)}</div>`:''}${tm?`<div class="m">${esc(tm)}</div>`:''}`; }
 function flightCard(t, leg){ const no = t[leg+'航班']; if (!no && !t[leg+'起飛']) return '';
   const d = leg==='去程' ? t['出發日'] : (t['回程日']||t['出發日']);
   const ap = String(t[leg+'機場']||'').split(/\s*(?:→|->|－|—|至)\s*/);
