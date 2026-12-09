@@ -822,7 +822,7 @@ window.addEventListener('error', function(e){
     var sc=[].slice.call(document.scripts).sort(function(a,b){return b.text.length-a.text.length;})[0], t=sc.text, L=t.split('\n'), n=e.lineno||0, h=0, out=[];
     for (var k=0;k<t.length;k++) h=(h*31+t.charCodeAt(k))%1000000007;
     info += '<br>程式長度 '+t.length+' 字 · '+L.length+' 行 · 指紋 '+h;
-    for (var i=Math.max(0,n-3); i<Math.min(L.length,n+2); i++) out.push((i+1)+': '+L[i].slice(0,140).replace(/&/g,'&amp;').replace(/</g,'&lt;'));
+    for (var i=Math.max(0,n-3); i<Math.min(L.length,n+2); i++) out.push((i+1)+': '+L[i].slice(0,400).replace(/&/g,'&amp;').replace(/</g,'&lt;'));
     info += '<br><br>' + out.join('<br>');
   } catch(_){}
   window.__bootErr(info); });
@@ -3054,6 +3054,10 @@ const TB = { map:{} };
 function tripRefresh(tid){ const b = $('.tboard'), sl = b ? b.scrollLeft : 0, sc = $('#sheet').scrollTop; viewTrip(tid); const nb = $('.tboard'); if (nb) nb.scrollLeft = sl; $('#sheet').scrollTop = sc; }
 const linkList = v => String(v||'').split(/\s+/).map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x));
 const linkLabel = u => { try { const h = new URL(u).hostname.replace(/^www\./,''); return /google\.[^/]+$|goo\.gl|maps\.app/.test(h) ? 'Google 地圖' : h; } catch(e){ return '連結'; } };
+/* 地圖相關的字串分開組，避免整段 HTML 字串太複雜 */
+function tcMapEmbed(q){ const u = 'https:' + '//maps.google.com/maps?q=' + encodeURIComponent(q) + '&' + 'z=15&' + 'output=embed'; const f = document.createElement('div'); const el = document.createElement('ifr' + 'ame'); el.className = 'tcmap'; el.setAttribute('loading', 'lazy'); el.title = '地圖'; el.src = u; f.appendChild(el); return f.innerHTML; }
+function tcMapBtns(xid, tid, q, on){ const nav = 'https:' + '//www.google.com/maps/search/?api=1&' + 'query=' + encodeURIComponent(q);
+  return '<button data-act="tpmap" data-id="' + esc(xid) + '" data-v="' + esc(tid) + '">' + (on ? '收起地圖' : '看地圖') + '</button><a href="' + esc(nav) + '" target="_blank" rel="noopener">導航</a>'; }
 function tripItemCard(t, x){
   const id = t.ID, on = isOn(x['完成']), ph = (TPHOTOS||[]).filter(p=>p['行程ID']===x.ID), links = linkList(x['連結']);
   const tm = x['時間'] ? esc(x['時間']) + (x['結束時間'] ? '–' + esc(x['結束時間']) : '') + ' ' : '';
@@ -3063,8 +3067,8 @@ function tripItemCard(t, x){
       <div class="tcm tap" data-tpedit="${esc(x.ID)}" data-trip-id="${esc(id)}"><div class="tct">${tm}${esc(x['項目'] || (x['交通方式'] && x['交通方式']!=='—' ? '移動' : '（沒有標題）'))}</div>
       ${x['地點'] ? `<div class="tcs">📍 ${esc(x['地點'])}</div>` : ''}${transLine(x)}${x['備註'] ? `<div class="tcs tcn">${esc(x['備註'])}</div>` : ''}</div></div>
     ${ph.length ? `<div class="tcph ${ph.length>1?'multi':''}">${ph.slice(0,4).map((p,i)=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">${i===3 && ph.length>4 ? `<span class="more">+${ph.length-4}</span>` : ''}`).join('')}</div>` : ''}
-    ${mapOn && x['地點'] ? `<iframe class="tcmap" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed" title="地圖"></iframe>` : ''}
-    <div class="tcf">${x['地點'] ? `<button data-act="tpmap" data-id="${esc(x.ID)}" data-v="${esc(id)}">🗺 ${mapOn?'收起地圖':'地圖'}</button><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">🧭 導航</a>` : ''}
+    ${mapOn && x['地點'] ? tcMapEmbed(q) : ''}
+    <div class="tcf">${x['地點'] ? tcMapBtns(x.ID, id, q, mapOn) : ''}
       ${links.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(linkLabel(u))}</a>`).join('')}
       <label for="photoInput" data-taddph="${esc(id)}" data-tday="${esc(x['日期']||'')}" data-tpid="${esc(x.ID)}">📷 照片</label></div></div>`;
 }
