@@ -177,6 +177,17 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 .wkview{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}.wkview button{font-size:13px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--muted)}.wkview button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tboard{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px;scrollbar-width:none;align-items:flex-start}.tboard::-webkit-scrollbar{display:none}
+.tcol{flex:none;width:min(82%,340px);scroll-snap-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:10px 8px 8px}.tcol.today{border-color:var(--ink)}
+.tcolh{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 8px;font-family:var(--serif)}.tcolh b{font-size:19px}.tcolh span{font-size:12px;color:var(--muted);font-family:inherit}
+.tcard{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 8px;margin-bottom:8px}.tcard.done{opacity:.55}.tcard.done .tct{text-decoration:line-through}
+.tch{display:flex;gap:9px;align-items:flex-start}.tck{flex:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--muted);background:none;padding:0;margin-top:1px}.tck.on{background:var(--green);border-color:var(--green);box-shadow:inset 0 0 0 3px var(--card)}
+.tcm{flex:1;min-width:0}.tct{font-size:15.5px;line-height:1.4;font-weight:600}.tcs{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.5}.tcn{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tcph{margin-top:8px;border-radius:10px;overflow:hidden;position:relative}.tcph img{width:100%;display:block;max-height:220px;object-fit:cover}.tcph.multi{display:grid;grid-template-columns:1fr 1fr;gap:3px}.tcph.multi img{height:110px}.tcph .more{position:absolute;right:0;bottom:0;width:50%;height:110px;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;font-size:18px;pointer-events:none}
+.tcmap{width:100%;height:190px;border:0;border-radius:10px;margin-top:8px;display:block}
+.tcf{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tcf>*{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tcadd{display:flex;align-items:center;gap:9px;background:var(--card);border:1.5px dashed var(--line);border-radius:14px;padding:8px 10px}.tcadd input{flex:1;min-width:0;border:0;background:none;font-size:15px;padding:2px 0;outline:none}
+.tcday{display:block;text-align:center;margin-top:8px;color:var(--green)}
 .pkentry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;margin:0}.pkmini{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
 .pktabs{margin-bottom:12px}.pktabs .small{opacity:.7;margin-left:2px}
 .pkbags{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.pkbags button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}.pkbags button.on{border-color:var(--ink);background:var(--bg);box-shadow:2px 2px 0 var(--ink)}
@@ -1504,6 +1515,7 @@ const SCHEMA = {
     {k:'旅遊ID',t:'hidden'},
     {k:'日期',t:'date'},
     {k:'時間',t:'time'},
+    {k:'結束時間',t:'time'},
     {k:'項目',t:'text',ph:'例如：清水寺（只記交通可以空白）'},
     {k:'地點',t:'text'},
     {k:'交通方式',lab:'交通（從哪裡移動到哪裡）',t:'chips',o:TRANS_TYPES,d:'—',dot:x=>TRANS_COLOR[x]},
@@ -1511,7 +1523,9 @@ const SCHEMA = {
     {k:'交通終點',lab:'到',t:'text',ph:'例如：Centum City',hideIf:['交通方式','—']},
     {k:'交通路線',lab:'路線／班次',t:'text',ph:'例如：地鐵 2 號線、往海雲台方向',hideIf:['交通方式','—']},
     {k:'交通時間',lab:'大約多久',t:'text',ph:'例如：23 分鐘',hideIf:['交通方式','—']},
-    {k:'備註',t:'area'}]},
+    {k:'備註',t:'area'},
+    {k:'連結',t:'area',ph:'一行貼一個網址，例如訂位、官網、Google 地圖'},
+    {k:'完成',t:'hidden'}]},
   '旅遊清單':{name:'清單項目', label:'項目', fields:[
     {k:'旅遊ID',t:'hidden'},
     {k:'項目',t:'text',req:1},
@@ -3020,7 +3034,7 @@ function loadTripPhotos(){
 }
 const tripPhotos = (tid, d) => (TPHOTOS||[]).filter(p=>p['旅遊ID']===tid && (d===undefined || String(p['日期']).slice(0,10)===d)).sort((a,b)=>String(a['日期']).localeCompare(String(b['日期'])) || String(a['上傳時間']).localeCompare(String(b['上傳時間'])));
 const tripCover = tid => tripPhotos(tid)[0];
-async function uploadTripPhotos(tid, day, files){
+async function uploadTripPhotos(tid, day, files, pid){
   const list = [...files]; if (!list.length) return;
   if (!TPHOTOS) TPHOTOS = [];
   for (let i = 0; i < list.length; i++) {
@@ -3028,12 +3042,51 @@ async function uploadTripPhotos(tid, day, files){
     try {
       const full = await resizeImage(list[i], 1600, 0.85);
       const thumb = await makeThumb(list[i]);
-      const ph = await call('uploadPhoto2', '旅遊照片', {'旅遊ID': tid, '日期': day}, full.split(',')[1], thumb, list[i].name || 'photo.jpg');
+      const ph = await call('uploadPhoto2', '旅遊照片', Object.assign({'旅遊ID': tid, '日期': day}, pid ? {'行程ID': pid} : {}), full.split(',')[1], thumb, list[i].name || 'photo.jpg');
       TPHOTOS.push(ph);
     } catch(e) { toast('上傳失敗：'+(e.message||e), 3500); return; }
   }
-  toast('照片已上傳 ✓', 1500); render(); viewTrip(tid);
+  toast('照片已上傳 ✓', 1500); render(); tripRefresh(tid);
 }
+/* ---------- 每日行程：一天一欄，左右滑動的卡片看板 ---------- */
+const TB = { map:{} };
+function tripRefresh(tid){ const b = $('.tboard'), sl = b ? b.scrollLeft : 0, sc = $('#sheet').scrollTop; viewTrip(tid); const nb = $('.tboard'); if (nb) nb.scrollLeft = sl; $('#sheet').scrollTop = sc; }
+const linkList = v => String(v||'').split(/\s+/).map(x=>x.trim()).filter(x=>/^https?:\/\//i.test(x));
+const linkLabel = u => { try { const h = new URL(u).hostname.replace(/^www\./,''); return /google\.[^/]+$|goo\.gl|maps\.app/.test(h) ? 'Google 地圖' : h; } catch(e){ return '連結'; } };
+function tripItemCard(t, x){
+  const id = t.ID, on = isOn(x['完成']), ph = (TPHOTOS||[]).filter(p=>p['行程ID']===x.ID), links = linkList(x['連結']);
+  const tm = x['時間'] ? esc(x['時間']) + (x['結束時間'] ? '–' + esc(x['結束時間']) : '') + ' ' : '';
+  const q = [x['地點'], t['目的地']].filter(Boolean).join(' '), mapOn = TB.map[x.ID];
+  return `<div class="tcard ${on?'done':''}">
+    <div class="tch"><button class="tck ${on?'on':''}" data-act="tpdone" data-id="${esc(x.ID)}" data-v="${esc(id)}" aria-label="完成"></button>
+      <div class="tcm tap" data-tpedit="${esc(x.ID)}" data-trip-id="${esc(id)}"><div class="tct">${tm}${esc(x['項目'] || (x['交通方式'] && x['交通方式']!=='—' ? '移動' : '（沒有標題）'))}</div>
+      ${x['地點'] ? `<div class="tcs">📍 ${esc(x['地點'])}</div>` : ''}${transLine(x)}${x['備註'] ? `<div class="tcs tcn">${esc(x['備註'])}</div>` : ''}</div></div>
+    ${ph.length ? `<div class="tcph ${ph.length>1?'multi':''}">${ph.slice(0,4).map((p,i)=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">${i===3 && ph.length>4 ? `<span class="more">+${ph.length-4}</span>` : ''}`).join('')}</div>` : ''}
+    ${mapOn && x['地點'] ? `<iframe class="tcmap" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed" title="地圖"></iframe>` : ''}
+    <div class="tcf">${x['地點'] ? `<button data-act="tpmap" data-id="${esc(x.ID)}" data-v="${esc(id)}">🗺 ${mapOn?'收起地圖':'地圖'}</button><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">🧭 導航</a>` : ''}
+      ${links.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(linkLabel(u))}</a>`).join('')}
+      <label for="photoInput" data-taddph="${esc(id)}" data-tday="${esc(x['日期']||'')}" data-tpid="${esc(x.ID)}">📷 照片</label></div></div>`;
+}
+function tripBoard(t, days, plan, undated){
+  const id = t.ID, T = TODAY();
+  const col = (key, title, sub, items, day) => { const dph = day ? tripPhotos(id, day).filter(p=>!p['行程ID']) : [];
+    return `<div class="tcol ${day===T?'today':''}"><div class="tcolh"><b>${title}</b><span>${sub}</span></div>
+      ${dph.length ? `<div class="tstrip" style="padding:0 2px 6px">${dph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">`).join('')}</div>` : ''}
+      ${items.filter(x=>!isOn(x['完成'])).concat(items.filter(x=>isOn(x['完成']))).map(x=>tripItemCard(t, x)).join('')}
+      <div class="tcadd"><span class="tck"></span><input data-tqadd="${esc(id)}" data-day="${esc(day||'')}" placeholder="新增，例如：13:30 大三巴" enterkeyhint="done" autocomplete="off"></div>
+      ${day ? `<label class="tcday small" for="photoInput" data-taddph="${esc(id)}" data-tday="${day}">＋ 這天的照片</label>` : ''}</div>`; };
+  const cols = (undated.length ? [col('info', '旅行資訊', undated.length + ' 項', undated, '')] : [])
+    .concat(days.map((d,i) => col(d, nice(d).replace(/^\d+年/,''), '週' + WD[toD(d).getDay()] + (t['出發日'] ? ' · 第 ' + (diff(d,t['出發日'])+1) + ' 天' : ''), plan.filter(x=>x['日期']===d), d)));
+  if (!cols.length) return '<div class="empty">設定出發日後，這裡會依天數排好每一天。</div>';
+  return `<div class="tboard">${cols.join('')}</div>`;
+}
+function tripQuickAdd(inp){
+  const v = inp.value.trim(); if (!v) return; const m = v.match(/^(\d{1,2})[:：](\d{2})(?:\s*[-–~～]\s*(\d{1,2})[:：](\d{2}))?\s*(.*)$/);
+  const o = {'旅遊ID': inp.dataset.tqadd, '日期': inp.dataset.day, '項目': m ? m[5] : v, '時間': m ? String(m[1]).padStart(2,'0') + ':' + m[2] : '', '結束時間': m && m[3] ? String(m[3]).padStart(2,'0') + ':' + m[4] : '', '完成': false};
+  const day = inp.dataset.day, tid = inp.dataset.tqadd; run('saveRow', ['旅遊行程', o]); tripRefresh(tid);
+  const n = document.querySelector(`[data-tqadd="${tid}"][data-day="${day}"]`); if (n) n.focus();
+}
+document.addEventListener('keydown', e => { if (e.target && e.target.dataset && e.target.dataset.tqadd && e.key==='Enter' && !e.isComposing) { e.preventDefault(); tripQuickAdd(e.target); } });
 function openTripViewer(photoId){
   const p = (TPHOTOS||[]).find(x=>x.ID===photoId); if (!p) return;
   const list = tripPhotos(p['旅遊ID'], String(p['日期']).slice(0,10));
@@ -3264,10 +3317,6 @@ function viewTrip(id){
   const exp = tripExp(id), spent = exp.reduce((a,r)=>a+num(r['金額']),0), budget = num(t['預算']);
   const byCat = {}; exp.forEach(r => byCat[r['分類']||'其他'] = (byCat[r['分類']||'其他']||0) + num(r['金額']));
   const planRow = x => `<div class="row tap" data-tpedit="${esc(x.ID)}" data-trip-id="${esc(id)}" style="padding:7px 0"><span class="small muted" style="width:42px;align-self:flex-start;padding-top:2px">${esc(x['時間']||'')}</span><div class="main">${x['項目']?`<div class="t">${esc(x['項目'])}</div>`:''}${x['地點']||x['備註']?`<div class="m">${esc([x['地點'],x['備註']].filter(Boolean).join(' · '))}</div>`:''}${transLine(x)}</div></div>`;
-  const dayBlock = d => { const ph = tripPhotos(id, d), pl = plan.filter(x=>x['日期']===d);
-    return `<div class="group-h" style="margin:12px 0 4px;align-items:center"><span>${niceW(d)}${t['出發日']?' · 第 '+(diff(d,t['出發日'])+1)+' 天':''}</span><label for="photoInput" class="small" style="color:var(--green)" data-taddph="${esc(id)}" data-tday="${d}">＋ 照片</label></div>
-      ${ph.length?`<div class="tstrip">${ph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-tph="${esc(p.ID)}" loading="lazy">`).join('')}</div>`:''}
-      ${pl.map(planRow).join('') || (ph.length?'':'<div class="small muted" style="padding:2px 0 4px">還沒有行程或照片</div>')}`; };
   const undated = plan.filter(x=>!x['日期']);
   openSheet(`<div class="small muted">${t['範圍']?`<span class="tag scope">${esc(t['範圍'])}</span> `:''}${esc(t['目的地']||'')}</div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:2px 0 4px">${esc(t['名稱'])}</h2>
       ${now?`<span class="tag" style="background:${tagColor('旅遊')};color:#fff">旅行中</span>`:n>0?`<span class="tag" style="background:${tagColor('旅遊')}22;color:${tagColor('旅遊')}">${n} 天後出發</span>`:''}</div>
@@ -3281,10 +3330,8 @@ function viewTrip(id){
     ${budget?`<div class="bar ${spent>budget?'over':''}" style="margin:6px 0"><i style="width:${Math.min(100,spent/budget*100)}%;${spent>budget?'':'background:'+tagColor('旅遊')}"></i></div>`:''}
     ${Object.keys(byCat).length?`<div style="margin-top:6px">${Object.entries(byCat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="cat"><span><i class="dot" style="background:${catColor(c)}"></i>${esc(c)}</span><div class="bar"><i style="width:${v/spent*100}%;background:${catColor(c)}"></i></div><span class="amt small">${money(v)}</span></div>`).join('')}</div>`:''}
     ${exp.length?`<details class="units"><summary>${exp.length} 筆明細 ▾</summary><div style="margin-top:4px">${exp.map(r=>`<div class="row tap" data-texpedit="${esc(r.ID)}" data-trip-id="${esc(id)}" style="padding:7px 0"><span class="small muted" style="width:42px">${String(r['日期']).slice(5).replace('-','/')}</span><div class="main"><div class="t">${esc(r['說明']||r['分類'])}</div><div class="m">${esc(r['分類'])} · ${esc(r['帳戶'])}${r['幣別']&&r['幣別']!=='TWD'&&r['外幣金額']?' · '+esc(fxFmt(r['幣別'],r['外幣金額'])):''}</div></div><span class="amt">${money(r['金額'])}</span></div>`).join('')}</div></details>`:'<div class="small muted" style="margin-top:4px">旅途中的花費按「+ 記一筆」，會同時記進記帳。</div>'}
-    <div class="card-h" style="margin:18px 0 0"><h2 style="font-size:16px">每日行程與照片</h2><button class="btn" data-tplan="${esc(id)}">+ 行程</button></div>
-    ${days.map(dayBlock).join('')}
-    ${undated.length?`<div class="group-h" style="margin:12px 0 4px"><span>未排日期</span></div>${undated.map(planRow).join('')}`:''}
-    ${!days.length && !undated.length ? '<div class="empty">設定出發日後，這裡會依天數排好每一天。</div>' : ''}
+    <div class="card-h" style="margin:18px 0 6px"><h2 style="font-size:16px">每日行程</h2><span class="small muted">左右滑動看每一天</span></div>
+    ${tripBoard(t, days, plan, undated)}
     <div style="margin-top:18px">${packSummary(id)}</div>
     <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-tplace="${esc(id)}">加到地圖</button><button type="button" class="save" data-edit="旅遊" data-id="${esc(id)}" data-after-trip="${esc(id)}">編輯旅行</button></div>`);
 }
@@ -5759,7 +5806,7 @@ document.addEventListener('click', e => {
   if (d.wkf) { st.wkf=d.wkf; render(); return; }
   if (d.trip) { e.preventDefault(); viewTrip(d.trip); return; }
   if (d.tv) { st.tv=d.tv; render(); return; }
-  if (d.taddph) { SUP = null; NUP = null; WUP = null; TUP = {tid:d.taddph, day:d.tday}; if (el.tagName !== 'LABEL') { e.preventDefault(); $('#photoInput').click(); } return; }
+  if (d.taddph) { SUP = null; NUP = null; WUP = null; TUP = {tid:d.taddph, day:d.tday, pid:d.tpid||''}; if (el.tagName !== 'LABEL') { e.preventDefault(); $('#photoInput').click(); } return; }
   if (d.tph) { openTripViewer(d.tph); return; }
   if (d.texp) { const t=(D['旅遊']||[]).find(x=>x.ID===d.texp), T=TODAY(); const day = t && t['出發日'] && (T<t['出發日'] || T>(t['回程日']||t['出發日'])) ? t['出發日'] : T; openForm('記帳', null, Object.assign({'旅遊ID':d.texp,'日期':day}, t && t['幣別'] && t['幣別']!=='TWD' ? {'幣別':t['幣別'],'匯率':t['匯率']} : {}), () => viewTrip(d.texp)); return; }
   if (d.texpedit) { const tid=d.tripId; openForm('記帳', d.texpedit, null, () => viewTrip(tid)); return; }
@@ -5840,6 +5887,8 @@ document.addEventListener('click', e => {
     else if (d.act==='jday') { st.dy = d.v===TODAY() ? '' : d.v; st.dym = ''; render(); }
     else if (d.act==='jmon') { const b = toD((st.dym || (st.dy||TODAY()).slice(0,7)) + '-01'); b.setMonth(b.getMonth() + Number(d.v)); st.dym = ymd(b).slice(0,7); render(); }
     else if (d.act==='jedit') journalSheet(d.v);
+    else if (d.act==='tpdone') { const x = (D['旅遊行程']||[]).find(r=>r.ID===id); if (!x) return; run('saveRow', ['旅遊行程', {ID:id, '完成': !isOn(x['完成'])}]); tripRefresh(d.v); }
+    else if (d.act==='tpmap') { TB.map[id] = !TB.map[id]; tripRefresh(d.v); }
     else if (d.act==='pkopen') { PK.adding = ''; packSheet(id); }
     else if (d.act==='pkback') viewTrip(id);
     else if (d.act==='pktab') { PK.tab = d.v; PK.adding = ''; PK.newcat = false; packSheet(PK.tid); }
@@ -6212,7 +6261,7 @@ document.addEventListener('input', e => { if (e.target && e.target.id === 'accSe
 $('#jphInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (JUP && files.length) { const d = JUP; JUP = null; uploadJournalPhotos(d, files); } };
 $('#ophInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (OUP && files.length) { const o = OUP; OUP = null; uploadOutfitPhotos(o, files); } };
 $('#camInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (CAMW && files.length) { const w = CAMW; CAMW = null; uploadWardPhotos(w, files); } };
-$('#photoInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (SUP) { const x = SUP; SUP = null; uploadShowPhotos(x, files); } else if (NUP) { const n = NUP; NUP = null; uploadNailPhotos(n, files); } else if (WUP) { const w = WUP; WUP = null; uploadWardPhotos(w, files); } else if (TUP) { const t = TUP; TUP = null; uploadTripPhotos(t.tid, t.day, files); } else if (UPLOAD_EVENT) uploadPhotos(UPLOAD_EVENT, files); };
+$('#photoInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (SUP) { const x = SUP; SUP = null; uploadShowPhotos(x, files); } else if (NUP) { const n = NUP; NUP = null; uploadNailPhotos(n, files); } else if (WUP) { const w = WUP; WUP = null; uploadWardPhotos(w, files); } else if (TUP) { const t = TUP; TUP = null; uploadTripPhotos(t.tid, t.day, files, t.pid); } else if (UPLOAD_EVENT) uploadPhotos(UPLOAD_EVENT, files); };
 $('#scrim').onclick = () => { closeSheet(); if(askCb){ askCb(false); askCb=null; } };
 $('#fab').onclick = () => {
   if (st.tab==='cal') { if (st.calMode==='時間軸') return openForm('待辦行程', null, {'日期': tlDay(), '類型':'行程'}); if (st.calMode!=='月曆') return openForm('待辦行程'); const dd = st.calDay || TODAY();
