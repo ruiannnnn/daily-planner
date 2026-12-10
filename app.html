@@ -786,7 +786,19 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
   #app{max-width:1120px;padding:26px 36px 60px}
   .tabbar{top:0;bottom:0;right:auto;left:0;width:216px;flex-direction:column;justify-content:flex-start;border-top:0;border-right:var(--inkb);padding:28px 14px;box-sizing:border-box}
   .tabbar::before{content:'Daily Planner';display:block;font-family:var(--serif);font-weight:700;font-size:20px;padding:0 10px 22px;color:var(--ink)}
-  .tabbar .in{flex-direction:column;gap:6px;max-width:none}
+  .tabbar{overflow-y:auto;scrollbar-width:thin}
+  .tabbar .in{flex-direction:column;gap:2px;max-width:none;padding-bottom:20px}
+  .tabbar .in>button{font-size:14px !important;padding:7px 12px !important}
+  .tabbar .in>button svg{width:20px;height:20px}
+  .navitem{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 4px;border-radius:12px;font-size:14px;color:var(--ink);background:var(--card);border:1.5px dashed var(--line);margin-bottom:3px;cursor:grab;user-select:none}
+  .navitem svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .navitem .navl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.navgrip{color:var(--muted);font-size:12px;letter-spacing:-2px;width:12px}
+  .navitem.dragging{opacity:.4}.navitem.over{border-color:var(--ink);border-style:solid}
+  .navmv{display:flex;gap:2px}.navmv button{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:var(--bg);font-size:12px;padding:0;line-height:1;color:var(--ink)}.navmv button:disabled{opacity:.25}
+  .tabbar .navmv button{padding:0 !important;font-size:12px !important;width:22px;height:22px;justify-content:center;border-radius:6px}
+  .naveditbar{display:flex;gap:6px;justify-content:center;margin-top:12px}
+  .naveditbar button{font-size:12.5px !important;padding:4px 12px !important;border-radius:99px !important;border:1.5px solid var(--line) !important;background:var(--card);color:var(--muted);flex:none !important}
+  .naveditbar .navdone{background:var(--ink) !important;color:var(--bg) !important;border-color:var(--ink) !important}
   .tabbar button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:9px 12px;font-size:15px;border-radius:14px}
   .tabbar button:hover{background:var(--line)}
   .tabbar button.on{background:var(--coral);border:var(--inkm)}
@@ -805,7 +817,7 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
   .fzwrap{width:min(560px, max(300px, calc((100vh - 300px) * .8)))}
   .dmwrap{max-width:720px;margin:0 auto}
   /* 彈出視窗：改成畫面中間的對話框 */
-  .sheet{top:50%;bottom:auto;left:calc(50% + 108px);right:auto;width:min(640px,calc(100vw - 300px));max-width:none;max-height:86vh;border-radius:22px;border:var(--inkb);padding:10px 26px 24px;
+  .sheet{top:50%;bottom:auto;left:calc(50% + 108px);right:auto;width:min(980px,calc(100vw - 300px));max-width:none;max-height:86vh;border-radius:22px;border:var(--inkb);padding:10px 26px 24px;
     transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s}
   .sheet.show{transform:translate(-50%,-50%);opacity:1;pointer-events:auto}
   .sheet .grab{display:none}
@@ -1954,11 +1966,37 @@ function titleIcon(){
   document.querySelectorAll('#app .page-title h1, #app .big-seg h1').forEach(h => { if (h.querySelector('.ttl-ic')) return;
     h.insertAdjacentHTML('afterbegin', `<svg class="ttl-ic" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3E3A39" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`); });
 }
+/* ---------- 電腦版左側選單：所有頁面都列出來，可以自己排順序 ---------- */
+const isDesk = () => window.matchMedia('(min-width:1000px)').matches;
+let NAVEDIT = false;
+function navAll(){ return TABS.map(([k,l,p]) => ({id:'t:'+k, label:l, path:p})).concat(MORE.map(([k,l,p]) => ({id:'m:'+k, label:l, path:p}))); }
+function navOrdered(){ const all = navAll(); let ord = []; try { ord = JSON.parse(localStorage.getItem('navOrder') || '[]'); } catch(e){}
+  const by = Object.fromEntries(all.map(x=>[x.id,x])), out = ord.filter(id=>by[id]).map(id=>by[id]); all.forEach(x => { if (!out.includes(x)) out.push(x); }); return out; }
+function navSave(list){ try { localStorage.setItem('navOrder', JSON.stringify(list.map(x=>x.id))); } catch(e){} }
+function deskNav(){
+  const list = navOrdered();
+  const on = x => x.id.startsWith('t:') ? (st.tab===x.id.slice(2) && !(x.id==='t:more' && st.more)) : (st.tab==='more' && st.more===x.id.slice(2));
+  const item = (x, i) => NAVEDIT
+    ? `<div class="navitem edit" draggable="true" data-navid="${esc(x.id)}"><span class="navgrip">⋮⋮</span><svg viewBox="0 0 24 24">${x.path}</svg><span class="navl">${esc(x.label)}</span><span class="navmv"><button data-act="navmv" data-v="-1" data-id="${esc(x.id)}" ${i===0?'disabled':''} aria-label="往上">↑</button><button data-act="navmv" data-v="1" data-id="${esc(x.id)}" ${i===list.length-1?'disabled':''} aria-label="往下">↓</button></span></div>`
+    : (x.id.startsWith('t:') ? `<button class="${on(x)?'on':''}" data-tab="${x.id.slice(2)}"><svg viewBox="0 0 24 24">${x.path}</svg>${esc(x.label)}</button>`
+       : `<button class="${on(x)?'on':''}" data-act="navmore" data-v="${esc(x.id.slice(2))}"><svg viewBox="0 0 24 24">${x.path}</svg>${esc(x.label)}</button>`);
+  return list.map(item).join('') + `<div class="naveditbar">${NAVEDIT ? '<button class="navdone" data-act="navedit">完成</button><button class="navreset" data-act="navreset">恢復預設</button>' : '<button class="navedit" data-act="navedit">⇅ 調整順序</button>'}</div>`;
+}
+function navMove(id, dir){ const list = navOrdered(), i = list.findIndex(x=>x.id===id), j = i + dir; if (i < 0 || j < 0 || j >= list.length) return; [list[i], list[j]] = [list[j], list[i]]; navSave(list); render(); }
+(function(){ let dragId = null;
+  document.addEventListener('dragstart', e => { const it = e.target.closest && e.target.closest('.navitem.edit'); if (!it) return; dragId = it.dataset.navid; it.classList.add('dragging'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } catch(_){} });
+  document.addEventListener('dragover', e => { const it = e.target.closest && e.target.closest('.navitem.edit'); if (!it || !dragId) return; e.preventDefault(); document.querySelectorAll('.navitem.over').forEach(x=>x.classList.remove('over')); it.classList.add('over'); });
+  document.addEventListener('drop', e => { const it = e.target.closest && e.target.closest('.navitem.edit'); if (!it || !dragId) return; e.preventDefault();
+    const list = navOrdered(), from = list.findIndex(x=>x.id===dragId), to = list.findIndex(x=>x.id===it.dataset.navid); if (from < 0 || to < 0 || from === to) return;
+    const [m] = list.splice(from, 1); list.splice(to, 0, m); navSave(list); dragId = null; render(); });
+  document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.navitem').forEach(x=>x.classList.remove('dragging','over')); });
+  let wasDesk = null; window.addEventListener('resize', () => { const d = isDesk(); if (wasDesk !== null && d !== wasDesk && D) render(); wasDesk = d; });
+})();
 function render(){
   if(!D) return;
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
-  $('#tabs').innerHTML = TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
+  $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
   const v = {home:vHome, cal:vCal, work:vWork, notes:vNotes, money:vMoney, more:vMore}[st.tab]();
   $('#app').innerHTML = v;
   titleIcon();
@@ -5949,6 +5987,10 @@ document.addEventListener('click', e => {
     else if (d.act==='gfmove') { run('saveRow', ['旅遊清單', {ID:id, '分類':d.v}]); giftSheet(GF.tid); }
     else if (d.act==='gfrename') { const c = giftAll(GF.tid).find(x=>x.ID===id); const n = c && prompt('改物品名稱', c['項目']); if (n && n.trim()) run('saveRow', ['旅遊清單', {ID:id, '項目':n.trim()}]); giftSheet(GF.tid); }
     else if (d.act==='gfdel') { run('deleteRow', ['旅遊清單', id]); toast('刪除了', 900); giftSheet(GF.tid); }
+    else if (d.act==='navmore') { st.tab = 'more'; st.more = d.v; render(); scrollTo(0,0); }
+    else if (d.act==='navedit') { NAVEDIT = !NAVEDIT; render(); if (!NAVEDIT) toast('順序已儲存 ✓', 1100); }
+    else if (d.act==='navmv') navMove(d.id, Number(d.v));
+    else if (d.act==='navreset') { try { localStorage.removeItem('navOrder'); } catch(e){} render(); }
     else if (d.act==='tpdone') { const x = (D['旅遊行程']||[]).find(r=>r.ID===id); if (!x) return; run('saveRow', ['旅遊行程', {ID:id, '完成': !isOn(x['完成'])}]); tripRefresh(d.v); }
     else if (d.act==='tpmap') { TB.map[id] = !TB.map[id]; tripRefresh(d.v); }
     else if (d.act==='pkopen') { PK.adding = ''; packSheet(id); }
