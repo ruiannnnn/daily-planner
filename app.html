@@ -177,6 +177,7 @@ body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .pcal .pd.out{opacity:.3}.pcal .pd.on{background:#F7D9E0}.pcal .pd.on span{background:#D9778F;color:#fff;font-weight:700}.pcal .pd.on:not(.l){border-top-left-radius:20px;border-bottom-left-radius:20px}.pcal .pd.on:not(.r){border-top-right-radius:20px;border-bottom-right-radius:20px}
 .pcal .pd.pr span{box-shadow:inset 0 0 0 1.8px #D9778F;color:#C75B76}.pcal .pd.today span{text-decoration:underline;text-underline-offset:3px;font-weight:700}
 .wkview{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 10px}.wkview button{font-size:13px;padding:4px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--muted)}.wkview button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gfrow{align-items:flex-start}.gfrow .t b{font-weight:600}.gfwhat{font-size:13px;margin-top:1px}.pkrow.gfrow.done .t{text-decoration:none;color:var(--ink)}.pkrow.gfrow.done .t b{text-decoration:line-through;color:var(--muted)}
 .gfadd{display:flex;gap:6px;margin-bottom:12px}.gfadd input{min-width:0;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;background:var(--card)}.gfadd #gfWho{width:32%}.gfadd #gfWhat{flex:1}.gfadd .btn{flex:none}
 .tboard{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:0 16px;scrollbar-width:none;align-items:flex-start}.tboard::-webkit-scrollbar{display:none}
 .tcol{flex:none;width:min(88%,360px);scroll-snap-align:start;background:var(--bg);border:1.5px solid var(--line);border-radius:16px;padding:10px 8px 8px}.tcol.today{border-color:var(--ink)}
@@ -3257,43 +3258,48 @@ function packSummary(tid){
 const giftAll = tid => (D['旅遊清單']||[]).filter(c=>c['旅遊ID']===tid && c['類型']==='伴手禮');
 let GF = { tid:'', who:'' };
 function giftSummary(tid){
-  const g = giftAll(tid), d = g.filter(c=>isOn(c['完成'])).length, ppl = new Set(g.map(c=>c['分類']||'')).size;
+  const g = giftAll(tid), d = g.filter(c=>isOn(c['完成'])).length;
   return `<button class="card tap pkentry" data-act="gfopen" data-id="${esc(tid)}"><span style="font-size:22px">🎁</span><div style="flex:1;text-align:left"><b>伴手禮</b>
-    ${g.length ? `<div class="small muted">${ppl} 個人 · 買到 ${d} / ${g.length} 樣</div><div class="bar" style="margin-top:4px"><i style="width:${d/g.length*100}%;background:${tagColor('旅遊')}"></i></div>` : '<div class="small muted">列出要送誰、送什麼，買到就打勾</div>'}</div><span class="muted">›</span></button>`;
+    ${g.length ? `<div class="small muted">${g.length} 個人 · 買好 ${d} 個</div><div class="bar" style="margin-top:4px"><i style="width:${d/g.length*100}%;background:${tagColor('旅遊')}"></i></div>` : '<div class="small muted">先列要送的人，買了再記買什麼</div>'}</div><span class="muted">›</span></button>`;
 }
 function giftSheet(tid, keep){
   if (tid !== GF.tid) GF = { tid, who:'' };
-  const t = (D['旅遊']||[]).find(x=>x.ID===tid) || {}, g = giftAll(tid), sc = keep ? $('#sheet').scrollTop : 0;
-  const people = [...new Set(g.map(c=>c['分類']||''))], d = g.filter(c=>isOn(c['完成'])).length;
-  const row = c => { const on = isOn(c['完成']); return `<div class="pkrow ${on?'done':''}"><button class="pkck ${on?'on':''}" data-act="gfck" data-id="${esc(c.ID)}" aria-label="買到了">${on?'✓':''}</button><span class="t">${esc(c['項目'])}</span><button class="pkmore" data-act="gfmenu" data-id="${esc(c.ID)}" aria-label="更多">⋯</button></div>`; };
-  const block = w => { const xs = g.filter(c=>(c['分類']||'')===w), n = xs.filter(c=>isOn(c['完成'])).length;
-    return `<section class="pkcat"><div class="pkhead" style="cursor:default"><span class="pkic">🙋</span><b>${esc(w || '還沒決定送誰')}</b><span class="pkn ${n===xs.length?'full':''}">${n}/${xs.length}</span></div>
-      ${xs.filter(c=>!isOn(c['完成'])).concat(xs.filter(c=>isOn(c['完成']))).map(row).join('')}
-      <button class="pkaddbtn" data-act="gfwho" data-v="${esc(w)}">＋ 給${esc(w || '這裡')}再加一樣</button></section>`; };
+  const t = (D['旅遊']||[]).find(x=>x.ID===tid) || {}, g = giftAll(tid), sc = keep ? $('#sheet').scrollTop : 0, d = g.filter(c=>isOn(c['完成'])).length;
+  const row = c => { const on = isOn(c['完成']), who = c['分類'] || c['項目'] || '（沒寫名字）', what = c['分類'] ? c['項目'] : '';
+    return `<div class="pkrow gfrow ${on?'done':''}"><button class="pkck ${on?'on':''}" data-act="gfck" data-id="${esc(c.ID)}" aria-label="${on?'改回還沒買':'買好了'}">${on?'✓':''}</button>
+      <div class="t tap" data-act="gfedit" data-id="${esc(c.ID)}"><b>${esc(who)}</b>${on ? `<div class="gfwhat">${what ? '🎁 ' + esc(what) : '買好了（沒記買什麼）'}</div>` : '<div class="gfwhat muted">還沒買</div>'}</div>
+      <button class="pkmore" data-act="gfedit" data-id="${esc(c.ID)}" aria-label="編輯">⋯</button></div>`; };
+  const todo = g.filter(c=>!isOn(c['完成'])), done = g.filter(c=>isOn(c['完成']));
   openSheet(`<div class="small muted">${esc(t['名稱']||'')}</div><h2 style="margin:2px 0 10px">🎁 伴手禮</h2>
-    ${g.length ? `<div class="pkprog"><b>${d}</b> / ${g.length} 樣買到了<span>${people.length} 個人</span><div class="bar"><i style="width:${d/g.length*100}%;background:${tagColor('旅遊')}"></i></div></div>` : ''}
+    ${g.length ? `<div class="pkprog"><b>${d}</b> / ${g.length} 個人買好了<div class="bar"><i style="width:${d/g.length*100}%;background:${tagColor('旅遊')}"></i></div></div>` : ''}
     ${g.length && d===g.length ? '<div class="pkdone">🎉 伴手禮都買齊了！</div>' : ''}
-    <div class="gfadd"><input id="gfWho" list="gfPeople" placeholder="送誰" value="${esc(GF.who)}" autocomplete="off" enterkeyhint="next"><datalist id="gfPeople">${people.filter(Boolean).map(w=>`<option value="${esc(w)}">`).join('')}</datalist>
-      <input id="gfWhat" placeholder="送什麼，例如：杏仁餅" autocomplete="off" enterkeyhint="done"><button class="btn solid" data-act="gfadd">加</button></div>
-    ${people.map(block).join('') || '<div class="empty">還沒有伴手禮清單<br><span class="small">上面填「送誰」和「送什麼」，按 Enter 就加好了</span></div>'}
+    <div class="gfadd"><input id="gfWho" placeholder="要送誰？打完按 Enter，可以一直加" autocomplete="off" enterkeyhint="done" style="flex:1;width:auto"><button class="btn solid" data-act="gfadd">加</button></div>
+    ${g.length ? `<section class="pkcat">${todo.concat(done).map(row).join('')}</section><div class="small muted" style="text-align:center;margin-top:6px">買好了就點圈圈，記下買了什麼</div>` : '<div class="empty">還沒有名單<br><span class="small">先把要送的人列上去，買了之後再點圈圈記下買了什麼</span></div>'}
     <div class="actions"><button type="button" class="save" data-act="pkback" data-id="${esc(tid)}">回到旅行</button></div>`);
   $('#sheet').scrollTop = sc;
 }
 function giftAdd(){
-  const w = $('#gfWho').value.trim(), x = $('#gfWhat').value.trim(); if (!x) return $('#gfWhat').focus();
-  GF.who = w; run('saveRow', ['旅遊清單', {'旅遊ID':GF.tid, '項目':x, '完成':false, '類型':'伴手禮', '分類':w, '行李':'', '隱藏':false}]);
-  giftSheet(GF.tid, true); const n = $('#gfWhat'); if (n) n.focus();
+  const i = $('#gfWho'), w = i && i.value.trim(); if (!w) return i && i.focus();
+  run('saveRow', ['旅遊清單', {'旅遊ID':GF.tid, '項目':'', '完成':false, '類型':'伴手禮', '分類':w, '行李':'', '隱藏':false}]);
+  giftSheet(GF.tid, true); const n = $('#gfWho'); if (n) n.focus();
 }
-function giftMenu(id){
-  const c = giftAll(GF.tid).find(x=>x.ID===id); if (!c) return; const people = [...new Set(giftAll(GF.tid).map(x=>x['分類']||''))].filter(Boolean);
-  openSheet(`<h2>${esc(c['項目'])}</h2><div class="small muted" style="margin:-6px 0 10px">送給 ${esc(c['分類']||'（還沒決定）')}</div><div class="menu">
-    <button data-act="gfrename" data-id="${esc(id)}">✏️ 改物品名稱</button>
-    <button data-act="gfdel" data-id="${esc(id)}" style="color:var(--red)">🗑️ 刪除</button></div>
-    ${people.length > 1 ? `<div class="small muted" style="margin:14px 2px 6px">改送給</div><div class="chips">${people.map(w=>`<button type="button" data-act="gfmove" data-id="${esc(id)}" data-v="${esc(w)}" class="${(c['分類']||'')===w?'on':''}">${esc(w)}</button>`).join('')}</div>` : ''}
-    <div class="actions"><button type="button" class="save" data-act="gfopen" data-id="${esc(GF.tid)}">返回</button></div>`);
+/* 點圈圈或名字：記下買了什麼 */
+function giftEdit(id, buying){
+  const c = giftAll(GF.tid).find(x=>x.ID===id); if (!c) return; const who = c['分類'] || c['項目'] || '', what = c['分類'] ? c['項目'] : '', on = isOn(c['完成']);
+  openSheet(`<h2>${buying ? '給 ' + esc(who) + ' 買了什麼？' : esc(who)}</h2>
+    <div class="f"><label>名字</label><input id="gfName" value="${esc(who)}" autocomplete="off"></div>
+    <div class="f"><label>買了什麼${buying ? '（可以不填）' : ''}</label><input id="gfGot" value="${esc(what)}" placeholder="例如：杏仁餅、蛋捲" autocomplete="off" enterkeyhint="done"></div>
+    <div class="actions">${buying ? '' : `<button type="button" class="del" data-act="gfdel" data-id="${esc(id)}">刪除</button>`}
+      ${!buying && on ? `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="gfundo" data-id="${esc(id)}">改回還沒買</button>` : ''}
+      <button type="button" class="save" data-act="gfsave" data-id="${esc(id)}" data-v="${buying || on ? '1' : '0'}">${buying ? '買好了 ✓' : '儲存'}</button></div>`);
+  setTimeout(() => { const x = $(buying ? '#gfGot' : '#gfName'); if (x) x.focus(); }, 260);
+}
+function giftSave(id, bought){
+  const n = $('#gfName').value.trim(), w = $('#gfGot').value.trim(); if (!n) return toast('名字不能空白', 1200);
+  run('saveRow', ['旅遊清單', {ID:id, '分類':n, '項目':w, '完成': bought || !!w}]); if (bought || w) toast('記下來了 🎁', 1000); giftSheet(GF.tid);
 }
 document.addEventListener('keydown', e => { if (!e.target || e.key!=='Enter' || e.isComposing) return;
-  if (e.target.id==='gfWhat') { e.preventDefault(); giftAdd(); } else if (e.target.id==='gfWho') { e.preventDefault(); const n = $('#gfWhat'); if (n) n.focus(); } });
+  if (e.target.id==='gfWho') { e.preventDefault(); giftAdd(); } else if (e.target.id==='gfGot') { e.preventDefault(); const b = $('[data-act="gfsave"]'); if (b) giftSave(b.dataset.id, b.dataset.v==='1'); } });
 function packSheet(tid, keep){
   if (tid !== PK.tid) PK = { tid, tab:'行李', bag:'隨身', shut:{}, showHid:{}, adding:'' };
   const t = (D['旅遊']||[]).find(x=>x.ID===tid); if (!t) return; const scope = t['範圍']==='國外' ? '國外' : '國內';
@@ -5988,11 +5994,10 @@ document.addEventListener('click', e => {
     else if (d.act==='jedit') journalSheet(d.v);
     else if (d.act==='gfopen') giftSheet(id);
     else if (d.act==='gfadd') giftAdd();
-    else if (d.act==='gfck') { const c = giftAll(GF.tid).find(x=>x.ID===id); if (!c) return; run('saveRow', ['旅遊清單', {ID:id, '完成': !isOn(c['完成'])}]); giftSheet(GF.tid, true); }
-    else if (d.act==='gfwho') { GF.who = d.v; giftSheet(GF.tid, true); const n = $('#gfWhat'); if (n) { $('#sheet').scrollTop = 0; n.focus(); } }
-    else if (d.act==='gfmenu') giftMenu(id);
-    else if (d.act==='gfmove') { run('saveRow', ['旅遊清單', {ID:id, '分類':d.v}]); giftSheet(GF.tid); }
-    else if (d.act==='gfrename') { const c = giftAll(GF.tid).find(x=>x.ID===id); const n = c && prompt('改物品名稱', c['項目']); if (n && n.trim()) run('saveRow', ['旅遊清單', {ID:id, '項目':n.trim()}]); giftSheet(GF.tid); }
+    else if (d.act==='gfck') { const c = giftAll(GF.tid).find(x=>x.ID===id); if (!c) return; if (isOn(c['完成'])) { run('saveRow', ['旅遊清單', {ID:id, '完成':false}]); giftSheet(GF.tid, true); } else giftEdit(id, true); }
+    else if (d.act==='gfedit') giftEdit(id, false);
+    else if (d.act==='gfsave') giftSave(id, d.v==='1');
+    else if (d.act==='gfundo') { run('saveRow', ['旅遊清單', {ID:id, '完成':false}]); giftSheet(GF.tid); }
     else if (d.act==='gfdel') { run('deleteRow', ['旅遊清單', id]); toast('刪除了', 900); giftSheet(GF.tid); }
     else if (d.act==='navmore') { st.tab = 'more'; st.more = d.v; render(); scrollTo(0,0); }
     else if (d.act==='navedit') { NAVEDIT = !NAVEDIT; render(); if (!NAVEDIT) toast('順序已儲存 ✓', 1100); }
