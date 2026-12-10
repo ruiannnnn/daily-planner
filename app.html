@@ -3329,7 +3329,6 @@ function packSheet(tid, keep){
     <div class="seg pktabs">${tabN('行李', S.ld, S.L.length)}${tabN('待辦', S.td, S.T.length)}</div>${body}
     <div class="actions"><button type="button" class="save" data-act="pkback" data-id="${esc(tid)}">回到旅行</button></div>`);
   $('#sheet').scrollTop = sc;
-  const inp = PK.adding!==null && $('#pkNew' + (PK.tab==='行李' ? '[data-cat="' + PK.adding + '"]' : '')); if (inp && keep) inp.focus();
 }
 function packRow(c){ const on = isOn(c['完成']), hid = isOn(c['隱藏']);
   return `<div class="pkrow ${on?'done':''} ${hid?'hid':''}">${hid ? `<span class="pkck"></span>` : `<button class="pkck ${on?'on':''}" data-act="pkck" data-id="${esc(c.ID)}" aria-label="完成">${on?'✓':''}</button>`}<span class="t">${esc(c['項目'])}</span>
@@ -6011,7 +6010,7 @@ document.addEventListener('click', e => {
     else if (d.act==='pkbag') { PK.bag = d.v; PK.adding = ''; packSheet(PK.tid, true); }
     else if (d.act==='pkfold') { PK.shut[d.v] = !PK.shut[d.v]; packSheet(PK.tid, true); }
     else if (d.act==='pkhid') { PK.showHid[d.v] = !PK.showHid[d.v]; packSheet(PK.tid, true); }
-    else if (d.act==='pkck') { const c = packAll(PK.tid).find(x=>x.ID===id); if (!c) return; run('saveRow', ['旅遊清單', {ID:id, '完成':!isOn(c['完成'])}]); packSheet(PK.tid, true); }
+    else if (d.act==='pkck') { const c = packAll(PK.tid).find(x=>x.ID===id); if (!c) return; const n = $('#pkNew'); if (n) n.blur(); if (!(n && n.value.trim())) PK.adding = ''; run('saveRow', ['旅遊清單', {ID:id, '完成':!isOn(c['完成'])}]); packSheet(PK.tid, true); }
     else if (d.act==='pkadd') { PK.adding = d.v; packSheet(PK.tid, true); const n = $('#pkNew'); if (n) n.focus(); }
     else if (d.act==='pknewcat') { PK.newcat = true; packSheet(PK.tid, true); const i = $('#pkCatNew'); if (i) { i.scrollIntoView({block:'center'}); i.focus(); } }
     else if (d.act==='pkcatok') packNewCat();
