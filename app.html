@@ -1778,7 +1778,9 @@ const WD = ['日','一','二','三','四','五','六'];
 const nice = s => { if(!s) return ''; const d=toD(s); return (d.getMonth()+1)+'月'+d.getDate()+'日'; };
 const niceW = s => nice(s)+' 週'+WD[toD(s).getDay()];
 /* 記帳頁的「隱藏金額」：只在記帳頁把數字換成 ••••（記在這支手機上） */
-const mHide = () => { try { return st.tab==='money' && localStorage.getItem('moneyHide')==='1'; } catch(e) { return false; } };
+/* 記帳金額：每次進記帳頁都先遮住，按眼睛才顯示；離開記帳頁就再遮起來 */
+let MSHOW = false;
+const mHide = () => st.tab==='money' && !MSHOW;
 const HIDE_PIC = '<i class="seal"></i><i class="seal"></i><i class="seal"></i>';   /* 依照自己畫的海豹重畫成向量圖，每台裝置都長一樣 */
 const money = n => mHide() ? HIDE_PIC : 'NT$'+Math.round(Number(n)||0).toLocaleString('zh-TW');
 const num = v => Number(v)||0;
@@ -1992,8 +1994,13 @@ function navMove(id, dir){ const list = navOrdered(), i = list.findIndex(x=>x.id
   document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.navitem').forEach(x=>x.classList.remove('dragging','over')); });
   let wasDesk = null; window.addEventListener('resize', () => { const d = isDesk(); if (wasDesk !== null && d !== wasDesk && D) render(); wasDesk = d; });
 })();
+/* 試算表偶爾會把 06:45 存成 6:45，排序會跑掉：統一補成兩位數 */
+function fixTimes(){ if (!D) return; for (const t in D) { const rows = D[t]; if (!Array.isArray(rows)) continue;
+  for (const r of rows) { if (!r || typeof r !== 'object') continue; for (const k in r) { if (/時間|起飛|抵達/.test(k)) { const v = r[k]; if (typeof v === 'string' && /^\d:\d\d/.test(v)) r[k] = '0' + v; } } } } }
 function render(){
   if(!D) return;
+  fixTimes();
+  if (st.tab!=='money') MSHOW = false;
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -6060,7 +6067,7 @@ document.addEventListener('click', e => {
     else if (d.act==='bkdone') { const t = (D[d.src]||[]).find(x=>x.ID===id); if (!t) return;
       const note = ($('#fuNote')||{}).value || ''; const log = String(t['跟進紀錄']||'').split('\n').filter(Boolean); log.push(md(TODAY()) + ' 解決了' + (note.trim() ? '：' + note.trim() : ''));
       run('saveRow', [d.src, {ID:id, '卡住日':'', '卡住類型':'', '卡住原因':'', '下一步':'', '確認日':'', '跟進紀錄':log.join('\n')}]); closeSheet(); toast('太好了，可以繼續了！', 1800); }
-    else if (d.act==='mhide') { try { localStorage.setItem('moneyHide', localStorage.getItem('moneyHide')==='1' ? '0' : '1'); } catch(e){} render(); }
+    else if (d.act==='mhide') { MSHOW = !MSHOW; render(); }
     else if (d.act==='sv') { st.sv = d.v; render(); }
     else if (d.act==='scity') { if (!SMAP) return; const c = showCities((D['追星紀錄']||[]).filter(r => r['日期'] < TODAY() && (st.sp==='全部' || showPerfs(r).includes(st.sp)))).find(x => x.name === d.v); if (c) { document.getElementById('smap').scrollIntoView({behavior:'smooth', block:'center'}); SMAP.setView([c.lat, c.lng], 12); } }
     else if (d.act==='slook') showLookup();
