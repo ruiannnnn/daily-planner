@@ -2557,6 +2557,9 @@ function vTimeline(dayArg, gridOnly){
     if (!P || !P.active) return; const H = window.innerHeight, edge = 90;
     let v = P.y > H - edge ? (P.y - (H - edge)) / 6 : P.y < edge + 40 ? -((edge + 40) - P.y) / 6 : 0;
     if (v) { window.scrollBy(0, Math.max(-14, Math.min(14, v))); move(P.x, P.y); }
+    /* 時間軸自己有捲軸時（電腦版當天面板），拖到它的上下緣也會跟著捲 */
+    const t = tlRect(); let sc = t && t.tl.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (sc && sc !== document.body) { const r = sc.getBoundingClientRect(); if (P.x >= r.left && P.x <= r.right) { const e2 = 50, w = P.y > r.bottom - e2 && P.y < r.bottom + 40 ? (P.y - (r.bottom - e2)) / 5 : P.y < r.top + e2 && P.y > r.top - 40 ? -((r.top + e2) - P.y) / 5 : 0; if (w) { sc.scrollTop += Math.max(-12, Math.min(12, w)); move(P.x, P.y); } } }
     raf = requestAnimationFrame(step); }); }
   function end(cancel){
     if (!P) return; const p = P; P = null; clearTimeout(p.timer); cancelAnimationFrame(raf);
@@ -2578,13 +2581,17 @@ function vTimeline(dayArg, gridOnly){
     const row = e.target.closest && e.target.closest('.tl-untimed .row.ud-can'); if (!row || P) return;
     if (e.target.closest('.check,button')) return;
     P = { row, src: row.dataset.ud, id: row.dataset.uid, title: row.dataset.utitle, c: row.dataset.uc, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch: e.pointerType !== 'mouse', active: false };
+    if (!P.touch) e.preventDefault();   // 滑鼠拖曳時不要選到文字
     P.timer = setTimeout(() => { document.body.classList.add('ud-dragging'); begin(); }, P.touch ? HOLD : 220);
   });
   document.addEventListener('pointermove', e => {
     if (!P) return;
-    if (!P.active) { if (Math.abs(e.clientX - P.x0) + Math.abs(e.clientY - P.y0) > 8) { clearTimeout(P.timer); P = null; } return; }
+    if (!P.active) { const dist = Math.abs(e.clientX - P.x0) + Math.abs(e.clientY - P.y0);
+      if (!P.touch && dist > 5) { clearTimeout(P.timer); P.x = e.clientX; P.y = e.clientY; document.body.classList.add('ud-dragging'); begin(); return; }   // 滑鼠：一拖就開始
+      if (dist > 8) { clearTimeout(P.timer); P = null; } return; }
     move(e.clientX, e.clientY);
   });
+  document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.tl-untimed .row.ud-can') && !e.target.closest('.check,button')) e.preventDefault(); });   // 拖曳時不選到文字
   document.addEventListener('pointerup', () => end(false));
   document.addEventListener('pointercancel', () => end(!(P && P.active)));
   document.addEventListener('touchmove', e => { if (P && P.active && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -2687,7 +2694,7 @@ function calDayPanel(sel, day){
   const T = TODAY(), mode = calSide(), head = `<div class="group-h"><span>${niceW(sel)}${sel===T?' · 今天':''}</span><span>${day.length?day.length+' 項':''}</span></div>`;
   const timed = day.filter(e => toMin(e.time) !== null).sort((a,b) => toMin(a.time) - toMin(b.time)), allday = day.filter(e => toMin(e.time) === null);
   const empty = '<div class="empty">這天沒有其他安排，按 + 新增行程。</div>';
-  const list = `<div class="sub-h side-only">當天清單<span></span></div><section class="card ${mode==='tl'?'tl-untimed':''}">${shiftRow(sel)}${day.length ? (mode==='tl' ? timed.map(evRow).join('') + allday.map(udRow).join('') : day.map(evRow).join('')) : empty}${mode==='tl' && allday.some(e=>!e.virtual && !e.done) ? '<div class="small muted side-only" style="margin-top:6px">整天的事項可以按住拖到右邊的時間軸</div>' : ''}</section>`;
+  const list = `<div class="sub-h side-only">當天清單<span></span></div><section class="card ${mode==='tl'?'tl-untimed':''}">${shiftRow(sel)}${day.length ? (mode==='tl' ? timed.map(evRow).join('') + allday.map(udRow).join('') : day.map(evRow).join('')) : empty}${mode==='tl' && allday.some(e=>!e.virtual && !e.done) ? '<div class="small muted side-only" style="margin-top:6px">整天的事項可以直接拖到右邊的時間軸</div>' : ''}</section>`;
   if (mode === 'tl') { const g = vTimeline(sel, true);
     return head + `<div class="calday"><div>${list}</div><div class="side"><div class="sub-h">時間軸<span>${g.timed.length ? g.timed.length + ' 項 · 已排 ' + (g.busy>=60 ? Math.floor(g.busy/60)+' 小時' : '') + (g.busy%60 ? ' '+g.busy%60+' 分' : '') : '點空白處新增'}</span></div><div class="caltl" id="calTl">${g.grid}</div></div></div>`; }
 }
