@@ -1265,7 +1265,6 @@ const SCHEMA = {
     {k:'地點',t:'place'},
     {k:'地址',t:'hidden'},
     {k:'同行者',t:'suggest',from:['待辦行程'],ph:'例如：小美、媽媽（可空白）'},
-    {k:'優先度',t:'chips',o:['高','中','低'],d:'中'},
     {k:'分類',lab:'標籤',t:'chips',o:CAT_TASK,d:'個人',dot:tagColor,fb:'其他'},
     {k:'__towork',lab:'放到工作頁（選了會存進工作頁的清單）',t:'chips',o:['不用','班級事務','行政庶務'],d:'不用',showIf:['分類','工作']},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
@@ -1343,7 +1342,6 @@ const SCHEMA = {
     {k:'_dur',lab:'快速選時長',t:'dur'},
     {k:'提醒',lab:'通知時間（Google 日曆，可複選）',t:'multi',o:REMIND_OPTS,d:''},
     {k:'_alarm',t:'alarm'},
-    {k:'優先度',t:'chips',o:['高','中','低'],d:'中'},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
     {k:'重複結束',lab:'重複到哪一天（空白＝一直重複）',t:'date',hideIf:['重複','無'],clr:'清除，一直重複'},
     {k:'狀態',t:'hidden',d:'未開始'},
@@ -2110,7 +2108,7 @@ function taskRow(t, showDate, src){
   if (kp) meta.unshift('步驟 ' + kp[0] + '/' + kp[1]);
   return `<div class="row ${done?'done':''}">
     <button class="check ${done?'on':''}" data-act="${done?'reopen':'complete'}" data-src="${src}" data-id="${esc(t.ID)}" aria-label="完成"></button>
-    <div class="main tap" data-edit="${src}" data-id="${esc(t.ID)}">${par?`<div class="kpar">${esc(par['標題'])} ›</div>`:''}<div class="t">${esc(t['標題'])}</div>${kp?`<div class="kbar"><i style="width:${Math.round(kp[0]/kp[1]*100)}%"></i></div>`:''}<div class="m">${esc(meta.join(' · '))}</div></div>${badge}${priStars(t['優先度'])}</div>`;
+    <div class="main tap" data-edit="${src}" data-id="${esc(t.ID)}">${par?`<div class="kpar">${esc(par['標題'])} ›</div>`:''}<div class="t">${esc(t['標題'])}</div>${kp?`<div class="kbar"><i style="width:${Math.round(kp[0]/kp[1]*100)}%"></i></div>`:''}<div class="m">${esc(meta.join(' · '))}</div></div>${badge}</div>`;
 }
 
 function habitStats(h){
@@ -2170,9 +2168,7 @@ function vHome(){
   const tasks = (D['待辦行程']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['日期'] && t['日期']<=T).map(t=>[t,'待辦行程',t['日期']])
     .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日'] && t['截止日']<=T).map(t=>[t,'工作事項',t['截止日']]))
     .concat(pjOpenSteps().filter(t => t['日期'] && t['日期']<=T).map(t=>[t,'專案步驟',t['日期']]))
-    .sort(homeSort()==='time'
-      ? (a,b)=> (a[2]>b[2]?1:a[2]<b[2]?-1:0) || tmin(a[0])-tmin(b[0]) || PRI(a[0])-PRI(b[0])
-      : (a,b)=> PRI(a[0])-PRI(b[0]) || (a[2]>b[2]?1:a[2]<b[2]?-1:0) || String(a[0]['時間']||'99').localeCompare(String(b[0]['時間']||'99')));
+    .sort((a,b)=> (a[2]>b[2]?1:a[2]<b[2]?-1:0) || tmin(a[0])-tmin(b[0]));
   const blocked = blockedTasks(), follow = blocked.filter(([t]) => t['確認日'] && t['確認日'] <= T), waiting = blocked.filter(([t]) => !(t['確認日'] && t['確認日'] <= T));
   const soon = (D['待辦行程']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['日期']>T && t['日期']<=addDays(T,7)).map(t=>[t,'待辦行程',t['日期']])
     .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日']>T && t['截止日']<=addDays(T,7)).map(t=>[t,'工作事項',t['截止日']]))
@@ -2185,7 +2181,7 @@ function vHome(){
   const alerts = subs.length + items.length;
 
   return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${tasks.length} 件事</h1></header>
-  <section class="card"><div class="card-h"><h2>今天</h2><div class="side">${tasks.length>1?`<div class="sortsw"><button class="${homeSort()==='pri'?'on':''}" data-act="homesort" data-v="pri">優先</button><button class="${homeSort()==='time'?'on':''}" data-act="homesort" data-v="time">時間</button></div>`:''}<button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
+  <section class="card"><div class="card-h"><h2>今天</h2><div class="side"><button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
     ${follow.map(([t,src])=>followRow(t,src)).join('')}${tasks.length ? tasks.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
   ${waitingCard(waiting)}
@@ -2198,14 +2194,14 @@ function vHome(){
 
 /* ---------- 待辦 ---------- */
 function vTasks(){
-  const T = TODAY(), f = st.taskFilter, ft = st.taskTag || '全部', fp = st.taskPri || '全部';
-  const all = (D['待辦行程']||[]).filter(t => (f==='全部' || t['類型']===f) && (ft==='全部' || tagOf(t['分類'])===ft) && (fp==='全部' || (t['優先度']||'中')===fp));
+  const T = TODAY(), f = st.taskFilter, ft = st.taskTag || '全部', fp = '全部';
+  const all = (D['待辦行程']||[]).filter(t => (f==='全部' || t['類型']===f) && (ft==='全部' || tagOf(t['分類'])===ft) );
   const filt = `<div class="seg">${['全部',...CAT_TASK].map(x=>`<button class="${ft===x?'on':''}" data-act="tf" data-k="taskTag" data-v="${x}">${x!=='全部'?`<i class="dot" style="background:${tagColor(x)}"></i>`:'所有標籤'}${x!=='全部'?x:''}</button>`).join('')}</div>
-  <div class="seg">${['全部','高','中','低'].map(x=>`<button class="${fp===x?'on':''}" data-act="tf" data-k="taskPri" data-v="${x}">${x==='全部'?'所有優先度':'優先度：'+x}</button>`).join('')}${ft!=='全部'||fp!=='全部'?'<button data-act="tf" data-k="clear" style="color:var(--red)">清除篩選</button>':''}</div>`;
+  ${ft!=='全部'?'<div class="seg"><button data-act="tf" data-k="clear" style="color:var(--red)">清除篩選</button></div>':''}`;
   const open = all.filter(t=>t['狀態']!=='完成' && !kidHidden(t,'待辦行程')).sort((a,b)=>String(a['日期']||'9999').localeCompare(String(b['日期']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
   const groups = [['逾期',t=>t['日期']&&t['日期']<T],['今天',t=>t['日期']===T],['明天',t=>t['日期']===addDays(T,1)],
     ['這 7 天',t=>t['日期']>addDays(T,1)&&t['日期']<=addDays(T,7)],['之後',t=>t['日期']>addDays(T,7)]];
-  const later = open.filter(t=>!t['日期']).sort((a,b)=>({'高':0,'中':1,'低':2}[a['優先度']]??1)-({'高':0,'中':1,'低':2}[b['優先度']]??1));
+  const later = open.filter(t=>!t['日期']);
   const laterBox = `<div class="group-h"><span>待安排 · 還沒決定日期</span><span>${later.length||''}</span></div><section class="card">${later.map(t=>taskRow(t,false)).join('')}
     <div style="display:flex;gap:8px;${later.length?'margin-top:10px':''}"><input id="laterNew" placeholder="想到要做的事，先記下來" style="flex:1;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;font-size:16px"><button class="btn solid" data-act="later-add">加入</button></div>
     ${later.length?'<div class="small muted" style="margin-top:8px">決定日期後，點進去設定日期就會排進月曆</div>':''}</section>`;
