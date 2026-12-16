@@ -2080,6 +2080,29 @@ function kidAdd(src, pid){
   else { o['類型'] = '待辦'; o['分類'] = p['分類'] || '個人'; o['優先度'] = p['優先度'] || '中'; }
   run('saveRow', [src, o]); kidRefresh(src, pid); setTimeout(() => { const i = $('#kidT'); if (i) i.focus(); }, 60);
 }
+/* 日期欄位直接打數字：1220、12/20、20261220、2026/12/20（注音輸入法開著也可以） */
+const DK = {el:null, buf:'', t:0};
+function dkApply(el, buf){
+  const y0 = (el.value||TODAY()).slice(0,4); let y, m, d, x;
+  if ((x = buf.match(/^(\d{4})\D?(\d{1,2})\D(\d{1,2})$/)) || (x = buf.match(/^(\d{4})(\d{2})(\d{2})$/))) { y=x[1]; m=x[2]; d=x[3]; }
+  else if ((x = buf.match(/^(\d{1,2})\D(\d{1,2})$/)) || (x = buf.match(/^(\d{2})(\d{2})$/))) { y=y0; m=x[1]; d=x[2]; }
+  else return;
+  m = Number(m); d = Number(d); if (m<1 || m>12 || d<1 || d>31) return;
+  const v = y + '-' + String(m).padStart(2,'0') + '-' + String(d).padStart(2,'0'); if (toD(v).getDate()!==d) return;
+  el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+document.addEventListener('keydown', e => { const el = e.target; if (!el || el.tagName!=='INPUT' || el.type!=='date') return;
+  const c = e.code||'', dg = c.match(/^(?:Digit|Numpad)(\d)$/), sep = /^(Slash|Minus|Period|NumpadDivide|NumpadSubtract|NumpadDecimal)$/.test(c);
+  if (c==='Backspace' || c==='Delete' || c==='Escape') { DK.buf=''; return; }
+  if (!dg && !sep) return;
+  e.preventDefault(); e.stopPropagation();
+  const key = (el.closest('form,section,div[id]')||{}).id + '|' + (el.name||el.id||'');
+  if (DK.el!==key || Date.now()-DK.t > 2500) DK.buf = '';
+  DK.el = key; DK.t = Date.now(); DK.buf = (DK.buf + (dg ? dg[1] : '/')).slice(-10);
+  dkApply(el, DK.buf);
+}, true);
+document.addEventListener('focusin', e => { if (e.target && e.target.type==='date' && Date.now()-DK.t > 2500) DK.buf=''; });
+document.addEventListener('focusout', e => { if (e.target && e.target.type==='date') DK.t = 0; });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='kidT' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); const b = $('[data-act="kidadd"]'); if (b) kidAdd(b.dataset.src, b.dataset.id); } });
 /* 勾完最後一個步驟 → 問要不要整件事也完成 */
 function kidAfterDone(src, kid){
