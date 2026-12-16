@@ -903,8 +903,8 @@ const TABS = [
   ['more','更多','<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>']
 ];
 const PALETTE = ['#2F5D50','#B9842C','#B5523B','#5F7894','#8A6A9E','#5E8C61','#A0785A','#4F7C8A','#9A946A','#7A6E62'];
-const CAT_TASK = ['個人','工作','小陳の行程','家務','其他'];
-const TAG_COLOR = {'個人':'#E08AA8','工作':'#7E9C86','小陳の行程':'#5F7894','家務':'#A0785A','其他':'#9A946A','追星':'#9B72B0','韋禮安':'#D9734E','旅遊':'#D9734E','專案':'#C0913A'};
+const CAT_TASK = ['個人','工作','聚會','旅遊','小陳の行程','家務','其他'];
+const TAG_COLOR = {'個人':'#E08AA8','工作':'#7E9C86','小陳の行程':'#5F7894','家務':'#A0785A','其他':'#9A946A','聚會':'#3E9AA0','追星':'#9B72B0','韋禮安':'#D9734E','旅遊':'#D9734E','專案':'#C0913A'};
 const tagOf = v => CAT_TASK.includes(v) ? v : '其他';
 const tagColor = t => TAG_COLOR[t] || '#9A946A';
 const WORK_SEG = ['班級事務','授課進度','行政庶務'];
@@ -1267,6 +1267,7 @@ const SCHEMA = {
     {k:'同行者',t:'suggest',from:['待辦行程'],ph:'例如：小美、媽媽（可空白）'},
     {k:'分類',lab:'標籤',t:'chips',o:CAT_TASK,d:'個人',dot:tagColor,fb:'其他'},
     {k:'__towork',lab:'放到工作頁（選了會存進工作頁的清單）',t:'chips',o:['不用','班級事務','行政庶務'],d:'不用',showIf:['分類','工作']},
+    {k:'__totrip',lab:'選了旅遊會存進旅遊區，可以在那裡排行程、行李清單',t:'chips',o:['存成一趟旅行'],d:'存成一趟旅行',showIf:['分類','旅遊']},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
     {k:'重複結束',lab:'重複到哪一天（空白＝一直重複）',t:'date',hideIf:['重複','無'],clr:'清除，一直重複'},
     {k:'狀態',t:'hidden',d:'未開始'},
@@ -2196,7 +2197,7 @@ function vHome(){
 function vTasks(){
   const T = TODAY(), f = st.taskFilter, ft = st.taskTag || '全部', fp = '全部';
   const all = (D['待辦行程']||[]).filter(t => (f==='全部' || t['類型']===f) && (ft==='全部' || tagOf(t['分類'])===ft) );
-  const filt = `<div class="seg">${['全部',...CAT_TASK].map(x=>`<button class="${ft===x?'on':''}" data-act="tf" data-k="taskTag" data-v="${x}">${x!=='全部'?`<i class="dot" style="background:${tagColor(x)}"></i>`:'所有標籤'}${x!=='全部'?x:''}</button>`).join('')}</div>
+  const filt = `<div class="seg">${['全部',...CAT_TASK.filter(x=>x!=='旅遊')].map(x=>`<button class="${ft===x?'on':''}" data-act="tf" data-k="taskTag" data-v="${x}">${x!=='全部'?`<i class="dot" style="background:${tagColor(x)}"></i>`:'所有標籤'}${x!=='全部'?x:''}</button>`).join('')}</div>
   ${ft!=='全部'?'<div class="seg"><button data-act="tf" data-k="clear" style="color:var(--red)">清除篩選</button></div>':''}`;
   const open = all.filter(t=>t['狀態']!=='完成' && !kidHidden(t,'待辦行程')).sort((a,b)=>String(a['日期']||'9999').localeCompare(String(b['日期']||'9999')) || String(a['時間']).localeCompare(String(b['時間'])));
   const groups = [['逾期',t=>t['日期']&&t['日期']<T],['今天',t=>t['日期']===T],['明天',t=>t['日期']===addDays(T,1)],
@@ -2680,7 +2681,7 @@ function vCal(){
     }
     cells += '</div>';
   }
-  const tags = ['全部',...CAT_TASK,'追星','旅遊','專案'];
+  const tags = ['全部',...CAT_TASK,'追星','專案'];
   const day = byDay[sel] || [];
   return head + `<div class="seg">${tags.map(t=>`<button class="${st.calTag===t?'on':''}" data-caltag="${t}">${t!=='全部'?`<i class="dot" style="background:${tagColor(t)}"></i>`:''}${t}</button>`).join('')}</div>
   <div class="calsw"><button data-act="shiftset" aria-label="班表"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span class="ct">班表</span></button><button class="${calView()==='dots'?'on':''}" data-act="calview" data-v="dots" aria-label="只顯示點點"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="6" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="18" cy="12" r="2.2"/></svg><span class="ct">點點</span></button><button class="${calView()==='text'?'on':''}" data-act="calview" data-v="text" aria-label="顯示文字"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h11M4 17h14"/></svg><span class="ct">文字</span></button><button class="${calHideDaily()?'on':''}" data-act="calhide" aria-label="隱藏每天重複的事項"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>${calHideDaily()?'<path d="M3 3l18 18"/>':''}</svg>${calHideDaily()?'<span class="ct">已隱藏</span>每天重複':'每天重複'}</button><button data-act="calplan" class="${calOnlyPlan()?'on':''}" aria-label="只看行程"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/>${calOnlyPlan()?'':'<path d="M8 15h3"/>'}</svg>${calOnlyPlan()?'只看行程':'只看行程'}</button></div>
@@ -2814,7 +2815,7 @@ function openPostpone(src, id){
 function vYear(y){
   const T = TODAY(), ev = calEvents(y+'-01-01', y+'-12-31'), first = {};
   ev.forEach(e => { if (!e.virtual && !first[e.d]) first[e.d] = e.tag; });
-  const tags = ['全部',...CAT_TASK,'追星','旅遊','專案'];
+  const tags = ['全部',...CAT_TASK,'追星','專案'];
   let html = '';
   for (let m=1; m<=12; m++) {
     const mm = y+'-'+String(m).padStart(2,'0'), last = new Date(y, m, 0).getDate(), lead = (toD(mm+'-01').getDay()+6)%7;
@@ -5844,6 +5845,15 @@ function taskToWork(o, cls, cb){
     kids.forEach(k => run('deleteRow', ['待辦行程', k.ID])); run('deleteRow', ['待辦行程', old.ID]); }
   toast((old ? '已移到' : '已存到') + '工作頁「' + cls + '」✓', 1600);
 }
+function taskToTrip(o, cb){
+  const old = o.ID ? (D['待辦行程']||[]).find(x=>x.ID===o.ID) : null;
+  const a = o['日期'] || TODAY(), z = o['結束日期'] && o['結束日期'] >= a ? o['結束日期'] : a;
+  const memo = [o['時間'] ? '時間：' + o['時間'] + (o['結束時間'] ? '–' + o['結束時間'] : '') : '', o['備註']].filter(Boolean).join('\n');
+  const t = {ID:newId(), '名稱':o['標題'], '範圍':'國內', '目的地':o['地點']||'', '出發日':a, '回程日':z, '同行者':o['同行者']||'', '幣別':'TWD', '備註':memo};
+  run('saveRow', ['旅遊', t], '存到旅遊區…').then(() => { if (cb) cb(); });
+  if (old) run('deleteRow', ['待辦行程', old.ID]);
+  toast('已存到旅遊區 ✈ 點月曆上的旅行可以補航班、行程', 2200);
+}
 function readForm(form){
   const name = form.dataset.name, sc = SCHEMA[name], o = {};
   if (form.dataset.id) o[sc.key||'ID'] = form.dataset.id;
@@ -6329,6 +6339,7 @@ document.addEventListener('submit', e => {
   }
   const o=readForm(e.target); if(!o) return; closeSheet(); const cb=AFTER; AFTER=null;
   const extra = {}; Object.keys(o).forEach(k => { if (k.startsWith('__')) { extra[k] = o[k]; delete o[k]; } });
+  if (e.target.dataset.name==='待辦行程' && o['分類']==='旅遊') { taskToTrip(o, cb); return; }
   if (e.target.dataset.name==='待辦行程' && /班級事務|行政庶務/.test(extra.__towork||'')) { taskToWork(o, extra.__towork, cb); return; }
   run('saveRow',[tblOf(e.target.dataset.name), o]).then(()=>{ if (cb) cb(); });
   if (e.target.dataset.name==='美甲' && !e.target.dataset.id) nailExpense(Object.assign({}, o, extra));
