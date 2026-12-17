@@ -2906,9 +2906,56 @@ function wishRow(r){
   const been = r['狀態']==='已去過', c = WISH_COLOR[r['類型']]||WISH_COLOR['其他'];
   const meta = [r['類型'], r['城市'] || r['地點'], been && r['去過日期'] ? nice(r['去過日期'])+' 去過' : ''].filter(Boolean);
   return `<div class="row ${been?'done':''}"><span class="dot" style="background:${c};width:10px;height:10px;margin:0"></span>
-    <div class="main tap" data-edit="想去清單" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc(meta.join(' · '))}</div></div>
+    <div class="main tap" data-act="wishview" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc(meta.join(' · '))}</div></div>
     ${(r['地址']||r['地點']) ? `<a class="small" href="${gmap(r['地址']||r['地點']||r['名稱'])}" target="_blank" rel="noopener" style="color:var(--green);margin-right:6px">地圖</a>` : ''}
     <button class="check ${been?'on':''}" data-act="wish-done" data-id="${esc(r.ID)}" aria-label="去過了"></button></div>`;
+}
+/* 通用查看視窗：點清單項目先看，按「編輯」才進編輯頁 */
+const VIEW_FIRST = new Set(['待辦行程','工作事項','記帳','預算分類','重要日期','購物_補貨','購物_想買','想買','經期','健康紀錄','訂閱帳單','物品證件','觀影閱讀','收納批次','補貨紀錄','授課進度','班級日誌','上課紀錄','專案步驟','專案名單','韋基作品','韋基得獎','韋基收藏','韋基巡演']);
+function rvLink(u){ const s0 = u.replace(/^https?:\/\/(www\.)?/,''); return '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:var(--green);word-break:break-all">' + esc(s0.slice(0,48) + (s0.length>48?'…':'')) + ' ↗</a>'; }
+function rvText(v){ return esc(String(v)).replace(/https?:\/\/[^\s<]+/g, u => rvLink(u.replace(/&amp;/g,'&'))).replace(/\n/g,'<br>'); }
+function recView(el){
+  const name = el.dataset.edit, sc = SCHEMA[name]; if (!sc) return false;
+  const key = sc.key||'ID', rec = (D[tblOf(name)]||[]).find(r=>String(r[key])===String(el.dataset.id)); if (!rec) return false;
+  if (sc.prep) try { sc.prep(rec, null); } catch(e){}
+  const cond = f => { const c = f.showIf || f.hideIf; if (!c) return true; const hit = String(c[1]).split('|').includes(String(rec[c[0]]||'')); return f.showIf ? hit : !hit; };
+  const lab = f => String(f.lab||f.k).replace(/（[^）]*）|\([^)]*\)/g,'').trim();
+  const fmt = f => { let v = rec[f.k]; if (v==null || v==='' ) return '';
+    if (f.t==='date') return esc(nice(v) + ' 週' + WD[toD(v).getDay()]);
+    if (f.t==='money' || f.t==='fx') return esc(money(v));
+    if (f.t==='bool') return isOn(v) ? '✓ 是' : '';
+    if (f.t==='num' || f.t==='kg' || f.t==='range') return esc(v + (f.unit ? ' ' + f.unit : f.t==='kg' ? ' kg' : ''));
+    if (f.t==='url') return String(v).split(/\s+/).filter(Boolean).map(u => /^https?:/.test(u) ? rvLink(u) : esc(u)).join('<br>');
+    if (f.t==='place') return esc(v) + (rec['地址'] && rec['地址']!==v ? '<div class="small muted">' + esc(rec['地址']) + '</div>' : '') + '<div style="margin-top:4px"><a href="' + gmap(rec['地址']||v) + '" target="_blank" rel="noopener" style="color:var(--green)">在 Google 地圖開啟 ›</a></div>';
+    if ((f.t==='chips' || f.t==='cat') && f.dot) { const c = f.dot(v) || '#9A946A'; return '<span class="tag" style="background:' + c + '22;color:' + c + '">● ' + esc(v) + '</span>'; }
+    if (f.t==='multi' || f.t==='chips' || f.t==='cat' || f.t==='subj' || f.t==='select' || f.t==='time' || f.t==='suggest' || f.t==='acct') return esc(v);
+    if (typeof v === 'object') return '';
+    return rvText(v); };
+  const skip = new Set(['hidden','dur','alarm','lookup','slookup','postsel','tripsel']);
+  const tf = sc.fields.find(f => f.k===sc.label), title = tf && tf.t==='date' ? nice(rec[sc.label]) : (rec[sc.label] || sc.name);
+  const rows = sc.fields.filter(f => f.k!==sc.label && !skip.has(f.t) && !/^_/.test(f.k) && f.k!=='父ID' && cond(f)).filter(f => !(f.k==='重複' && rec[f.k]==='無')).map(f => [lab(f), fmt(f), f.t==='area' || f.t==='url' || f.t==='place']).filter(x => x[1]);
+  const pr = (name==='待辦行程' || name==='工作事項') ? parentOf(name, rec) : null;
+  const kids = (name==='待辦行程' || name==='工作事項') ? kidsOf(name, rec.ID) : [];
+  const attrs = Object.keys(el.dataset).map(k => 'data-' + k.replace(/[A-Z]/g, m => '-' + m.toLowerCase()) + '="' + esc(el.dataset[k]) + '"').join(' ');
+  openSheet(`<div class="small muted" style="margin-bottom:2px">${esc(sc.name)}</div><h2 style="margin:0 0 4px">${esc(title)}</h2>
+    ${pr ? `<div class="small muted">屬於：${esc(pr['標題'])}</div>` : ''}
+    ${rows.map(([l, h, big]) => big ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">${esc(l)}</div><div style="line-height:1.6">${h}</div></div>` : `<div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);align-items:baseline"><div class="small muted" style="width:84px;flex:none">${esc(l)}</div><div style="flex:1;line-height:1.5">${h}</div></div>`).join('')}
+    ${kids.length ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">小步驟（${kids.filter(k=>k['狀態']==='完成').length}/${kids.length}）</div>${kids.map(k => `<div style="line-height:1.7">${k['狀態']==='完成' ? '✓ <s class="muted">' : '○ '}${esc(k['標題'])}${k['狀態']==='完成' ? '</s>' : ''}</div>`).join('')}</div>` : ''}
+    <div class="actions" style="margin-top:22px"><button type="button" class="save" ${attrs}>編輯</button></div>`);
+  return true;
+}
+function wishLook(id){
+  const r = (D['想去清單']||[]).find(x=>x.ID===id); if (!r) return;
+  const been = r['狀態']==='已去過', c = WISH_COLOR[r['類型']]||WISH_COLOR['其他'], where = r['地址']||r['地點']||'';
+  const lk = u => '<a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:var(--green);word-break:break-all">' + esc(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,48) + (u.replace(/^https?:\/\/(www\.)?/,'').length>48?'…':'')) + ' ↗</a>';
+  const memo = esc(r['備註']||'').replace(/https?:\/\/[^\s<]+/g, u => lk(u.replace(/&amp;/g,'&'))).replace(/\n/g,'<br>');
+  const blk = (lab, html) => html ? '<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">' + lab + '</div><div style="line-height:1.6">' + html + '</div></div>' : '';
+  openSheet(`<div style="display:flex;align-items:flex-start;gap:10px"><h3 style="flex:1;margin:0">${esc(r['名稱'])}</h3></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><span class="tag" style="background:${c}22;color:${c}">● ${esc(r['類型']||'其他')}</span><span class="tag ${been?'':'amber'}">${been ? '已去過' + (r['去過日期'] ? '・' + esc(nice(r['去過日期'])) : '') : '想去'}</span></div>
+    ${blk('地點', where ? esc(r['地點']||where) + (r['地址'] && r['地址']!==r['地點'] ? '<div class="small muted">' + esc(r['地址']) + '</div>' : '') + '<div style="margin-top:4px"><a href="' + gmap(where||r['名稱']) + '" target="_blank" rel="noopener" style="color:var(--green)">在 Google 地圖開啟 ›</a></div>' : '')}
+    ${blk('連結', r['連結'] ? String(r['連結']).split(/\s+/).filter(Boolean).map(lk).join('<br>') : '')}
+    ${blk('備註', memo)}
+    <div class="actions" style="margin-top:22px"><button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-act="wish-done" data-id="${esc(r.ID)}" data-close="1">${been ? '改回想去' : '✓ 去過了'}</button><button type="button" class="save" data-edit="想去清單" data-id="${esc(r.ID)}">編輯</button></div>`);
 }
 let WMAP = null;
 async function initWishMap(){
@@ -5984,6 +6031,7 @@ document.addEventListener('click', e => {
   if (d.media) { st.media=d.media; render(); return; }
   if (d.month) { const m=(st.month||TODAY().slice(0,7)).split('-').map(Number); const dt=new Date(m[0], m[1]-1+Number(d.month), 1); st.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); render(); return; }
   if (d.new) { if (d.new==='筆記') { closeSheet(); openNote(null); } else if (d.new==='工作事項' && d.cls) openForm('工作事項', null, {'類別': d.cls, '截止日': d.date || TODAY()}); else openForm(d.new, null, d.date ? {'日期': d.date} : d.new==='工作事項'&&st.wseg!=='授課進度'?{'類別':st.wseg}:null); return; }
+  if (d.edit && d.id && el.tagName!=='BUTTON' && !el.closest('#sheet') && VIEW_FIRST.has(d.edit) && recView(el)) return;
   if (d.edit && d.afterStore) { const sid = d.afterStore; openForm(d.edit, d.id, null, () => { syncQty(sid); viewStorage(sid); }); return; }
   if (d.edit) { openForm(d.edit, d.id, null, d.afterTrip ? () => { if ((D['旅遊']||[]).some(x=>x.ID===d.afterTrip)) viewTrip(d.afterTrip); } : null); return; }
   if (d.act) {
@@ -6259,7 +6307,8 @@ document.addEventListener('click', e => {
     else if (d.act==='wv') { st.wv=d.v; render(); }
     else if (d.act==='wf') { st.wf=d.v; render(); }
     else if (d.act==='wt') { st.wt=d.v; render(); }
-    else if (d.act==='wish-done') { const r=(D['想去清單']||[]).find(x=>x.ID===id); if (!r) return; const been = r['狀態']!=='已去過';
+    else if (d.act==='wishview') wishLook(id);
+    else if (d.act==='wish-done') { if (d.close) closeSheet(); const r=(D['想去清單']||[]).find(x=>x.ID===id); if (!r) return; const been = r['狀態']!=='已去過';
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
     else if (d.act==='quick-add') openForm('待辦行程', null, {'日期': TODAY()});
     else if (d.act==='quick-work') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
