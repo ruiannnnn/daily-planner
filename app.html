@@ -2084,20 +2084,53 @@ function kidAdd(src, pid){
   else { o['類型'] = '待辦'; o['分類'] = p['分類'] || '個人'; o['優先度'] = p['優先度'] || '中'; }
   run('saveRow', [src, o]); kidRefresh(src, pid); setTimeout(() => { const i = $('#kidT'); if (i) i.focus(); }, 60);
 }
-/* 月曆左右滑動換月 */
+/* 月曆左右滑動換月：拖的時候旁邊就看得到上/下個月，放開後滑過去 */
 (function(){
   const PREV = '[data-calm="-1"],[data-cm="-1"],[data-month="-1"],[data-act="pmon"][data-v="-1"],[data-act="jmon"][data-v="-1"],[data-act="wkm"][data-v="-1"],[data-act="ycal"][data-dir="-1"]';
   const NEXT = '[data-calm="1"],[data-cm="1"],[data-month="1"],[data-act="pmon"][data-v="1"],[data-act="jmon"][data-v="1"],[data-act="wkm"][data-v="1"],[data-act="ycal"][data-dir="1"]';
+  const ZONES = '.cal, .mcal-wd', GAP = 14;
+  const zoneOf = el => { if (!el.closest('#app')) return null; const z = el.closest('.cal, .mcal-week, .mcal-wd'); if (!z) return null; return z.classList.contains('mcal-week') ? z.parentElement.querySelector('.mcal-wd') : z; };
+  const wrapOf = z => z.closest('section.card') || z;
+  const navBtn = (z, dir) => { let a = z.parentElement; while (a && a !== document.body) { const b = a.querySelector(dir > 0 ? NEXT : PREV); if (b) return b; a = a.parentElement; } return null; };
+  const setX = (w, x, ms) => { w.style.transition = ms ? 'transform ' + ms + 'ms cubic-bezier(.2,.7,.3,1)' : 'none'; w.style.transform = x ? 'translateX(' + x + 'px)' : ''; };
+  /* 先在背景算出上/下個月的畫面（不動到目前畫面），拿來放在旁邊 */
+  function peekHtml(btn, idx){
+    const save = Object.assign({}, st), real = render; let html = '';
+    try { render = () => { html = ({home:vHome, cal:vCal, work:vWork, notes:vNotes, money:vMoney, more:vMore})[st.tab](); }; btn.click(); }
+    catch(e){ html = ''; }
+    finally { render = real; Object.keys(st).forEach(k => delete st[k]); Object.assign(st, save); }
+    if (!html) return null;
+    const tp = document.createElement('div'); tp.innerHTML = html;
+    const z = tp.querySelectorAll(ZONES)[idx]; return z ? wrapOf(z) : null;
+  }
+  function addPeeks(s0){
+    const w = s0.w, W = w.offsetWidth, cs = getComputedStyle(w), bl = parseFloat(cs.borderLeftWidth)||0, bt = parseFloat(cs.borderTopWidth)||0;
+    s0.old = {pos:w.style.position, ov:w.style.overflow}; if (cs.position === 'static') w.style.position = 'relative'; w.style.overflow = 'visible';
+    s0.peeks = [];
+    [-1, 1].forEach(dir => { const b = navBtn(s0.z, dir); if (!b) return; const pw = peekHtml(b, s0.idx); if (!pw) return;
+      const c = pw.cloneNode(true); c.classList.add('cal-peek');
+      Object.assign(c.style, {position:'absolute', top:(-bt)+'px', left:(dir * (W + GAP) - bl)+'px', width:W+'px', margin:'0', pointerEvents:'none', transform:'none', transition:'none'});
+      w.appendChild(c); s0.peeks.push(c); });
+  }
+  function clearPeeks(s0){ (s0.peeks||[]).forEach(c => c.remove()); if (s0.old && document.contains(s0.w)) { s0.w.style.position = s0.old.pos; s0.w.style.overflow = s0.old.ov; } }
   let sw = null;
-  document.addEventListener('touchstart', e => { if (e.touches.length!==1) { sw=null; return; } const z = e.target.closest('.cal, .mcal-week, .mcal-wd'); if (!z) { sw=null; return; } const t = e.touches[0]; sw = {z, x:t.clientX, y:t.clientY, t:Date.now()}; }, {passive:true});
-  document.addEventListener('touchend', e => { if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, z = sw.z; sw = null;
-    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-    let a = z.parentElement, btn = null;
-    while (a && a !== document.body) { btn = a.querySelector(dx < 0 ? NEXT : PREV); if (btn) break; a = a.parentElement; }
-    if (!btn) return;
-    const wrap = z.closest('.card, section') || z; wrap.style.transition = 'transform .15s, opacity .15s'; wrap.style.transform = 'translateX(' + (dx < 0 ? -24 : 24) + 'px)'; wrap.style.opacity = '.4';
-    setTimeout(() => { btn.click(); requestAnimationFrame(() => { const w2 = document.contains(wrap) ? wrap : null; if (w2) { w2.style.transform = ''; w2.style.opacity = ''; } }); }, 120);
-  }, {passive:true});
+  document.addEventListener('touchstart', e => { sw = null; if (e.touches.length!==1) return; const z = zoneOf(e.target); if (!z) return; const t = e.touches[0];
+    sw = {z, w:wrapOf(z), x:t.clientX, y:t.clientY, t:Date.now(), lock:0, dx:0, idx:[...document.querySelectorAll('#app ' + ZONES.split(', ').join(', #app '))].indexOf(z)}; }, {passive:true});
+  document.addEventListener('touchmove', e => { if (!sw) return; const t = e.touches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y;
+    if (!sw.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; sw.lock = Math.abs(dx) > Math.abs(dy) ? 1 : -1;
+      if (sw.lock > 0) { sw.clip = sw.w.parentElement; sw.cov = sw.clip.style.overflowX; sw.clip.style.overflowX = 'clip'; addPeeks(sw); sw.t = Date.now(); } }
+    if (sw.lock < 0) { sw = null; return; }
+    e.preventDefault(); sw.dx = dx; setX(sw.w, dx, 0); }, {passive:false});
+  const finish = () => { if (!sw || sw.lock <= 0) { sw = null; return; } const s0 = sw; sw = null;
+    const W = s0.w.offsetWidth || window.innerWidth, v = Math.abs(s0.dx) / Math.max(1, Date.now() - s0.t), dir = s0.dx < 0 ? 1 : -1;
+    const btn = (Math.abs(s0.dx) > W * 0.25 || (v > 0.4 && Math.abs(s0.dx) > 30)) ? navBtn(s0.z, dir) : null;
+    const restore = () => { clearPeeks(s0); if (s0.clip) s0.clip.style.overflowX = s0.cov || ''; };
+    if (!btn) { setX(s0.w, 0, 220); setTimeout(() => { restore(); s0.w.style.transition = ''; }, 240); return; }
+    setX(s0.w, -dir * (W + GAP), 220);
+    setTimeout(() => { restore(); btn.click(); }, 225);
+  };
+  document.addEventListener('touchend', finish, {passive:true});
+  document.addEventListener('touchcancel', finish, {passive:true});
 })();
 /* 日期欄位直接打數字：1220、12/20、20261220、2026/12/20（注音輸入法開著也可以） */
 const DK = {el:null, buf:'', t:0};
