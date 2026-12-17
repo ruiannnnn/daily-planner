@@ -2478,7 +2478,8 @@ function calEvents(from, to){
     if (!t['日期']) return;
     const tag = tagOf(t['分類']), done = t['狀態']==='完成';
     const len = t['結束日期'] && t['結束日期'] > t['日期'] ? Math.min(60, diff(t['結束日期'], t['日期'])) : 0;
-    const push = (s0, virtual) => { const z = addDays(s0, len); if (z < from || s0 > to) return;
+    const skipD = String(t['略過日期']||'').split(/[,，\s]+/).filter(Boolean);
+    const push = (s0, virtual) => { const z = addDays(s0, len); if (z < from || s0 > to) return; if (virtual && skipD.includes(s0)) return;
       for (let k = 0; k <= len; k++) { const d = addDays(s0, k); if (d>=from && d<=to) ev.push({d, a:s0, z, rep:t['重複']||'', time:k===0?(t['時間']||''):'', end:k===0?(t['結束時間']||''):'', title:t['標題'], tag, src:'待辦行程', id:t.ID, done, virtual, meta:[t['類型']!=='待辦'?t['類型']:'', len?'第 '+(k+1)+' / '+(len+1)+' 天':'', t['地點']?'📍'+t['地點']:'', t['同行者']?'與 '+t['同行者']:''].filter(Boolean).join(' · ')}); } };
     push(t['日期'], false);
     const wds = repWd(t['重複']);
@@ -2503,7 +2504,7 @@ const TL_PX = 56;   /* 每小時的高度 */
 const tlDay = () => st.tlDay || st.calDay || TODAY();
 const toMin = t => { const m = String(t||'').match(/^(\d{1,2}):(\d{2})/); return m ? (+m[1])*60 + (+m[2]) : null; };
 const hhmm = m => pad(Math.floor(m/60)%24) + ':' + pad(m%60);
-function tlOpen(e){ return e.src==='旅遊' ? `data-trip="${esc(e.id)}"` : e.src==='韋基行程' ? `data-wev="${esc(e.id)}"` : `data-edit="${e.src}" data-id="${esc(e.id)}"`; }
+function tlOpen(e){ return e.src==='旅遊' ? `data-trip="${esc(e.id)}"` : e.src==='韋基行程' ? `data-wev="${esc(e.id)}"` : `data-edit="${e.src}" data-id="${esc(e.id)}"${e.rep && e.rep!=='無' ? ` data-occ="${e.a||e.d}"` : ''}`; }
 function vTimeline(dayArg, gridOnly){
   const day = dayArg || tlDay(), T = TODAY(), all = calEvents(day, day);
   const timed = [], untimed = [];
@@ -2726,7 +2727,7 @@ function evRow(e){
   const check = e.imp ? `<span style="width:30px;display:flex;justify-content:center;color:${IMP_COLOR[e.imp]||tagColor('工作')}">${icon('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',20)}</span>` : e.trip ? `<span style="width:30px;display:flex;justify-content:center;color:${tagColor('旅遊')}">${icon('<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',20)}</span>` : e.wei ? `<span style="width:30px;display:flex;justify-content:center">${seal(22, tagColor('小陳の行程'))}</span>` : e.star ? `<span style="color:${tagColor('追星')};font-size:20px;width:24px;text-align:center">★</span>`
     : e.virtual ? `<span class="check" style="opacity:.3;border-style:dashed"></span>`
     : `<button class="check ${e.done?'on':''}" data-act="${e.done?'reopen':'complete'}" data-src="${e.src}" data-id="${esc(e.id)}"></button>`;
-  const open = e.src==='旅遊' ? `data-trip="${esc(e.id)}"` : e.src==='韋基行程' ? `data-wev="${esc(e.id)}"` : `data-edit="${e.src}" data-id="${esc(e.id)}"`;
+  const open = tlOpen(e);
   const bar = e.also ? `linear-gradient(${tagColor(e.also)} 50%, ${tagColor(e.tag)} 50%)` : tagColor(e.tag);
   return `<div class="row ${e.done?'done':''}"><span class="ev-bar" style="background:${bar}"></span>
     <div class="main tap" ${open}><div class="t">${esc(e.title)}</div><div class="m">${esc([e.time||'整天', e.also ? e.also+'＋'+e.tag : e.tag, e.meta, e.virtual?'↻ 重複':''].filter(Boolean).join(' · '))}</div></div>${check}</div>`;
@@ -5878,7 +5879,7 @@ function accountsList(){
   const used = [...(D['記帳']||[]).flatMap(r=>[r['帳戶'], r['轉入帳戶']]), ...(D['訂閱帳單']||[]).map(r=>r['付款方式'])].map(x=>String(x||'').trim()).filter(Boolean);
   return [...new Set([...mine, ...ACCOUNTS, ...used])].filter(x=>!hidden.has(x));
 }
-let AFTER = null;
+let AFTER = null, FORM_OCC = '';
 function openForm(name, id, preset, after){
   AFTER = after || null; if (name === '追星紀錄') SHOW_POSTER = null;
   const sc = SCHEMA[name], key = sc.key||'ID';
@@ -6089,7 +6090,7 @@ document.addEventListener('click', e => {
   if (d.new) { if (d.new==='筆記') { closeSheet(); openNote(null); } else if (d.new==='工作事項' && d.cls) openForm('工作事項', null, {'類別': d.cls, '截止日': d.date || TODAY()}); else openForm(d.new, null, d.date ? {'日期': d.date} : d.new==='工作事項'&&st.wseg!=='授課進度'?{'類別':st.wseg}:null); return; }
   if (d.edit && d.id && el.tagName!=='BUTTON' && !el.closest('#sheet') && VIEW_FIRST.has(d.edit) && recView(el)) return;
   if (d.edit && d.afterStore) { const sid = d.afterStore; openForm(d.edit, d.id, null, () => { syncQty(sid); viewStorage(sid); }); return; }
-  if (d.edit) { openForm(d.edit, d.id, null, d.afterTrip ? () => { if ((D['旅遊']||[]).some(x=>x.ID===d.afterTrip)) viewTrip(d.afterTrip); } : null); return; }
+  if (d.edit) { FORM_OCC = d.occ || ''; openForm(d.edit, d.id, null, d.afterTrip ? () => { if ((D['旅遊']||[]).some(x=>x.ID===d.afterTrip)) viewTrip(d.afterTrip); } : null); return; }
   if (d.act) {
     e.stopPropagation();
     const id = d.id;
@@ -6448,10 +6449,49 @@ document.addEventListener('click', e => {
     else if (d.act==='check'){ el.classList.toggle('on'); el.querySelector('.check')?.classList.toggle('on'); run('toggleCheckIn',[id, d.date||TODAY()],'打卡中…'); }
     else if (d.act==='pay'){ const s=(D['訂閱帳單']||[]).find(x=>x.ID===id); ask('已扣款？',`會記一筆「${esc(s['名稱'])} ${money(s['金額'])}」到記帳，並把下次扣款日往後推一期。`,'記帳').then(ok=>ok&&run('paySubscription',[id],'已記帳，更新下次扣款日…')); }
     else if (d.act==='finish') run('finishMedia',[id],'恭喜看完！');
-    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':(n==='待辦行程'||n==='工作事項')&&kidsOf(n,i).length?'裡面的 '+kidsOf(n,i).length+' 個小步驟也會一起刪除。':'刪除後無法復原（試算表的版本記錄仍可找回）。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return run('deleteProject',[i],'刪除中…'); } ((n==='待辦行程'||n==='工作事項') && kidsOf(n,i).length ? (kidsOf(n,i).forEach(k=>run('deleteRow',[n,k.ID])), run('deleteRow',[n,i],'刪除中…')) : n==='旅遊' ? run('deleteTrip',[i],'刪除中…') : run('deleteRow',[n,i],'刪除中…')).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
+    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; { const t=(D[n]||[]).find(x=>x.ID===i); if ((n==='待辦行程'||n==='工作事項') && isRep(t) && !kidsOf(n,i).length) { const dk=n==='工作事項'?'截止日':'日期'; repDelete(n, t, FORM_OCC && FORM_OCC>=t[dk] ? FORM_OCC : t[dk], cb); return; } } ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':(n==='待辦行程'||n==='工作事項')&&kidsOf(n,i).length?'裡面的 '+kidsOf(n,i).length+' 個小步驟也會一起刪除。':'刪除後無法復原（試算表的版本記錄仍可找回）。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return run('deleteProject',[i],'刪除中…'); } ((n==='待辦行程'||n==='工作事項') && kidsOf(n,i).length ? (kidsOf(n,i).forEach(k=>run('deleteRow',[n,k.ID])), run('deleteRow',[n,i],'刪除中…')) : n==='旅遊' ? run('deleteTrip',[i],'刪除中…') : run('deleteRow',[n,i],'刪除中…')).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
+    else if (d.act==='rdel'){ closeSheet(); const f=askCb; askCb=null; f && f(d.v||''); }
     else if (d.act==='ask-yes'||d.act==='ask-no'){ closeSheet(); askCb&&askCb(d.act==='ask-yes'); askCb=null; }
   }
 });
+/* 重複事項：下一次日期（跳過略過日期、不超過重複結束） */
+function nextOcc(t, dk, from){
+  const base = {'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t['重複']], wds = repWd(t['重複']);
+  if (!from || (!base && !wds.length)) return '';
+  const skip = String(t['略過日期']||'').split(/[,，\s]+/).filter(Boolean), end = t['重複結束'] || '';
+  let d = from;
+  for (let i = 0; i < 400; i++) {
+    if (wds.length) { let k = 1; while (k <= 7 && !wds.includes(toD(addDays(d, k)).getDay())) k++; d = addDays(d, k); }
+    else d = base[0] ? shiftM(d, base[0]) : addDays(d, base[1]);
+    if (end && d > end) return '';
+    if (!skip.includes(d)) return d;
+  }
+  return '';
+}
+const isRep = t => t && t['重複'] && t['重複']!=='無';
+function askRepeatDel(occ){ return new Promise(res => { askCb = v => res(v); openSheet(`<h2>刪除重複的事項</h2><p class="muted" style="margin:0 0 10px">${esc(nice(occ))} 這一次，或是從這次以後全部刪除？</p>
+  <div style="border:2px solid var(--line);border-radius:18px;overflow:hidden;margin-top:6px"><button style="display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:none;border:0;font:inherit;font-size:17px;text-align:left;cursor:pointer;color:#D9534F" data-act="rdel" data-v="one"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink);flex:none"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>只刪除這一次</button><div style="height:1px;background:var(--line);margin:0 16px"></div><button style="display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:none;border:0;font:inherit;font-size:17px;text-align:left;cursor:pointer;color:#D9534F" data-act="rdel" data-v="future"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink);flex:none"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>刪除這次和之後所有的</button></div><button style="display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;background:none;border:0;font:inherit;font-size:17px;text-align:left;cursor:pointer;justify-content:center;margin-top:8px;color:var(--muted)" data-act="rdel" data-v="">取消</button>`); }); }
+function repDelete(n, t, occ, cb){
+  const dk = n==='工作事項' ? '截止日' : '日期', d0 = t[dk];
+  askRepeatDel(occ).then(v => { if (!v) return;
+    let p;
+    if (v==='future') {
+      if (occ <= d0) p = run('deleteRow', [n, t.ID], '刪除中…');
+      else p = run('saveRow', [n, {ID:t.ID, '重複結束':addDays(occ, -1)}], '刪除中…');
+      toast(occ <= d0 ? '已刪除這個重複事項' : '已刪除 ' + nice(occ) + ' 以後的', 1600);
+    } else if (occ <= d0) {
+      const nd = nextOcc(t, dk, d0);
+      if (!nd) p = run('deleteRow', [n, t.ID], '刪除中…');
+      else { const o = {ID:t.ID, [dk]:nd}; if (t['結束日期'] && t['結束日期'] > d0) o['結束日期'] = addDays(nd, diff(t['結束日期'], d0)); p = run('saveRow', [n, o], '刪除中…'); }
+      toast('已刪除 ' + nice(occ) + ' 這一次', 1600);
+    } else {
+      const sk = String(t['略過日期']||'').split(/[,，\s]+/).filter(Boolean); if (!sk.includes(occ)) sk.push(occ);
+      p = run('saveRow', [n, {ID:t.ID, '略過日期':sk.join(',')}], '刪除中…');
+      toast('已刪除 ' + nice(occ) + ' 這一次', 1600);
+    }
+    if (p && cb) p.then(cb);
+  });
+}
 let askCb=null;
 function ask(title,msg,yes){ return new Promise(res=>{ askCb=res; openSheet(`<h2>${title}</h2><p class="muted" style="margin:0 0 6px">${msg}</p><div class="actions"><button class="del" style="flex:1" data-act="ask-no">取消</button><button class="save" data-act="ask-yes">${yes}</button></div>`); }); }
 document.addEventListener('submit', e => {
@@ -6784,7 +6824,7 @@ const Local = (() => {
     deletePhoto(id){ jphotos = jphotos.filter(p=>p.ID!==id); ophotos = ophotos.filter(p=>p.ID!==id); photos = photos.filter(p=>p.ID!==id); tphotos = tphotos.filter(p=>p.ID!==id); pmedia = pmedia.filter(p=>p.ID!==id); wphotos = wphotos.filter(p=>p.ID!==id); nphotos = nphotos.filter(p=>p.ID!==id); sphotos = sphotos.filter(p=>p.ID!==id); return true; },
     importRows(n,list,keys){ db[n]=db[n]||[]; list.forEach(o=>{ if(!db[n].some(r=>keys.every(k=>String(r[k]||'')===String(o[k]||'')))) upsert(n,Object.assign({},o)); }); return snap(); },
     adjustQty(id,delta){ const r=get('收納',id); r.數量=Math.max(0,num(r.數量)+delta); r.更新時間=ymd(new Date())+' '+pad(new Date().getHours())+':'+pad(new Date().getMinutes()); return snap(); },
-    completeTask(id,name){ name=name||'待辦行程'; const dk=name==='工作事項'?'截止日':'日期'; const t=get(name,id); if(t&&t.狀態!=='完成'){ t.狀態='完成'; const w=repWd(t.重複); let r={'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t.重複]; if(w.length&&t[dk]){ let k=1; while(k<8&&!w.includes(toD(shift(t[dk],0,k)).getDay())) k++; r=[0,k]; } if(r&&t[dk]){ const n=Object.assign({},t,{狀態:'未開始',[dk]:shift(t[dk],r[0],r[1])}); delete n.ID; if(!t['重複結束']||n[dk]<=t['重複結束']) upsert(name,n);} } return snap(); },
+    completeTask(id,name){ name=name||'待辦行程'; const dk=name==='工作事項'?'截止日':'日期'; const t=get(name,id); if(t&&t.狀態!=='完成'){ t.狀態='完成'; const nd=nextOcc(t,dk,t[dk]); if(nd){ const n=Object.assign({},t,{狀態:'未開始',[dk]:nd}); delete n.ID; upsert(name,n);} } return snap(); },
     reopenTask(id,name){ get(name||'待辦行程',id).狀態='未開始'; return snap(); },
     toggleCheckIn(h,day){ const i=db['打卡紀錄'].findIndex(l=>l.習慣===h&&l.日期===day); if(i>=0) db['打卡紀錄'].splice(i,1); else upsert('打卡紀錄',{日期:day,習慣:h,備註:''}); return snap(); },
     paySubscription(id){ const s=get('訂閱帳單',id); upsert('記帳',{日期:T,收支:'支出',金額:s.金額,分類:'訂閱帳單',帳戶:s.付款方式,說明:s.名稱}); s.下次扣款日=shift(s.下次扣款日||T,{'每月':1,'每兩月':2,'每季':3,'每年':12}[s.週期]||1,0); return snap(); },
