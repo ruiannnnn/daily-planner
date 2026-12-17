@@ -1269,6 +1269,7 @@ const SCHEMA = {
     {k:'__towork',lab:'放到工作頁（選了會存進工作頁的清單）',t:'chips',o:['不用','班級事務','行政庶務'],d:'不用',showIf:['分類','工作']},
     {k:'__totrip',lab:'選了旅遊會存進旅遊區，可以在那裡排行程、行李清單',t:'chips',o:['存成一趟旅行'],d:'存成一趟旅行',showIf:['分類','旅遊']},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
+    {k:'重複星期',lab:'每週哪幾天（不選＝跟日期同一天）',t:'multi',o:['一','二','三','四','五','六','日'],showIf:['重複','每週'],fb2:r=>repWd(r['重複']).map(i=>'日一二三四五六'[i]).join('、')},
     {k:'重複結束',lab:'重複到哪一天（空白＝一直重複）',t:'date',hideIf:['重複','無'],clr:'清除，一直重複'},
     {k:'狀態',t:'hidden',d:'未開始'},
     {k:'備註',t:'area'}]},
@@ -1344,6 +1345,7 @@ const SCHEMA = {
     {k:'提醒',lab:'通知時間（Google 日曆，可複選）',t:'multi',o:REMIND_OPTS,d:''},
     {k:'_alarm',t:'alarm'},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
+    {k:'重複星期',lab:'每週哪幾天（不選＝跟日期同一天）',t:'multi',o:['一','二','三','四','五','六','日'],showIf:['重複','每週'],fb2:r=>repWd(r['重複']).map(i=>'日一二三四五六'[i]).join('、')},
     {k:'重複結束',lab:'重複到哪一天（空白＝一直重複）',t:'date',hideIf:['重複','無'],clr:'清除，一直重複'},
     {k:'狀態',t:'hidden',d:'未開始'},
     {k:'備註',t:'area'}]},
@@ -1785,6 +1787,8 @@ const mHide = () => st.tab==='money' && !MSHOW;
 const HIDE_PIC = '<i class="seal"></i><i class="seal"></i><i class="seal"></i>';   /* 依照自己畫的海豹重畫成向量圖，每台裝置都長一樣 */
 const money = n => mHide() ? HIDE_PIC : 'NT$'+Math.round(Number(n)||0).toLocaleString('zh-TW');
 const num = v => Number(v)||0;
+const repWd = v => { const m = String(v||'').match(/^每週([日一二三四五六、]+)$/); return m ? [...m[1].replace(/、/g,'')].map(c=>'日一二三四五六'.indexOf(c)) : []; };
+const repBase = v => repWd(v).length ? '每週' : v;
 const isOn = v => v===true || v==='TRUE' || v==='true';
 const weekStart = s => addDays(s, -((toD(s).getDay()+6)%7));
 const rel = n => n===0?'今天':n===1?'明天':n===-1?'昨天':n>0?n+' 天後':Math.abs(n)+' 天前';
@@ -2429,6 +2433,8 @@ function calEvents(from, to){
     const push = (s0, virtual) => { const z = addDays(s0, len); if (z < from || s0 > to) return;
       for (let k = 0; k <= len; k++) { const d = addDays(s0, k); if (d>=from && d<=to) ev.push({d, a:s0, z, rep:t['重複']||'', time:k===0?(t['時間']||''):'', end:k===0?(t['結束時間']||''):'', title:t['標題'], tag, src:'待辦行程', id:t.ID, done, virtual, meta:[t['類型']!=='待辦'?t['類型']:'', len?'第 '+(k+1)+' / '+(len+1)+' 天':'', t['地點']?'📍'+t['地點']:'', t['同行者']?'與 '+t['同行者']:''].filter(Boolean).join(' · ')}); } };
     push(t['日期'], false);
+    const wds = repWd(t['重複']);
+    if (wds.length && !done) for (let k=1; k<800; k++) { const d = addDays(t['日期'], k); if (d>to || (t['重複結束'] && d>t['重複結束'])) break; if (wds.includes(toD(d).getDay()) && addDays(d, len) >= from) push(d, true); }
     const r = {'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t['重複']];
     if (r && !done) for (let k=1; k<400; k++) { const d = r[0] ? shiftM(t['日期'], r[0]*k) : addDays(t['日期'], r[1]*k); if (d>to || (t['重複結束'] && d>t['重複結束'])) break; if (addDays(d, len) >= from) push(d, true); }
   });
@@ -5830,7 +5836,8 @@ function openForm(name, id, preset, after){
   const sc = SCHEMA[name], key = sc.key||'ID';
   const rec = id!=null ? (D[tblOf(name)]||[]).find(r=>String(r[key])===String(id)) : null;
   if (sc.prep) sc.prep(rec, preset);
-  const val = f => rec ? (rec[f.k]!=null && rec[f.k]!=='' ? rec[f.k] : (f.fb2 ? f.fb2(rec) : f.old ? rec[f.old] : rec[f.k])) : (preset&&f.k in preset ? preset[f.k] : (typeof f.d==='function'?f.d():f.d));
+  const val0 = f => rec ? (rec[f.k]!=null && rec[f.k]!=='' ? rec[f.k] : (f.fb2 ? f.fb2(rec) : f.old ? rec[f.old] : rec[f.k])) : (preset&&f.k in preset ? preset[f.k] : (typeof f.d==='function'?f.d():f.d));
+  const val = f => { const v = val0(f); return f.k==='重複' ? repBase(v) : v; };
   const fields = sc.fields.filter(f=>!(f.newOnly && rec)).map(f=>{
     const v = val(f), lab = `<label${f.labIf?` data-labk="${f.labIf[0]}" data-labv="${esc(f.labIf[1])}" data-lab1="${esc(f.lab||f.k)}" data-lab2="${esc(f.labIf[2])}"`:''}>${f.lab||f.k}${f.unit?'（'+f.unit+'）':''}</label>`;
     return visWrap(f, (() => { switch(f.t){
@@ -5958,6 +5965,7 @@ function readForm(form){
   if (o['考卷連結'] && !/^https?:\/{2}/i.test(o['考卷連結'])) o['考卷連結'] = 'https:\/\/' + o['考卷連結'];
   if (name==='上課紀錄' && o['班級']!=='國三班') { if (!o['地理'] && !o['歷史'] && !o['公民']) { toast('地理、歷史、公民至少填一科', 2000); return null; } o['科目'] = '社會'; o['上課內容'] = ''; }
   if (name==='授課進度') o['實際日期'] = o['完成'] ? (o['實際日期'] || TODAY()) : '';
+  if ('重複星期' in o) { if (o['重複']==='每週' && o['重複星期']) o['重複'] = '每週' + o['重複星期'].replace(/、/g,''); delete o['重複星期']; }
   return o;
 }
 function quickMenu(){
@@ -6728,7 +6736,7 @@ const Local = (() => {
     deletePhoto(id){ jphotos = jphotos.filter(p=>p.ID!==id); ophotos = ophotos.filter(p=>p.ID!==id); photos = photos.filter(p=>p.ID!==id); tphotos = tphotos.filter(p=>p.ID!==id); pmedia = pmedia.filter(p=>p.ID!==id); wphotos = wphotos.filter(p=>p.ID!==id); nphotos = nphotos.filter(p=>p.ID!==id); sphotos = sphotos.filter(p=>p.ID!==id); return true; },
     importRows(n,list,keys){ db[n]=db[n]||[]; list.forEach(o=>{ if(!db[n].some(r=>keys.every(k=>String(r[k]||'')===String(o[k]||'')))) upsert(n,Object.assign({},o)); }); return snap(); },
     adjustQty(id,delta){ const r=get('收納',id); r.數量=Math.max(0,num(r.數量)+delta); r.更新時間=ymd(new Date())+' '+pad(new Date().getHours())+':'+pad(new Date().getMinutes()); return snap(); },
-    completeTask(id,name){ name=name||'待辦行程'; const dk=name==='工作事項'?'截止日':'日期'; const t=get(name,id); if(t&&t.狀態!=='完成'){ t.狀態='完成'; const r={'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t.重複]; if(r&&t[dk]){ const n=Object.assign({},t,{狀態:'未開始',[dk]:shift(t[dk],r[0],r[1])}); delete n.ID; if(!t['重複結束']||n[dk]<=t['重複結束']) upsert(name,n);} } return snap(); },
+    completeTask(id,name){ name=name||'待辦行程'; const dk=name==='工作事項'?'截止日':'日期'; const t=get(name,id); if(t&&t.狀態!=='完成'){ t.狀態='完成'; const w=repWd(t.重複); let r={'每天':[0,1],'每週':[0,7],'每月':[1,0],'每年':[12,0]}[t.重複]; if(w.length&&t[dk]){ let k=1; while(k<8&&!w.includes(toD(shift(t[dk],0,k)).getDay())) k++; r=[0,k]; } if(r&&t[dk]){ const n=Object.assign({},t,{狀態:'未開始',[dk]:shift(t[dk],r[0],r[1])}); delete n.ID; if(!t['重複結束']||n[dk]<=t['重複結束']) upsert(name,n);} } return snap(); },
     reopenTask(id,name){ get(name||'待辦行程',id).狀態='未開始'; return snap(); },
     toggleCheckIn(h,day){ const i=db['打卡紀錄'].findIndex(l=>l.習慣===h&&l.日期===day); if(i>=0) db['打卡紀錄'].splice(i,1); else upsert('打卡紀錄',{日期:day,習慣:h,備註:''}); return snap(); },
     paySubscription(id){ const s=get('訂閱帳單',id); upsert('記帳',{日期:T,收支:'支出',金額:s.金額,分類:'訂閱帳單',帳戶:s.付款方式,說明:s.名稱}); s.下次扣款日=shift(s.下次扣款日||T,{'每月':1,'每兩月':2,'每季':3,'每年':12}[s.週期]||1,0); return snap(); },
