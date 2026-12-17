@@ -2084,6 +2084,21 @@ function kidAdd(src, pid){
   else { o['類型'] = '待辦'; o['分類'] = p['分類'] || '個人'; o['優先度'] = p['優先度'] || '中'; }
   run('saveRow', [src, o]); kidRefresh(src, pid); setTimeout(() => { const i = $('#kidT'); if (i) i.focus(); }, 60);
 }
+/* 月曆左右滑動換月 */
+(function(){
+  const PREV = '[data-calm="-1"],[data-cm="-1"],[data-month="-1"],[data-act="pmon"][data-v="-1"],[data-act="jmon"][data-v="-1"],[data-act="wkm"][data-v="-1"],[data-act="ycal"][data-dir="-1"]';
+  const NEXT = '[data-calm="1"],[data-cm="1"],[data-month="1"],[data-act="pmon"][data-v="1"],[data-act="jmon"][data-v="1"],[data-act="wkm"][data-v="1"],[data-act="ycal"][data-dir="1"]';
+  let sw = null;
+  document.addEventListener('touchstart', e => { if (e.touches.length!==1) { sw=null; return; } const z = e.target.closest('.cal, .mcal-week, .mcal-wd'); if (!z) { sw=null; return; } const t = e.touches[0]; sw = {z, x:t.clientX, y:t.clientY, t:Date.now()}; }, {passive:true});
+  document.addEventListener('touchend', e => { if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, z = sw.z; sw = null;
+    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    let a = z.parentElement, btn = null;
+    while (a && a !== document.body) { btn = a.querySelector(dx < 0 ? NEXT : PREV); if (btn) break; a = a.parentElement; }
+    if (!btn) return;
+    const wrap = z.closest('.card, section') || z; wrap.style.transition = 'transform .15s, opacity .15s'; wrap.style.transform = 'translateX(' + (dx < 0 ? -24 : 24) + 'px)'; wrap.style.opacity = '.4';
+    setTimeout(() => { btn.click(); requestAnimationFrame(() => { const w2 = document.contains(wrap) ? wrap : null; if (w2) { w2.style.transform = ''; w2.style.opacity = ''; } }); }, 120);
+  }, {passive:true});
+})();
 /* 日期欄位直接打數字：1220、12/20、20261220、2026/12/20（注音輸入法開著也可以） */
 const DK = {el:null, buf:'', t:0};
 function dkApply(el, buf){
