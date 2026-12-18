@@ -435,6 +435,14 @@ body #rtBar{padding-left:12px}
 .cd{border-radius:12px;display:flex;flex-direction:column;align-items:center;padding:3px 0 6px;gap:3px;min-height:48px}
 .cd .n{font-size:14px;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}
 .cd.out{opacity:.32}
+.wcal .cd{min-height:74px;padding:2px 0 4px;gap:2px}
+.wcal .cd .n{width:24px;height:24px;font-size:12.5px}
+.wcthumbs{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:calc(100% - 4px)}
+.wcthumbs .wimg{width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;font-size:0}
+.wcthumbs .wph-none{width:100%;height:100%}
+.wcthumbs .wph-none span,.wcthumbs .wph-none::before,.wcthumbs .wph-none::after{display:none}
+.wcthumbs .wimg img{width:100%;height:100%;object-fit:cover}
+.wcmore{font-size:9.5px;color:var(--muted);line-height:1}
 .ygrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .ym{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px}
 .ym h3{font-family:var(--serif);font-size:15px;margin:0 0 4px 4px}
@@ -2086,8 +2094,8 @@ function kidAdd(src, pid){
 }
 /* 月曆左右滑動換月：拖的時候旁邊就看得到上/下個月，放開後滑過去 */
 (function(){
-  const PREV = '[data-calm="-1"],[data-cm="-1"],[data-month="-1"],[data-act="pmon"][data-v="-1"],[data-act="jmon"][data-v="-1"],[data-act="wkm"][data-v="-1"],[data-act="ycal"][data-dir="-1"]';
-  const NEXT = '[data-calm="1"],[data-cm="1"],[data-month="1"],[data-act="pmon"][data-v="1"],[data-act="jmon"][data-v="1"],[data-act="wkm"][data-v="1"],[data-act="ycal"][data-dir="1"]';
+  const PREV = '[data-calm="-1"],[data-cm="-1"],[data-month="-1"],[data-act="pmon"][data-v="-1"],[data-act="jmon"][data-v="-1"],[data-act="wkm"][data-v="-1"],[data-act="ycal"][data-dir="-1"],[data-act="wmon"][data-v="-1"]';
+  const NEXT = '[data-calm="1"],[data-cm="1"],[data-month="1"],[data-act="pmon"][data-v="1"],[data-act="jmon"][data-v="1"],[data-act="wkm"][data-v="1"],[data-act="ycal"][data-dir="1"],[data-act="wmon"][data-v="1"]';
   const ZONES = '.cal, .mcal-wd', GAP = 14;
   const zoneOf = el => { if (!el.closest('#app')) return null; const z = el.closest('.cal, .mcal-week, .mcal-wd'); if (!z) return null; return z.classList.contains('mcal-week') ? z.parentElement.querySelector('.mcal-wd') : z; };
   const wrapOf = z => z.closest('section.card') || z;
@@ -4408,6 +4416,27 @@ function wearBox(kind, id, w, today){
   return `<div class="wwear"><div><b>${today?'今天穿了 ✓':kind==='o'?'今天穿這套？':'今天穿這件？'}</b><div class="small muted">${wearLine(w)}</div></div>
     <div style="display:flex;gap:6px;flex:none">${today?`<button class="btn" data-act="wunday" data-kind="${kind}" data-id="${esc(id)}">取消</button>`:`<button class="btn wbtn" data-act="wwear" data-kind="${kind}" data-id="${esc(id)}">今天穿</button>`}<button class="btn" data-act="wwearday" data-kind="${kind}" data-id="${esc(id)}" title="補記其他天">補記</button></div></div>`;
 }
+/* 穿著紀錄月曆：每天穿了哪些衣物 */
+function wearsOn(d){ const ids = []; wears().filter(w=>w['日期']===d).forEach(w=>wearIds(w).forEach(id=>{ if (!ids.includes(id)) ids.push(id); })); return ids.map(id=>clothes().find(c=>c.ID===id)).filter(Boolean); }
+function wearCal(){
+  const m = st.wcm || TODAY().slice(0,7), T = TODAY(), first = m+'-01', last = ymd(new Date(+m.slice(0,4), +m.slice(5,7), 0));
+  const gs = weekStart(first), ge = addDays(weekStart(last), 6);
+  let h = ['一','二','三','四','五','六','日'].map(w=>`<div class="wd">${w}</div>`).join('');
+  for (let d=gs; d<=ge; d=addDays(d,1)) { const dow = toD(d).getDay(), items = d.slice(0,7)===m ? wearsOn(d) : [];
+    const n = items.length, show = items.slice(0, n>4 ? 3 : 4);
+    h += `<button class="cd ${d.slice(0,7)!==m?'out':''} ${d===T?'today':''} ${dow===0||dow===6?'wkend':''}" data-act="wcday" data-v="${d}"><span class="n">${toD(d).getDate()}</span>${n ? `<div class="wcthumbs">${show.map(r=>`<div class="wimg">${clothImg(r)}</div>`).join('')}${n>4?`<div class="wimg" style="display:grid;place-items:center;background:var(--bg)"><span class="wcmore">+${n-3}</span></div>`:''}</div>` : ''}</button>`; }
+  const days = new Set(wears().filter(w=>String(w['日期']).startsWith(m)).map(w=>w['日期'])).size;
+  return `<div class="group-h" style="align-items:center"><span>穿搭月曆</span><div class="month-nav">${m!==T.slice(0,7)?'<button class="ptoday" data-act="wmon" data-v="0">本月</button>':''}<button data-act="wmon" data-v="-1">‹</button><span style="min-width:84px;text-align:center;font-weight:700">${monthLabel(m)}</span><button data-act="wmon" data-v="1">›</button></div></div>
+  <section class="card" style="padding:10px 8px"><div class="cal wcal">${h}</div><div class="small muted" style="text-align:center;margin-top:6px">這個月記了 ${days} 天 · 點日期看當天穿了什麼</div></section>`;
+}
+function wearDayView(d){
+  const ws = wears().filter(w=>w['日期']===d);
+  const blocks = ws.map(w => { const o = w['穿搭ID'] ? outfits().find(x=>x.ID===w['穿搭ID']) : null, items = wearIds(w).map(id=>clothes().find(c=>c.ID===id)).filter(Boolean);
+    return `<div style="margin-bottom:14px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1">${esc(o ? (o['名稱']||'穿搭') : '單品')}</b>${o?`<button class="btn" style="padding:4px 12px" data-act="woview" data-id="${esc(o.ID)}">看穿搭</button>`:''}<button class="wdel" data-act="wunlog" data-id="${esc(w.ID)}" aria-label="刪除紀錄">×</button></div>
+      <div class="wgrid">${items.map(r=>`<button class="witem" data-act="wview" data-id="${esc(r.ID)}"><div class="wimg">${clothImg(r)}</div><div class="wname">${esc(r['名稱'])}</div><div class="wmeta">${esc(r['分類']||'')}</div></button>`).join('') || '<div class="small muted">（衣物已刪除）</div>'}</div></div>`; }).join('');
+  openSheet(`<h2 style="margin-bottom:12px">${esc(nice(d))} 週${WD[toD(d).getDay()]}</h2>${blocks || `<div class="empty" style="padding:20px 0">這天沒有穿搭紀錄。</div>`}
+    <div class="actions"><button type="button" class="save" data-act="wlogday" data-v="${d}">${ws.length ? '再記一套' : '記這天穿了什麼'}</button></div>`);
+}
 function wearView(){
   const ws = wears(), T = TODAY(), live = clothes().filter(r=>r['狀態']!=='已淘汰');
   const mo = T.slice(0,7), monthDays = new Set(ws.filter(w=>String(w['日期']).startsWith(mo)).map(w=>w['日期'])).size;
@@ -4421,6 +4450,7 @@ function wearView(){
       <div style="flex:1;min-width:0" ${o?`class="tap" data-act="woview" data-id="${esc(o.ID)}"`:items[0]?`class="tap" data-act="wview" data-id="${esc(items[0].ID)}"`:''}><div style="font-size:14px;margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o ? (o['名稱']||'穿搭') : items.map(r=>r['名稱']).join('、') || '（衣物已刪除）')}</div><div class="wstrip">${items.slice(0,5).map(r=>`<div class="wimg" style="width:40px;height:40px">${clothImg(r)}</div>`).join('')}</div></div>
       <button class="wdel" data-act="wunlog" data-id="${esc(w.ID)}" aria-label="刪除紀錄">×</button></div>`; }).join('');
   return `<section class="card"><div class="stats"><div><div class="l">這個月穿搭紀錄</div><div class="v">${monthDays} 天</div></div><div><div class="l">全部紀錄</div><div class="v">${ws.length} 筆</div></div><div><div class="l">很久沒穿</div><div class="v">${idle.length} 件</div></div></div></section>
+  ${wearCal()}
   ${top.length?`<div class="group-h"><span>近三個月最常穿</span></div><div class="wgrid">${top.map(([r,n])=>mini(r, n+' 次')).join('')}</div>`:''}
   ${idle.length?`<div class="group-h"><span>很久沒穿（60 天以上）</span><span>${idle.length} 件</span></div><div class="small muted" style="margin:-4px 0 8px">可以考慮多穿幾次，或是改成「想淘汰」</div><div class="wgrid">${idleShow.map(([r,w])=>mini(r, w.last ? agoTxt(w.last) : '還沒穿過')).join('')}</div>${idle.length>9?`<div style="text-align:center;margin:8px 0"><button class="btn" data-act="widle">${st.widle?'收起':'看全部 '+idle.length+' 件'}</button></div>`:''}`:''}
   <div class="group-h"><span>最近穿過</span></div>
@@ -4430,11 +4460,12 @@ function wearDaySheet(kind, id){
   openSheet(`<h2>補記穿著紀錄</h2><div class="f"><label>哪一天穿的？</label><input type="date" id="wearDay" value="${addDays(TODAY(),-1)}" max="${TODAY()}"></div>
     <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="${kind==='o'?'woview':'wview'}" data-id="${esc(id)}">取消</button><button type="button" class="save" data-act="wwearsave" data-kind="${kind}" data-id="${esc(id)}">記下來</button></div>`);
 }
-function wearPick(){
+function wearPick(day){
   const os = outfits().slice().sort((a,b)=>String(outfitWear(b.ID).last||b['建立時間']||'').localeCompare(String(outfitWear(a.ID).last||a['建立時間']||'')));
-  openSheet(`<h2>今天穿什麼？</h2><div class="small muted" style="margin:-4px 0 10px">點一套穿搭就會記在今天</div>
-    ${os.map(o=>`<button class="wlog tap" style="width:100%;text-align:left" data-act="wwear" data-kind="o" data-id="${esc(o.ID)}"><div style="flex:1;min-width:0"><div style="font-size:14px;margin-bottom:5px">${esc(o['名稱']||'穿搭')}</div><div class="wstrip">${outfitItems(o).slice(0,5).map(r=>`<div class="wimg" style="width:40px;height:40px">${clothImg(r)}</div>`).join('')}</div></div></button>`).join('') || '<div class="empty">還沒有穿搭</div>'}
-    <div class="actions"><button type="button" class="save" data-act="wnewwear">今天是新組合 → 挑衣服</button></div>`);
+  const other = day && day!==TODAY(), dn = other ? nice(day) : '今天';
+  openSheet(`<h2>${other ? dn + '穿什麼？' : '今天穿什麼？'}</h2><div class="small muted" style="margin:-4px 0 10px">點一套穿搭就會記在${dn}</div>
+    ${os.map(o=>`<button class="wlog tap" style="width:100%;text-align:left" data-act="wwear" data-kind="o" data-id="${esc(o.ID)}"${day ? ` data-day="${day}"` : ''}><div style="flex:1;min-width:0"><div style="font-size:14px;margin-bottom:5px">${esc(o['名稱']||'穿搭')}</div><div class="wstrip">${outfitItems(o).slice(0,5).map(r=>`<div class="wimg" style="width:40px;height:40px">${clothImg(r)}</div>`).join('')}</div></div></button>`).join('') || '<div class="empty">還沒有穿搭</div>'}
+    ${other ? '' : `<div class="actions"><button type="button" class="save" data-act="wnewwear">今天是新組合 → 挑衣服</button></div>`}`);
 }
 function refreshWardSheet(kind, id){ if (!$('#sheet').classList.contains('show')) return; if (kind==='o') viewOutfit(id); else viewCloth(id); }
 async function uploadWardPhotos(id, files){
@@ -6239,15 +6270,18 @@ document.addEventListener('click', e => {
     else if (d.act==='wphdel') { const p=(WPH||[]).find(x=>x.ID===id); if (!p) return; const cid=p['衣物ID']; toast('刪除中…'); call('deletePhoto', id, '衣櫃照片').then(()=>{ WPH=WPH.filter(x=>x.ID!==id); toast('已刪除 ✓',1000); viewCloth(cid); const l=$('#ward-list'); if (l) l.innerHTML=wardList(); }).catch(e=>toast('刪除失敗：'+(e.message||e),3500)); }
     else if (d.act==='wphcover') { const p=(WPH||[]).find(x=>x.ID===id); if (!p) return; const cid=p['衣物ID']; WPH.forEach(x=>{ if (x['衣物ID']===cid) x['說明'] = x.ID===id ? '封面' : (x['說明']==='封面' ? '' : x['說明']); }); viewCloth(cid); const l=$('#ward-list'); if (l) l.innerHTML=wardList(); call('setPhotoCover', '衣櫃照片', id, '衣物ID').catch(e=>toast('設定封面失敗：'+(e.message||e),3500)); }
     else if (d.act==='woview') viewOutfit(id);
-    else if (d.act==='wwear' || d.act==='wwearsave') { const day = d.act==='wwearsave' ? ($('#wearDay').value || TODAY()) : TODAY(); if (day > TODAY()) return toast('不能記未來的日期', 1500);
-      if (d.kind==='o') { const o=outfits().find(x=>x.ID===id); if (!o) return; logWear(id, outfitItems(o).map(r=>r.ID), day); viewOutfit(id); }
+    else if (d.act==='wwear' || d.act==='wwearsave') { const day = d.act==='wwearsave' ? ($('#wearDay').value || TODAY()) : (d.day || TODAY()); if (day > TODAY()) return toast('不能記未來的日期', 1500);
+      if (d.kind==='o') { const o=outfits().find(x=>x.ID===id); if (!o) return; logWear(id, outfitItems(o).map(r=>r.ID), day); if (d.day) wearDayView(day); else viewOutfit(id); }
       else { logWear('', [id], day); viewCloth(id); } }
     else if (d.act==='wwearday') wearDaySheet(d.kind, id);
     else if (d.act==='wnewwear') { openOutfit(null); OB.wearToday = true; toast('挑好衣服後按儲存，會一起記在今天', 2400); }
     else if (d.act==='wunday') { const T=TODAY(); const w = wears().find(x=>x['日期']===T && (d.kind==='o' ? x['穿搭ID']===id : (!x['穿搭ID'] && x['衣物']===id))) || (d.kind==='c' ? wears().find(x=>x['日期']===T && wearIds(x).includes(id)) : null); if (!w) return;
       if (d.kind==='c' && w['穿搭ID']) return toast('這件是跟著「'+((outfits().find(o=>o.ID===w['穿搭ID'])||{})['名稱']||'穿搭')+'」記的，請到那套穿搭取消', 3000);
       run('deleteRow',['穿著紀錄', w.ID]); refreshWardSheet(d.kind, id); }
-    else if (d.act==='wunlog') { ask('刪除這筆穿著紀錄？','衣物和穿搭本身不會被刪除。','刪除').then(ok=>{ if (ok) run('deleteRow',['穿著紀錄', id]); }); }
+    else if (d.act==='wcday') wearDayView(d.v);
+    else if (d.act==='wlogday') { if (d.v > TODAY()) return toast('不能記未來的日期', 1500); wearPick(d.v); }
+    else if (d.act==='wmon') { const m0 = st.wcm || TODAY().slice(0,7); st.wcm = d.v==='0' ? TODAY().slice(0,7) : shiftM(m0+'-01', Number(d.v)).slice(0,7); render(); }
+    else if (d.act==='wunlog') { const wd0 = (wears().find(w=>w.ID===id)||{})['日期'], fromDay = !!el.closest('#sheet'); ask('刪除這筆穿著紀錄？','衣物和穿搭本身不會被刪除。','刪除').then(ok=>{ if (ok) run('deleteRow',['穿著紀錄', id]).then(()=>{ if (fromDay && wd0) wearDayView(wd0); }); else if (fromDay && wd0) wearDayView(wd0); }); }
     else if (d.act==='alarm') { const fm = $('#form'); if (!fm) return; const tm = (fm.querySelector('[name="時間"]')||{}).value || '', title = ((fm.querySelector('[name="標題"]')||{}).value || '待辦').trim();
       if (!/^\d{1,2}:\d{2}/.test(tm)) return toast('先填「開始時間」，鬧鐘才知道幾點響', 2200);
       const day = (fm.querySelector('[name="日期"]')||fm.querySelector('[name="截止日"]')||{}).value || '';
