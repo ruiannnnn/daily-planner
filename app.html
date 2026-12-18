@@ -3148,7 +3148,20 @@ function vDiary(){
     <div class="small muted" style="display:flex;gap:14px;justify-content:center;margin-top:6px;flex-wrap:wrap">${Object.entries(DIARY_COLOR).map(([k,c])=>`<span><i class="dot" style="background:${c}"></i>${k}</span>`).join('')}<span><i class="cdlab-key"></i>重要日期</span></div></section>
   <div class="group-h"><span>${niceW(sel)}${sel===T?' · 今天':''}</span><span>${day.length+dayImp.length?day.length+dayImp.length+' 項':''}</span></div>
   <section class="card">${dayImp.map(r=>impRow(r)).join('')}${day.length ? day.map(r=>diaryRow(r,false)).join('') : dayImp.length ? '' : '<div class="empty">這天沒有考試或作業，按 + 新增。</div>'}</section>
-  ${soon.length?`<div class="group-h"><span>接下來 7 天的考試</span></div><section class="card">${soon.map(r=>diaryRow(r,true)).join('')}</section>`:''}`;
+  ${soon.length?`<div class="group-h"><span>接下來 7 天的考試</span></div><section class="card">${soon.map(r=>diaryRow(r,true)).join('')}</section>`:''}
+  ${diaryPastExams(rows, T)}`;
+}
+/* 各科考過的考試 */
+function diaryPastExams(rows, T){
+  const past = rows.filter(r=>r['類型']==='考試' && r['日期'] && r['日期']<=T);
+  if (!past.length) return '';
+  const cnt = {}; past.forEach(r => { const k = r['科目']||'未分科'; cnt[k] = (cnt[k]||0)+1; });
+  const subs = Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a] || a.localeCompare(b,'zh-Hant'));
+  const cur = st.dsub && (st.dsub==='全部' || cnt[st.dsub]) ? st.dsub : '全部';
+  const list = past.filter(r => cur==='全部' || (r['科目']||'未分科')===cur).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])));
+  return `<div class="group-h"><span>各科考過的考試</span><span>${list.length} 次</span></div>
+  <div class="seg" style="margin-bottom:8px">${['全部',...subs].map(k=>`<button class="${cur===k?'on':''}" data-act="dsub" data-v="${esc(k)}">${esc(k)}<span class="muted" style="margin-left:4px;font-size:12px">${k==='全部'?past.length:cnt[k]}</span></button>`).join('')}</div>
+  <section class="card">${list.map(r=>diaryRow(r,true)).join('')}</section>`;
 }
 function vLessons(){
   const T = TODAY(), c = st.lc;
@@ -6280,6 +6293,7 @@ document.addEventListener('click', e => {
     else if (d.act==='wunday') { const T=TODAY(); const w = wears().find(x=>x['日期']===T && (d.kind==='o' ? x['穿搭ID']===id : (!x['穿搭ID'] && x['衣物']===id))) || (d.kind==='c' ? wears().find(x=>x['日期']===T && wearIds(x).includes(id)) : null); if (!w) return;
       if (d.kind==='c' && w['穿搭ID']) return toast('這件是跟著「'+((outfits().find(o=>o.ID===w['穿搭ID'])||{})['名稱']||'穿搭')+'」記的，請到那套穿搭取消', 3000);
       run('deleteRow',['穿著紀錄', w.ID]); refreshWardSheet(d.kind, id); }
+    else if (d.act==='dsub') { st.dsub = d.v; render(); }
     else if (d.act==='wcday') wearDayView(d.v);
     else if (d.act==='wlogday') { if (d.v > TODAY()) return toast('不能記未來的日期', 1500); wearPick(d.v); }
     else if (d.act==='wmon') { const m0 = st.wcm || TODAY().slice(0,7); st.wcm = d.v==='0' ? TODAY().slice(0,7) : shiftM(m0+'-01', Number(d.v)).slice(0,7); render(); }
