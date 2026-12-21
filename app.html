@@ -2042,21 +2042,21 @@ function blockSheet(src, id){
     <div class="f"><label>我能做的下一步</label><input id="bkNext" value="${esc(t['下一步']||'')}" placeholder="一個很小、現在做得到的動作，例如：傳訊息問組員 B"></div>
     <div class="f"><label>什麼時候再確認</label><div class="chips" data-chips="bk日">${blockDates(1).map(([l,d])=>`<button type="button" data-v="${d}" class="${d===cd?'on':''}">${l}</button>`).join('')}</div>
       <input id="bkDate" type="date" value="${esc(cd)}" style="margin-top:8px"></div>
-    <div class="small muted" style="line-height:1.6;margin-bottom:6px">存好之後，這件事會先從「今天」移開，收進「等待中」；到了確認那天，今天清單會出現你的下一步。</div>
+    <div class="small muted" style="line-height:1.6;margin-bottom:6px">存好之後，這件事會先從「今天」移開，收進「等待中」；到了確認那天，今天清單會出現你的下一步；如果那天沒處理，會進「已逾期」。</div>
     <div class="actions">${on?`<button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-act="bkdone" data-src="${src}" data-id="${esc(id)}">解決了</button>`:`<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-edit="${src}" data-id="${esc(id)}">返回</button>`}<button type="button" class="save" data-act="bksave" data-src="${src}" data-id="${esc(id)}">${on?'更新':'先放著，記下來'}</button></div>`);
 }
 function followSheet(src, id){
-  const t = (D[src]||[]).find(x=>x.ID===id); if (!t) return; const T = TODAY(), due = t['確認日'] && t['確認日'] <= T;
+  const t = (D[src]||[]).find(x=>x.ID===id); if (!t) return; const T = TODAY(), due = t['確認日'] === T, late = t['確認日'] && t['確認日'] < T ? diff(T, t['確認日']) : 0;
   const log = String(t['跟進紀錄']||'').split('\n').filter(Boolean);
   openSheet(`<div class="small muted">${blockIcon(t)} ${esc(t['卡住類型']||'卡住')} · 從 ${esc(md(t['卡住日']))} 開始等</div><h2 style="margin:2px 0 10px">${esc(t['標題'])}</h2>
-    <div class="bkbox"><div class="lrow"><span class="lk">卡在</span><div>${esc(t['卡住原因']||'—')}</div></div><div class="lrow"><span class="lk">下一步</span><div><b>${esc(t['下一步']||'—')}</b></div></div><div class="lrow"><span class="lk">確認日</span><div>${t['確認日'] ? esc(niceW(t['確認日'])) + (due ? '（今天要確認）' : '') : '—'}</div></div></div>
+    <div class="bkbox"><div class="lrow"><span class="lk">卡在</span><div>${esc(t['卡住原因']||'—')}</div></div><div class="lrow"><span class="lk">下一步</span><div><b>${esc(t['下一步']||'—')}</b></div></div><div class="lrow"><span class="lk">確認日</span><div>${t['確認日'] ? esc(niceW(t['確認日'])) + (due ? '（今天要確認）' : late ? `（已逾期 ${late} 天）` : '') : '—'}</div></div></div>
     ${log.length ? `<div class="small muted" style="margin:12px 0 4px">跟進紀錄</div><div class="bklog">${log.slice().reverse().map(l=>`<div>${esc(l)}</div>`).join('')}</div>` : ''}
     <div class="f" style="margin-top:12px"><label>這次做了什麼、結果如何</label><input id="fuNote" placeholder="例如：傳訊息問了，他說週末給"></div>
     <div class="f"><label>還在等的話，下次什麼時候確認</label><div class="chips" data-chips="bk日">${blockDates().map(([l,d],i)=>`<button type="button" data-v="${d}" class="${i===2?'on':''}">${l}</button>`).join('')}</div></div>
     <div class="actions" style="flex-wrap:wrap"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="bkedit" data-src="${src}" data-id="${esc(id)}">改原因</button><button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-act="bkdone" data-src="${src}" data-id="${esc(id)}">解決了，可以繼續</button><button type="button" class="save" data-act="bkwait" data-src="${src}" data-id="${esc(id)}">還在等</button></div>`);
 }
-function followRow(t, src){
-  return `<div class="row bkrow"><span class="bkic">${blockIcon(t)}</span><div class="main tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><div class="t">${esc(t['下一步'] || '確認「'+t['標題']+'」的進度')}</div><div class="m">為了：${esc(t['標題'])}${t['卡住原因'] ? ' · 卡在：' + esc(t['卡住原因']) : ''}</div></div><span class="tag amber">今天確認</span></div>`;
+function followRow(t, src, label='今天確認', cls='amber'){
+  return `<div class="row bkrow"><span class="bkic">${blockIcon(t)}</span><div class="main tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><div class="t">${esc(t['下一步'] || '確認「'+t['標題']+'」的進度')}</div><div class="m">為了：${esc(t['標題'])}${t['卡住原因'] ? ' · 卡在：' + esc(t['卡住原因']) : ''}</div></div><span class="tag ${cls}">${label}</span></div>`;
 }
 function waitingCard(list){
   if (!list.length) return '';
@@ -2255,7 +2255,12 @@ function vHome(){
     .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日'] && t['截止日']<=T).map(t=>[t,'工作事項',t['截止日']]))
     .concat(pjOpenSteps().filter(t => t['日期'] && t['日期']<=T).map(t=>[t,'專案步驟',t['日期']]))
     .sort((a,b)=> (a[2]>b[2]?1:a[2]<b[2]?-1:0) || tmin(a[0])-tmin(b[0]));
-  const blocked = blockedTasks(), follow = blocked.filter(([t]) => t['確認日'] && t['確認日'] <= T), waiting = blocked.filter(([t]) => !(t['確認日'] && t['確認日'] <= T));
+  const blocked = blockedTasks(), follow = blocked.filter(([t]) => t['確認日'] === T), waiting = blocked.filter(([t]) => !(t['確認日'] && t['確認日'] <= T));
+  const overdue = tasks.filter(x=>x[2]<T).map(x=>[x[0],x[1],x[2],false])
+    .concat(blocked.filter(([t]) => t['確認日'] && t['確認日'] < T).map(([t,src])=>[t,src,t['確認日'],true]))
+    .sort((a,b)=> a[2]>b[2]?1:a[2]<b[2]?-1:0);
+  const todays = tasks.filter(x=>x[2]===T);
+  const ovRow = ([t,src,d,blk]) => blk ? followRow(t, src, `逾期 ${diff(T,d)} 天`, 'red') : taskRow(t,true,src);
   const soon = (D['待辦行程']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['日期']>T && t['日期']<=addDays(T,7)).map(t=>[t,'待辦行程',t['日期']])
     .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日']>T && t['截止日']<=addDays(T,7)).map(t=>[t,'工作事項',t['截止日']]))
     .concat(pjOpenSteps().filter(t => t['日期']>T && t['日期']<=addDays(T,7)).map(t=>[t,'專案步驟',t['日期']])).sort((a,b)=>a[2]>b[2]?1:a[2]<b[2]?-1:0);
@@ -2266,10 +2271,11 @@ function vHome(){
   const items = (D['物品證件']||[]).filter(i=>i['到期日'] && diff(i['到期日'],T)<=30).sort((a,b)=>a['到期日']>b['到期日']?1:-1);
   const alerts = subs.length + items.length;
 
-  return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${tasks.length} 件事</h1></header>
+  return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${todays.length} 件事${overdue.length?`，${overdue.length} 件已逾期`:''}</h1></header>
+  ${overdue.length?`<section class="card"><div class="card-h"><h2>已逾期</h2><span class="sub">${overdue.length}</span></div>${overdue.map(ovRow).join('')}</section>`:''}
   <section class="card"><div class="card-h"><h2>今天</h2><div class="side"><button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
-    ${follow.map(([t,src])=>followRow(t,src)).join('')}${tasks.length ? tasks.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
+    ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
   ${waitingCard(waiting)}
   ${soon.length?`<section class="card"><div class="card-h"><h2>接下來 7 天</h2></div>${soon.map(([t,src])=>taskRow(t,true,src)).join('')}</section>`:''}
   ${kkCard(true)}
