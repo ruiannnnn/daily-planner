@@ -697,6 +697,17 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .btn.solid{background:var(--coral);color:#3E3A39}
 .card-add{border:var(--inkm);background:var(--yellow);color:#3E3A39}
 .card-add:active{background:var(--coral);color:#3E3A39}
+.rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
+.rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
+.rv-amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rv-chg{display:inline-block;min-width:3.2em;font-size:11.5px;margin-left:4px}
+.rv-clo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.rv-clo>div{text-align:center;min-width:0}.rv-clo .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv-img{position:relative;height:92px;border-radius:16px;border:var(--inkm);overflow:hidden;margin-bottom:4px}.rv-img>img,.rv-img>div{position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:cover;border:0!important;border-radius:0!important;display:grid;place-items:center}
+.qa{display:flex;gap:8px;margin:2px 0 4px}.qa input{flex:1;min-width:0;border:var(--inkm);border-radius:99px;padding:8px 14px;font-size:16px;background:#FFFFFF;color:var(--ink)}
+.qa-go{flex:none;width:38px;height:38px;border-radius:50%;border:var(--inkm);background:var(--yellow);color:#3E3A39;display:grid;place-items:center}
+.qa-prev{font-size:13px;color:var(--muted);line-height:1.6;margin:2px 4px 6px}.qa-prev:empty{display:none}
+.qa-k{display:inline-block;font-size:11.5px;border:2px solid #3E3A39;border-radius:99px;padding:0 8px;margin-right:6px;background:var(--aqua);color:#3E3A39}
+.qa-sw{margin-left:8px;border:0;background:none;color:var(--green);text-decoration:underline;font-size:12.5px;padding:0}
 .habit{border:var(--inkm);border-radius:18px}
 .habit.on{background:var(--green-soft);border-color:#3E3A39}
 .seg button{border:var(--inkm);background:#FFFFFF}
@@ -1750,6 +1761,7 @@ const starSvg = on => `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidd
 /* 優先度星星：低 1 顆、中 2 顆、高 3 顆，從右邊開始亮 */
 function priStars(p){ const n = {'低':1,'中':2,'高':3}[p]; if (!n) return ''; return `<span class="pstars" role="img" aria-label="優先度${esc(p)}">${[1,2,3].map(i=>starSvg(i>3-n)).join('')}</span>`; }
 const MORE = [
+  ['每月回顧','每月回顧','<rect x="4" y="4.5" width="16" height="16" rx="3"/><path d="M8.5 16.5v-3M12 16.5v-6M15.5 16.5v-4.5"/>'],
   ['旅遊','旅遊','<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
   ['專案','專案','<path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/>'],
   ['想去清單','想去清單','<path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'],
@@ -1789,7 +1801,7 @@ const niceW = s => nice(s)+' 週'+WD[toD(s).getDay()];
 /* 記帳頁的「隱藏金額」：只在記帳頁把數字換成 ••••（記在這支手機上） */
 /* 記帳金額：每次進記帳頁都先遮住，按眼睛才顯示；離開記帳頁就再遮起來 */
 let MSHOW = false;
-const mHide = () => st.tab==='money' && !MSHOW;
+const mHide = () => (st.tab==='money' || (st.tab==='more' && st.more==='每月回顧')) && !MSHOW;
 const HIDE_PIC = '<i class="seal"></i><i class="seal"></i><i class="seal"></i>';   /* 依照自己畫的海豹重畫成向量圖，每台裝置都長一樣 */
 const mHid = v => '<span class="mh tap" data-mv="' + v + '" title="點一下看金額">' + HIDE_PIC + '</span>';
 const money = n => { const v = 'NT$'+Math.round(Number(n)||0).toLocaleString('zh-TW'); return mHide() ? mHid(v) : v; };
@@ -1804,6 +1816,10 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
+/* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
+const APP_VER = '202612220122';
+let APP_CHECKED = false;
+function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true; call('appCheck', APP_VER).catch(()=>{}); }
 /* 離線版：沒網路時，主畫面外殼直接打開存在手機裡的這個網頁（網址後面有 #offline） */
 const OFFLINE = !GAS && /offline/.test(location.hash);
 /* ---------- 待同步：沒網路時做的修改先排隊，存在外殼頁面，有網路時依序送出 ---------- */
@@ -1907,7 +1923,8 @@ async function refreshData(manual, force){
   const btn = document.querySelector('.refresh'); if (btn) btn.classList.add('spin');
   if (manual) toast('從試算表更新中…');
   const gen = WGEN;
-  try { const r = await callRetry('getAll', [], 2);
+  try { const r = await callRetry('getAll', manual ? [] : [(D && D._ver) || ''], 2);
+    if (r && r._same) { lastFetch = Date.now(); if (manual) toast('已經是最新的 ✓', 1200); return; }
     /* 讀取期間若有新的修改，這份資料已經過時：丟掉，避免把剛做的動作蓋回去 */
     if (r && (gen !== WGEN || PENDING.length)) { lastFetch = 0; if (manual) toast('已更新 ✓', 1200); return; }
     if (r) { D = r; lastFetch = Date.now(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; render(); } if (manual) toast('已更新 ✓', 1200); }
@@ -2012,7 +2029,7 @@ function fixTimes(){ if (!D) return; for (const t in D) { const rows = D[t]; if 
 function render(){
   if(!D) return;
   fixTimes();
-  if (st.tab!=='money') MSHOW = false;
+  if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -2242,6 +2259,98 @@ function monthSum(m){
   return {rows, out, inc, byCat, budget};
 }
 
+/* ---------- 快速新增：一句話判斷日期、時間、重複、記帳 ---------- */
+/* 快速新增的記帳辨識：先關閉（網站記帳還不會同步更新「財務_帳戶」的餘額），改成 true 就會打開 */
+const QA_MONEY = false;
+const QA_WD = '日一二三四五六';
+const qaWdIdx = c => QA_WD.indexOf(c === '天' ? '日' : c);
+function qaNextWd(T, list){ for (let i = 0; i < 7; i++){ const d = addDays(T, i); if (list.includes(toD(d).getDay())) return d; } return T; }
+function qaMonthDay(T, n){ const y = +T.slice(0,4), m = +T.slice(5,7); let d = new Date(y, m-1, n); if (ymd(d) < T) d = new Date(y, m, n); return ymd(d); }
+const QA_CAT_HINT = [[/早餐|午餐|晚餐|宵夜|便當|吃|飯|麵|餐|飲料|咖啡|奶茶|手搖|甜點|零食|早午餐|火鍋|拉麵|麥當勞|超商/, /餐|食|飲/],
+  [/捷運|公車|計程車|uber|高鐵|台鐵|火車|機票|油錢|加油|停車|悠遊卡|交通/i, /交通/],
+  [/電影|演唱會|門票|唱歌|遊戲|追星|周邊|專輯/, /娛樂|追星|休閒/],
+  [/衣|褲|裙|鞋|包包|外套|美甲|剪髮|保養|化妝/, /服飾|治裝|美容|購物/],
+  [/房租|水費|電費|瓦斯|電話費|網路費|手機費/, /居住|帳單|生活/],
+  [/看醫生|掛號|藥|牙醫|診所/, /醫療|健康/]];
+function qaParse(src){
+  const T = TODAY(); let t = ' ' + String(src||'').replace(/\s+/g,' ').trim() + ' ';
+  let date = '', time = '', rep = '', wd = '';
+  const take = re => { const m = t.match(re); if (m) t = t.replace(m[0], ' '); return m; };
+  let m;
+  /* 重複 */
+  if ((m = take(/每(?:個)?(?:週|周|星期|禮拜)\s*([日天一二三四五六][日天一二三四五六、,，和]*)/))) {
+    const ds = [...new Set([...m[1].replace(/[、,，和]/g,'')].map(qaWdIdx))].filter(i=>i>=0).sort((a,b)=>((a+6)%7)-((b+6)%7));
+    rep = '每週' + ds.map(i=>QA_WD[i]).join(''); wd = ds.map(i=>QA_WD[i]).join('、'); date = qaNextWd(T, ds); }
+  else if (take(/每(?:個)?(?:週|周|星期|禮拜)/)) rep = '每週';
+  else if (take(/每天|每日/)) rep = '每天';
+  else if ((m = take(/每(?:個)?月\s*(\d{1,2})\s*[號日]/))) { rep = '每月'; date = qaMonthDay(T, +m[1]); }
+  else if (take(/每(?:個)?月/)) rep = '每月';
+  else if (take(/每年/)) rep = '每年';
+  /* 日期 */
+  if (!date) {
+    if (take(/大後天/)) date = addDays(T,3);
+    else if (take(/後天/)) date = addDays(T,2);
+    else if (take(/明天|明日/)) date = addDays(T,1);
+    else if (take(/今天|今日|今晚/)) date = T;
+    else if ((m = take(/下(?:個)?(?:週|周|星期|禮拜)\s*([日天一二三四五六])/))) date = addDays(weekStart(T), 7 + (qaWdIdx(m[1]) + 6) % 7);
+    else if ((m = take(/(?:這|本)?(?:週|周|星期|禮拜)\s*([日天一二三四五六])/))) date = qaNextWd(T, [qaWdIdx(m[1])]);
+    else if ((m = take(/(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*[日號]?/))) { const y = +T.slice(0,4); let d = ymd(new Date(y, +m[1]-1, +m[2])); if (d < T) d = ymd(new Date(y+1, +m[1]-1, +m[2])); date = d; }
+    else if ((m = take(/(\d{1,2})\s*[號日](?![\d元塊])/))) date = qaMonthDay(T, +m[1]);
+  }
+  /* 時間 */
+  const fixH = (pre, h) => { if (/下午|晚上|傍晚|今晚/.test(pre||'') && h < 12) return h + 12; if (/中午/.test(pre||'') && h < 11) return h + 12; if (/凌晨|早上|上午/.test(pre||'')) return h === 12 ? 0 : h; return h >= 1 && h <= 6 ? h + 12 : h; };
+  if ((m = take(/(凌晨|早上|上午|中午|下午|傍晚|晚上)?\s*(\d{1,2})\s*[:：]\s*(\d{2})/))) time = pad(fixH(m[1], +m[2])) + ':' + m[3];
+  else if ((m = take(/(凌晨|早上|上午|中午|下午|傍晚|晚上)?\s*(\d{1,2})\s*點\s*(半|(\d{1,2})\s*分?)?/))) time = pad(fixH(m[1], +m[2])) + ':' + (m[3]==='半' ? '30' : m[4] ? pad(+m[4]) : '00');
+  if (time && +time.slice(0,2) > 23) time = '';
+  /* 金額 */
+  const noMoney = t.replace(/\s+/g,' ').trim();
+  let amt = 0, inc = false;
+  if (QA_MONEY && ((m = take(/(?:NT\$?|\$|＄)\s*(\d[\d,]*)/i)) || (m = take(/(\d[\d,]*)\s*(?:元|塊)/)) || (m = take(/(?:^|\s)(\d{2,}[\d,]*)(?=\s|$)(?!\s*[份個次人張本頁題分件組堂節班位])/)))) amt = Number(String(m[1]).replace(/,/g,''));
+  if (amt && take(/收入|薪水|薪資|獎金|入帳|退款/)) inc = true;
+  const title = t.replace(/\s+/g,' ').trim();
+  return { title, noMoney, date, time, rep, wd, amt, inc, kind: amt ? 'money' : 'task' };
+}
+function qaGuessMoney(p){
+  const hist = (D['記帳']||[]).filter(r=>r['收支']===(p.inc?'收入':'支出') && r['分類']).slice().reverse();
+  const key = p.title;
+  let h = key && (hist.find(r=>r['說明']===key) || (key.length >= 2 && hist.find(r=>r['說明'] && (String(r['說明']).includes(key) || key.includes(r['說明']) && String(r['說明']).length>=2))));
+  const cats = (D['預算分類']||[]).filter(c=>c['收支']===(p.inc?'收入':'支出')).map(c=>c['分類']);
+  let cat = h ? h['分類'] : (cats.find(c=>key.includes(c)) || '');
+  if (!cat && !p.inc) for (const [re, cre] of QA_CAT_HINT) if (re.test(key)) { cat = cats.find(c=>cre.test(c)) || ''; if (cat) break; }
+  if (cat && !cats.includes(cat)) cat = '';
+  return { cat, acct: h ? h['帳戶'] : '' };
+}
+function qaRecord(p){
+  if (p.kind==='money') { const g = qaGuessMoney(p);
+    return { name:'記帳', rec:{ '金額':p.amt, '收支':p.inc?'收入':'支出', '幣別':'TWD', '分類':g.cat, '說明':p.title, '帳戶':g.acct || '電子支付', '日期':p.date || TODAY() }, ok: !!g.cat }; }
+  const rec = { '標題':p.amt ? p.noMoney : p.title, '類型':p.time ? '行程' : '待辦', '日期':p.date || TODAY(), '時間':p.time, '分類':'個人', '重複':p.rep || '無', '狀態':'未開始' };
+  return { name:'待辦行程', rec, ok: !!p.title };
+}
+function qaPreview(){
+  const box = $('#qaPrev'), inp = $('#qaIn'); if (!box || !inp) return;
+  const v = inp.value.trim(); if (!v) { box.innerHTML = ''; return; }
+  const p = qaParse(v); if (st.qaKind && st.qaKind !== p.kind && (st.qaKind==='task' || p.amt)) p.kind = st.qaKind;
+  const r = qaRecord(p), o = r.rec;
+  const when = d => d ? md(d) + '（' + WD[toD(d).getDay()] + '）' : '';
+  const sw = p.amt ? `<button type="button" class="qa-sw" data-act="qasw" data-v="${p.kind==='money'?'task':'money'}">改成${p.kind==='money'?'待辦':'記帳'}</button>` : '';
+  box.innerHTML = r.name==='記帳'
+    ? `<span class="qa-k">記帳</span>${esc(o['收支'])} ${money(o['金額'])} · ${esc(o['說明']||'（沒有說明）')} · ${o['分類'] ? esc(o['分類']) : '<b>分類待選</b>'} · ${esc(when(o['日期']))}${sw}`
+    : `<span class="qa-k">待辦</span>${esc(o['標題']||'（還沒有標題）')} · ${esc(when(o['日期']))}${o['時間']?' '+esc(o['時間']):''}${o['重複']!=='無'?' · ↻ '+esc(o['重複']):''}${sw}`;
+}
+function qaSubmit(detail){
+  const inp = $('#qaIn'); if (!inp) return; const v = inp.value.trim();
+  if (!v) { if (detail) openForm('待辦行程', null, {'日期': TODAY()}); else inp.focus(); return; }
+  const p = qaParse(v); if (st.qaKind && (st.qaKind==='task' || p.amt)) p.kind = st.qaKind;
+  const r = qaRecord(p);
+  if (detail || !r.ok) { const pre = Object.assign({}, r.rec); if (r.name==='待辦行程' && /^每週./.test(pre['重複'])) { pre['重複星期'] = pre['重複'].slice(2).split('').join('、'); pre['重複'] = '每週'; }
+    openForm(r.name, null, pre); if (!r.ok && !detail) toast(r.name==='記帳' ? '選一下分類就好' : '寫一下要做什麼', 1600); inp.value = ''; st.qaKind = ''; return; }
+  run('saveRow', [r.name, r.rec]);
+  inp.value = ''; st.qaKind = ''; qaPreview(); render();
+  toast(r.name==='記帳' ? '記好了：' + r.rec['說明'] + ' ' + money(r.rec['金額']) + ' ✓' : '已新增：' + r.rec['標題'] + '（' + md(r.rec['日期']) + (r.rec['時間']?' '+r.rec['時間']:'') + '）✓', 1800);
+}
+document.addEventListener('input', e => { if (e.target && e.target.id==='qaIn') { st.qaKind = ''; qaPreview(); } });
+document.addEventListener('keydown', e => { if (e.target && e.target.id==='qaIn' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); qaSubmit(); } });
+
 /* ---------- 今日 ---------- */
 /* 優先度：高 → 中 → 低 */
 const PRI = t => ({'高':0,'中':1,'低':2})[t['優先度']] ?? 1;
@@ -2274,6 +2383,8 @@ function vHome(){
   return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${todays.length} 件事${overdue.length?`，${overdue.length} 件已逾期`:''}</h1></header>
   ${overdue.length?`<section class="card"><div class="card-h"><h2>已逾期</h2><span class="sub">${overdue.length}</span></div>${overdue.map(ovRow).join('')}</section>`:''}
   <section class="card"><div class="card-h"><h2>今天</h2><div class="side"><button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
+    <div class="qa"><input id="qaIn" enterkeyhint="done" autocomplete="off" placeholder="一句話新增：週五 3點 看牙醫、每週一三 倒垃圾"><button type="button" class="qa-go" data-act="qago" aria-label="新增">${icon('<path d="M12 5v14M5 12h14"/>',16)}</button></div>
+    <div id="qaPrev" class="qa-prev"></div>
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
     ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
   ${waitingCard(waiting)}
@@ -2398,7 +2509,55 @@ function vHabits(){
 }
 
 /* ---------- 更多 ---------- */
+/* ---------- 每月回顧：記帳統計＋生活紀錄 ---------- */
+function vReview(){
+  if (!WPH) loadWardPhotos();
+  const T = TODAY(), m = st.month || T.slice(0,7), [y, mo] = m.split('-').map(Number);
+  const pm = (()=>{ const d = new Date(y, mo-2, 1); return d.getFullYear()+'-'+pad(d.getMonth()+1); })();
+  const dim = new Date(y, mo, 0).getDate(), cur = m === T.slice(0,7), days = cur ? +T.slice(8,10) : (m > T.slice(0,7) ? 0 : dim);
+  const inM = d => String(d||'').slice(0,7) === m;
+  /* 記帳 */
+  const ms = monthSum(m), ps = monthSum(pm);
+  const pct = (a, b) => b ? Math.round((a-b)/b*100) : null;
+  const chg = pct(ms.out, ps.out);
+  const cats = Object.entries(ms.byCat).sort((a,b)=>b[1]-a[1]);
+  const top = cats[0] ? cats[0][1] : 0;
+  const big = ms.rows.filter(r=>r['收支']==='支出').sort((a,b)=>num(b['金額'])-num(a['金額']))[0];
+  const arrow = n => n===null ? '' : n > 0 ? `<span style="color:var(--red)">▲ ${n}%</span>` : n < 0 ? `<span style="color:#3E7A5E">▼ ${-n}%</span>` : '持平';
+  const moneyCard = `<section class="card"><div class="card-h"><h2>記帳</h2><span class="sub">${ms.rows.length} 筆</span></div>
+    <div class="stats"><div><div class="l">支出</div><div class="v">${money(ms.out)}</div></div><div><div class="l">收入</div><div class="v" style="color:var(--green)">${money(ms.inc)}</div></div><div><div class="l">結餘</div><div class="v" style="color:${ms.inc-ms.out<0?'var(--red)':'inherit'}">${money(ms.inc-ms.out)}</div></div></div>
+    <div class="rv-line">比上個月 ${chg===null ? '<span class="muted">（上個月沒有紀錄）</span>' : arrow(chg) + ` <span class="muted">（上個月 ${money(ps.out)}）</span>`}</div>
+    ${days ? `<div class="rv-line">每天平均花 ${money(ms.out/days)}${ms.budget ? ` · 預算用了 ${Math.round(ms.out/ms.budget*100)}%` : ''}</div>` : ''}
+    ${cats.length ? `<div class="rv-sub">花在哪裡</div>${cats.map(([c,v])=>{ const p = pct(v, ps.byCat[c]||0);
+      return `<div class="rv-cat"><span class="rv-cn"><i class="dot" style="background:${catColor(c)}"></i>${esc(c)}</span><div class="bar"><i style="width:${top?v/top*100:0}%;background:${catColor(c)}"></i></div><span class="rv-amt">${money(v)}${ps.byCat[c] ? `<span class="rv-chg">${p>0?'▲':p<0?'▼':'＝'}${p?Math.abs(p)+'%':''}</span>` : '<span class="rv-chg muted">新</span>'}</span></div>`; }).join('')}` : '<div class="empty">這個月還沒有支出紀錄。</div>'}
+    ${big ? `<div class="rv-sub">最大一筆</div><div class="row tap" data-edit="記帳" data-id="${esc(big.ID)}"><div class="main"><div class="t">${esc(big['說明']||big['分類'])}</div><div class="m">${esc(big['分類'])} · ${esc(nice(big['日期']))}</div></div><span class="amt">${money(big['金額'])}</span></div>` : ''}</section>`;
+  /* 習慣 */
+  const habits = (D['習慣']||[]).filter(x=>isOn(x['啟用']));
+  const logs = (D['打卡紀錄']||[]).filter(l=>inM(l['日期']));
+  const habitCard = habits.length ? `<section class="card"><div class="card-h"><h2>習慣</h2><span class="sub">${days ? '到目前 ' + days + ' 天' : ''}</span></div>
+    ${habits.map(h=>{ const n = new Set(logs.filter(l=>l['習慣']===h.ID).map(l=>l['日期'])).size, goal = Math.round(num(h['每週目標次數']||7) * (days||dim) / 7) || 1;
+      return `<div class="rv-cat"><span class="rv-cn">${esc(h['習慣'])}</span><div class="bar"><i style="width:${Math.min(100, n/goal*100)}%;background:var(--bamboo)"></i></div><span class="rv-amt">${n} 天<span class="muted"> / 目標 ${goal}</span></span></div>`; }).join('')}</section>` : '';
+  /* 穿搭 */
+  const ws = (D['穿著紀錄']||[]).filter(w=>inM(w['日期'])), wdays = new Set(ws.map(w=>w['日期'])).size, cnt = {};
+  ws.forEach(w => { const ids = new Set(wearIds(w)); if (w['穿搭ID']) outfitItems((outfits().find(o=>o.ID===w['穿搭ID'])||{})).forEach(c=>ids.add(c.ID)); ids.forEach(id => cnt[id] = (cnt[id]||0) + 1); });
+  const topC = Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([id,n])=>[clothes().find(c=>c.ID===id), n]).filter(x=>x[0]);
+  const wearCard = `<section class="card"><div class="card-h"><h2>穿搭</h2><span class="sub">記了 ${wdays} 天</span></div>
+    ${topC.length ? `<div class="rv-sub">最常穿</div><div class="rv-clo">${topC.map(([c,n])=>`<div class="tap" data-act="wview" data-id="${esc(c.ID)}"><div class="rv-img">${clothImg(c)}</div><div class="small">${esc(c['名稱']||c['分類'])}</div><div class="small muted">${n} 次</div></div>`).join('')}</div>` : '<div class="empty">這個月還沒有穿著紀錄。</div>'}</section>`;
+  /* 美甲 */
+  const nl = (D['美甲紀錄']||[]).filter(r=>inM(r['日期'])).sort((a,b)=>String(a['日期']).localeCompare(String(b['日期'])));
+  const nailCard = `<section class="card"><div class="card-h"><h2>美甲</h2><span class="sub">${nl.length} 次${nl.length ? ' · ' + money(nl.reduce((a,r)=>a+num(r['價格']),0)) : ''}</span></div>
+    ${nl.length ? nl.map(r=>`<div class="row tap" data-edit="美甲紀錄" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['款式']||r['類型']||'美甲')}</div><div class="m">${esc([nice(r['日期']), r['店家']].filter(Boolean).join(' · '))}</div></div>${r['價格']?`<span class="amt">${money(r['價格'])}</span>`:''}</div>`).join('') : '<div class="empty">這個月沒有做美甲。</div>'}</section>`;
+  /* 日記 */
+  const dl = (D['日記']||[]).filter(r=>inM(r['日期']) && String(r['內容']||'').trim());
+  const dset = new Set(dl.map(r=>r['日期'])); let best = 0, sk = 0; for (let i = 1; i <= dim; i++) { if (dset.has(m+"-"+pad(i))) { sk++; best = Math.max(best, sk); } else sk = 0; }
+  const diaryCard = `<section class="card"><div class="card-h"><h2>日記</h2><span class="sub">${dset.size} 篇</span></div>
+    ${dset.size ? `<div class="rv-line">${days ? `${days} 天裡寫了 ${dset.size} 天（${Math.round(dset.size/days*100)}%）` : ''}${best > 1 ? ` · 最長連續寫 ${best} 天` : ''}</div>` : '<div class="empty">這個月還沒有寫日記。</div>'}</section>`;
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>每月回顧</h1><button class="mhide-btn" data-act="mhide" aria-label="${mHide()?'顯示金額':'隱藏金額'}">${mHide() ? icon('<path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>', 18) : icon('<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>', 18)}</button><div class="month-nav"><button data-month="-1">‹</button><span style="min-width:72px;text-align:center;font-family:var(--serif);font-weight:700">${y}年${mo}月</span><button data-month="1">›</button></div></div>
+    ${moneyCard}${habitCard}${wearCard}${nailCard}${diaryCard}`;
+}
+
 function vMore(){
+  if (st.more==='每月回顧') return vReview();
   if (st.more==='習慣') return vHabits();
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
@@ -2436,7 +2595,8 @@ function vMore(){
     '經期': (()=>{ const P = periodInfo(); if (P.cur) return '第 ' + P.cur.day + ' 天 · 下次預計 ' + nice(P.next); if (!P.next) return '記錄哪幾天來、預計下次'; const n = diff(P.next, TODAY()); return n > 0 ? '預計 ' + nice(P.next) + ' · 還有 ' + n + ' 天' : n === 0 ? '預計今天' : '比預計晚 ' + (-n) + ' 天'; })(),
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
-    '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})()
+    '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})(),
+    '每月回顧': (()=>{ const mo = +TODAY().slice(5,7); return mo + ' 月的花費、習慣、穿搭'; })()
   };
   return `<div class="page-title"><h1>更多</h1><div style="display:flex;gap:8px"><button class="btn" data-act="search">搜尋</button><button class="btn" data-font="" data-role="title">Aa 字體</button></div></div><div class="tiles">${MORE.map(([k,l,p])=>`<button class="tile" data-more="${k}"><div><div class="ic">${p==='SEAL'?sealIcon(18):icon(p,18)}</div><h3>${l}</h3></div><div class="s">${esc(sub[k])}</div></button>`).join('')}</div>
   <div class="small muted" style="text-align:center;margin-top:22px">資料儲存在你的 Google 試算表${GAS?'':' · 目前為預覽模式（範例資料，不會儲存）'}</div>`;
@@ -6423,7 +6583,9 @@ document.addEventListener('click', e => {
     else if (d.act==='wishview') wishLook(id);
     else if (d.act==='wish-done') { if (d.close) closeSheet(); const r=(D['想去清單']||[]).find(x=>x.ID===id); if (!r) return; const been = r['狀態']!=='已去過';
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
-    else if (d.act==='quick-add') openForm('待辦行程', null, {'日期': TODAY()});
+    else if (d.act==='quick-add') qaSubmit(true);
+    else if (d.act==='qago') qaSubmit();
+    else if (d.act==='qasw') { st.qaKind = d.v; qaPreview(); }
     else if (d.act==='quick-work') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
       openSheet(`<h2>新增工作待辦</h2><div class="menu"><button data-new="工作事項" data-cls="班級事務" data-date="${T0}">${dot(tagColor('工作'))}班級事務</button><button data-new="工作事項" data-cls="行政庶務" data-date="${T0}">${dot(tagColor('工作'))}行政庶務</button><button data-act="quick-add"><span class="muted">‹ 返回</span></button></div>`); }
     else if (d.act==='place-search') { const f=$('#form'), q=f['地點'].value.trim() || (f['名稱'] ? f['名稱'].value.trim() : ''), box=$('#placeRes'); if (!q) { f['地點'].focus(); return; } if (!f['地點'].value.trim()) f['地點'].value = q;
@@ -6900,8 +7062,9 @@ applyFonts();
     if (!c) c = await cacheFromShell();
     try { if (c) { D = JSON.parse(c); render(); window.__booted = true; } } catch(e){ D = null; } }
   if (GAS) { try { await flushQueue(); } catch(e) {} window.addEventListener('online', () => { flushQueue().then(n => { if (n) refreshData(false, true); }); }); }
-  try { const r = await callRetry('getAll', [], 3); if (!r) throw new Error('伺服器回傳空資料');
-    const had = !!D; D = r; lastFetch = Date.now(); cache(); if (had) renderKeep(); else render(); window.__booted = true; }
+  try { const r = await callRetry('getAll', [(D && D._ver) || ''], 3); if (!r) throw new Error('伺服器回傳空資料');
+    if (r._same && D) { lastFetch = Date.now(); window.__booted = true; appCheck(); return; }
+    const had = !!D; D = r; lastFetch = Date.now(); cache(); if (had) renderKeep(); else render(); window.__booted = true; appCheck(); }
   catch(e){ window.__booted = true;
     const msg = String(e.message||e).replace(/^Error:\s*/,'');
     if (D) toast('暫時連不上伺服器，先顯示上次的資料（'+msg.slice(0,40)+'）', 5000);
