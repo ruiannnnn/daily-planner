@@ -697,6 +697,23 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .btn.solid{background:var(--coral);color:#3E3A39}
 .card-add{border:var(--inkm);background:var(--yellow);color:#3E3A39}
 .card-add:active{background:var(--coral);color:#3E3A39}
+.xweek{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:12.5px;color:var(--muted)}.xweek i{display:block;width:26px;height:26px;margin:4px auto 0;border-radius:50%;border:var(--inkm);background:#FFFFFF}.xweek .on i{background:var(--bamboo)}.xweek .today span{color:var(--ink);font-weight:700}
+.xplans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}.xplan{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#FFFFFF;border:var(--inkb);border-radius:22px;padding:14px;color:var(--ink);font:inherit}.xplan b{font-size:16px;font-weight:700;line-height:1.35}.xplan .m{font-size:12.5px;color:var(--muted)}.xplan .tag{font-size:11px}
+.xdesc{white-space:pre-line;line-height:1.75;font-size:14.5px;margin:8px 0}.xvid{display:inline-block;margin:6px 0 2px;color:var(--green);font-weight:700;text-decoration:none}
+.xstart{display:block;width:100%;margin:14px 0 2px;padding:13px;border:var(--inkb);border-radius:99px;background:var(--coral);color:#3E3A39;font:inherit;font-size:17px;font-weight:700}.xstart:disabled{opacity:.45}
+.xthumb{flex:none;width:48px;height:48px;border-radius:14px;border:var(--inkm);object-fit:cover;background:#FFFFFF}.xnum{display:grid;place-items:center;font-weight:700;background:var(--aqua)}
+.xphs{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}.xphs img{flex:none;height:150px;border-radius:14px;border:var(--inkm)}
+#xplay{position:fixed;inset:0;z-index:70;background:#FFFCF6;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}#xplay.show{display:flex}body.xplaying{overflow:hidden}
+.xp-top{display:flex;align-items:center;gap:10px}.xp-ic{flex:none;width:38px;height:38px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:16px;color:#3E3A39}.xp-prog{flex:1;height:10px;border:2px solid #3E3A39;border-radius:99px;overflow:hidden;background:#F1EAE0}.xp-prog i{display:block;height:100%;background:var(--bamboo);transition:width .3s}.xp-cnt{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.xp-main{flex:1;overflow-y:auto;display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 4px}.xp-phase{font-size:13px;border:2px solid #3E3A39;border-radius:99px;padding:1px 12px;background:var(--yellow)}.xp-phase.go{background:var(--bamboo)}
+.xp-name{font-family:var(--serif);font-size:28px;margin:10px 0 6px;line-height:1.3}.xp-side{display:inline-block;margin-left:8px;font-size:15px;border:2px solid #3E3A39;border-radius:99px;padding:0 10px;background:var(--aqua);vertical-align:5px;font-family:var(--sans)}
+.xp-img{max-width:100%;max-height:28vh;border-radius:18px;border:var(--inkm);margin:4px 0 8px}
+.xp-ringbox{position:relative;width:min(56vw,220px);aspect-ratio:1;margin:6px 0}.xp-ringbox svg{width:100%;height:100%;transform:rotate(-90deg)}.xp-track{fill:none;stroke:#F1EAE0;stroke-width:9}.xp-ring{fill:none;stroke:var(--coral);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .2s linear}.xp-ring.prep{stroke:var(--yellow)}
+.xp-num{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-variant-numeric:tabular-nums;font-family:var(--serif)}
+.xp-reps{font-family:var(--serif);font-size:72px;line-height:1.1;margin:10px 0 0}.xp-reps small{font-size:24px}.xp-main .xstart{max-width:260px}
+.xp-desc{white-space:pre-line;line-height:1.75;font-size:15px;text-align:left;margin:10px 0 0;max-width:420px}.xp-next{font-size:13px;color:var(--muted);margin-top:12px}
+.xp-ctl{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px}.xp-b{padding:12px 6px;border:var(--inkm);border-radius:99px;background:#FFFFFF;color:#3E3A39;font:inherit;font-size:15px}.xp-b.main{background:var(--yellow);font-weight:700}
+.xp-done{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px}.xp-big{font-family:var(--serif);font-size:36px}.xp-sub{color:var(--muted);line-height:1.7}.xp-btns{display:flex;gap:10px;width:100%;max-width:320px;margin-top:10px}.xp-btns>*{flex:1;margin:0}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1273,6 +1290,30 @@ const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','�
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
 const SCHEMA = {
+  '運動方案':{name:'運動方案', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：床上瑜珈'},
+    {k:'分類',t:'chips',o:['伸展','瑜珈','放鬆','肌力','有氧','其他'],d:'伸展'},
+    {k:'說明',lab:'什麼時候做、注意事項',t:'area'},
+    {k:'影片',lab:'整套的教學影片',t:'url',ph:'YouTube 連結（可空白）'},
+    {k:'打卡習慣',lab:'做完順便幫哪個習慣打卡',t:'chips',get o(){ return ['不打卡'].concat((D && D['習慣']||[]).filter(x=>isOn(x['啟用'])).map(x=>x['習慣'])); },d:'不打卡',fb:'不打卡'},
+    {k:'排序',t:'hidden',d:99},
+    {k:'建立時間',t:'hidden'}]},
+  '運動動作':{name:'動作', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：仰臥扭轉'},
+    {k:'說明',lab:'怎麼做（一行一個步驟）',t:'area',ph:'例如：雙膝彎曲倒向一側，頭轉向另一側'},
+    {k:'秒數',lab:'做幾秒（計時的動作）',t:'num'},
+    {k:'次數',lab:'做幾下（數次數的動作，沒填秒數時才會用）',t:'num'},
+    {k:'兩邊',lab:'左右兩邊各做一次',t:'bool'},
+    {k:'影片',lab:'這個動作的教學影片',t:'url',ph:'YouTube 連結（可空白）'},
+    {k:'方案ID',t:'hidden'},
+    {k:'排序',t:'hidden'}]},
+  '運動紀錄':{name:'運動紀錄', label:'方案名稱', fields:[
+    {k:'日期',t:'date',d:()=>TODAY()},
+    {k:'方案名稱',lab:'做了什麼',t:'text',req:1},
+    {k:'分鐘',t:'num'},
+    {k:'備註',t:'area'},
+    {k:'方案ID',t:'hidden'},
+    {k:'完成時間',t:'hidden'}]},
   '待辦行程':{name:'待辦', label:'標題', fields:[
     {k:'標題',t:'text',req:1,ph:'要做什麼？'},
     {k:'類型',t:'chips',o:['待辦','行程','重要日期'],d:'待辦'},
@@ -1761,6 +1802,7 @@ const starSvg = on => `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidd
 /* 優先度星星：低 1 顆、中 2 顆、高 3 顆，從右邊開始亮 */
 function priStars(p){ const n = {'低':1,'中':2,'高':3}[p]; if (!n) return ''; return `<span class="pstars" role="img" aria-label="優先度${esc(p)}">${[1,2,3].map(i=>starSvg(i>3-n)).join('')}</span>`; }
 const MORE = [
+  ['運動','運動','<circle cx="13.5" cy="4.5" r="1.8"/><path d="M10 21l2.5-6 3 2.5V21M8.5 11.5l3-3.5 3.5 2 2.5-1.5M12.5 8l-1 6.5-4 1.5"/>'],
   ['每月回顧','每月回顧','<rect x="4" y="4.5" width="16" height="16" rx="3"/><path d="M8.5 16.5v-3M12 16.5v-6M15.5 16.5v-4.5"/>'],
   ['旅遊','旅遊','<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
   ['專案','專案','<path d="M4 6h16M4 12h10M4 18h7"/><path d="M16 16l2 2 4-4"/>'],
@@ -1817,8 +1859,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612220125';
-const APP_NOTE = '打開網站時會提示已更新到新版';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612220200';
+const APP_NOTE = '新增運動區（更多 → 運動）';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2514,6 +2556,218 @@ function vHabits(){
 }
 
 /* ---------- 更多 ---------- */
+/* ================= 運動區：運動方案、動作、計時帶著做、紀錄 ================= */
+const X_CATS = ['伸展','瑜珈','放鬆','肌力','有氧','其他'];
+const xPlans = () => (D['運動方案']||[]).slice().sort((a,b)=>num(a['排序']||99)-num(b['排序']||99) || String(a['建立時間']||'').localeCompare(String(b['建立時間']||'')));
+const xMoves = pid => (D['運動動作']||[]).filter(m=>m['方案ID']===pid).sort((a,b)=>num(a['排序'])-num(b['排序']));
+const xRecs = () => (D['運動紀錄']||[]).slice().sort((a,b)=>String(b['日期']+b['完成時間']).localeCompare(String(a['日期']+a['完成時間'])));
+const X_PREP = 5, X_SWITCH = 3, X_REP_SEC = 4;
+function xMoveSecs(m){ const one = num(m['秒數']) || num(m['次數']) * X_REP_SEC || 30; return isOn(m['兩邊']) ? one * 2 + X_SWITCH : one; }
+function xPlanMin(pid){ const ms = xMoves(pid); if (!ms.length) return 0; return Math.max(1, Math.round((ms.reduce((a,m)=>a+xMoveSecs(m),0) + ms.length * X_PREP) / 60)); }
+function xMeta(m){ const a = num(m['秒數']) ? num(m['秒數']) + ' 秒' : num(m['次數']) ? num(m['次數']) + ' 下' : ''; return [a, isOn(m['兩邊']) ? '左右各一次' : ''].filter(Boolean).join(' · '); }
+const xEmb = u => { const s = String(u||'').trim(); return /^https?:\/\//i.test(s) ? s : ''; };
+
+/* 照片（動作示意圖） */
+let XPH = null, xphLoading = false, XUP = null;
+function loadXPhotos(){ if (XPH || xphLoading) return; xphLoading = true;
+  call('getPhotos', '運動照片').then(p => { XPH = p || []; xphLoading = false; if (st.tab==='more' && st.more==='運動' && !$('#sheet').classList.contains('show')) render(); }).catch(() => { XPH = []; xphLoading = false; }); }
+const xPhotos = mid => (XPH||[]).filter(p=>p['動作ID']===mid).sort((a,b)=>(b['說明']==='封面')-(a['說明']==='封面'));
+function xThumb(m, i){ const p = xPhotos(m.ID)[0]; return p ? `<img class="xthumb" src="${esc(p['縮圖'])}" alt="" loading="lazy">` : `<span class="xthumb xnum">${i+1}</span>`; }
+function xPhotoInput(){ let el = $('#xPhotoInput'); if (!el) { el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*'; el.multiple = true; el.hidden = true; el.id = 'xPhotoInput'; document.body.appendChild(el);
+  el.onchange = e => { const files = [...e.target.files]; e.target.value = ''; const id = XUP; XUP = null; if (id && files.length) uploadXPhotos(id, files); }; } return el; }
+async function uploadXPhotos(mid, files){
+  if (!XPH) XPH = []; let okN = 0, err = '';
+  for (let i = 0; i < files.length; i++) {
+    toast(`上傳示意圖${files.length>1?' '+(i+1)+'/'+files.length:''}…`);
+    try { const full = await resizeImage(files[i], 1600, 0.85), thumb = await makeThumb(files[i], true);
+      XPH.push(await call('uploadPhoto2', '運動照片', {'動作ID': mid}, full.split(',')[1], thumb, files[i].name || 'move.jpg')); okN++; }
+    catch(e) { err = String(e && e.message || e).replace(/^Error:\s*/,''); break; }
+  }
+  if (err) toast((okN ? `已上傳 ${okN} 張，第 ${okN+1} 張失敗：` : '上傳失敗：') + err, 8000); else toast('示意圖已上傳 ✓', 1400);
+  if ($('#sheet').classList.contains('show') && XMV === mid) xMoveSheet(mid); else render();
+}
+
+/* 運動區首頁 */
+function vExercise(){
+  loadXPhotos();
+  if (st.xp && (D['運動方案']||[]).some(p=>p.ID===st.xp)) return vXPlan(st.xp);
+  st.xp = null;
+  const T = TODAY(), ws = weekStart(T), plans = xPlans(), recs = xRecs();
+  const wk = recs.filter(r=>r['日期']>=ws && r['日期']<=addDays(ws,6)), days = new Set(wk.map(r=>r['日期']));
+  const head = `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>運動</h1><button class="btn solid" data-new="運動方案">＋ 新方案</button></div>`;
+  const week = `<section class="card"><div class="card-h"><h2>這週</h2><span class="sub">${wk.length} 次 · ${wk.reduce((a,r)=>a+num(r['分鐘']),0)} 分鐘</span></div>
+    <div class="xweek">${[0,1,2,3,4,5,6].map(i=>{ const d = addDays(ws,i); return `<div class="${days.has(d)?'on':''}${d===T?' today':''}"><span>${'一二三四五六日'[i]}</span><i></i></div>`; }).join('')}</div></section>`;
+  const list = plans.length ? `<div class="xplans">${plans.map(p=>{ const n = xMoves(p.ID).length, last = recs.find(r=>r['方案ID']===p.ID);
+      return `<button class="xplan" data-act="xopen" data-id="${esc(p.ID)}"><span class="tag">${esc(p['分類']||'運動')}</span><b>${esc(p['名稱'])}</b><span class="m">${n} 個動作${n?' · 約 '+xPlanMin(p.ID)+' 分鐘':''}</span><span class="m">${last ? '上次：' + agoTxt(last['日期']) : '還沒做過'}</span></button>`; }).join('')}</div>`
+    : `<section class="card"><div class="empty" style="line-height:1.8">還沒有運動方案。<br>可以先放幾套範例，再依自己的需要修改。</div><div class="actions"><button type="button" class="save" data-act="xseed">放入 4 套範例方案</button></div></section>`;
+  const rec = recs.length ? `<div class="group-h"><span>最近的紀錄</span><span>${recs.length}</span></div><section class="card">${recs.slice(0,8).map(r=>`<div class="row tap" data-edit="運動紀錄" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['方案名稱']||'運動')}</div><div class="m">${esc(niceW(r['日期']))}${r['完成時間']?' '+esc(r['完成時間']):''}${r['備註']?' · '+esc(r['備註']):''}</div></div><span class="amt">${num(r['分鐘'])} 分</span></div>`).join('')}</section>` : '';
+  return head + week + list + rec;
+}
+function vXPlan(id){
+  const p = (D['運動方案']||[]).find(x=>x.ID===id), ms = xMoves(id), done = xRecs().filter(r=>r['方案ID']===id);
+  const vid = xEmb(p['影片']);
+  return `<button class="back" data-act="xback">‹ 運動</button><div class="page-title"><h1>${esc(p['名稱'])}</h1><button class="btn" data-edit="運動方案" data-id="${esc(id)}">編輯</button></div>
+    <section class="card"><div class="small muted">${esc(p['分類']||'運動')} · ${ms.length} 個動作${ms.length?' · 約 '+xPlanMin(id)+' 分鐘':''}${done.length?' · 做過 '+done.length+' 次':''}${p['打卡習慣']&&p['打卡習慣']!=='不打卡'?' · 做完幫「'+esc(p['打卡習慣'])+'」打卡':''}</div>
+      ${p['說明']?`<div class="xdesc">${esc(p['說明'])}</div>`:''}
+      ${vid?`<a class="xvid" href="${esc(vid)}" target="_blank" rel="noopener">▶ 看教學影片</a>`:''}
+      <button type="button" class="xstart" data-act="xstart" data-id="${esc(id)}" ${ms.length?'':'disabled'}>開始，帶著我做</button></section>
+    <div class="group-h"><span>動作</span><span>${ms.length}</span></div>
+    <section class="card">${ms.length ? ms.map((m,i)=>`<div class="row tap xrow" data-act="xmove" data-id="${esc(m.ID)}">${xThumb(m,i)}<div class="main"><div class="t">${esc(m['名稱'])}</div><div class="m">${esc(xMeta(m))}${m['說明']?' · '+esc(String(m['說明']).split('\n')[0].slice(0,30)):''}</div></div></div>`).join('') : '<div class="empty">還沒有動作，按下面的按鈕新增。</div>'}
+      <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="xaddmove" data-id="${esc(id)}">＋ 新增動作</button></div></section>
+    <div class="small muted" style="text-align:center;margin:6px 0 18px">做的時候如果覺得痛，就停下來，不要勉強。</div>`;
+}
+let XMV = null;
+function xMoveSheet(mid){
+  const m = (D['運動動作']||[]).find(x=>x.ID===mid); if (!m) return; XMV = mid;
+  const ms = xMoves(m['方案ID']), i = ms.findIndex(x=>x.ID===mid), ph = xPhotos(mid), vid = xEmb(m['影片']);
+  openSheet(`<div class="small muted">第 ${i+1} 個動作${xMeta(m)?' · '+esc(xMeta(m)):''}</div><h2 style="margin:2px 0 10px">${esc(m['名稱'])}</h2>
+    ${ph.length?`<div class="xphs">${ph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-act="xphview" data-id="${esc(p.ID)}">`).join('')}</div>`:''}
+    <button type="button" class="btn" data-act="xphadd" data-id="${esc(mid)}" style="margin:2px 0 10px">＋ 加示意圖</button>
+    ${m['說明']?`<div class="xdesc">${esc(m['說明'])}</div>`:'<div class="empty">還沒有寫步驟說明。</div>'}
+    ${vid?`<a class="xvid" href="${esc(vid)}" target="_blank" rel="noopener">▶ 看這個動作的影片</a>`:''}
+    <div class="actions" style="flex-wrap:wrap">${i>0?`<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="xmv" data-id="${esc(mid)}" data-v="-1">往上移</button>`:''}${i<ms.length-1?`<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="xmv" data-id="${esc(mid)}" data-v="1">往下移</button>`:''}<button type="button" class="save" data-edit="運動動作" data-id="${esc(mid)}">編輯</button></div>`);
+}
+function xPhotoSheet(pid){
+  const p = (XPH||[]).find(x=>x.ID===pid); if (!p) return; const mid = p['動作ID'];
+  openSheet(`<div style="border-radius:14px;overflow:hidden;background:var(--line);margin-bottom:12px"><img src="${esc(p['縮圖'])}" alt="" style="width:100%;display:block"></div>
+    <div class="actions"><button type="button" class="del" data-act="xphdel" data-id="${esc(pid)}">刪除這張</button>${xPhotos(mid)[0]&&xPhotos(mid)[0].ID!==pid?`<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="xphcover" data-id="${esc(pid)}">設成第一張</button>`:''}<button type="button" class="save" data-act="xmove" data-id="${esc(mid)}">返回</button></div>`);
+}
+function xMoveOrder(mid, dir){
+  const m = (D['運動動作']||[]).find(x=>x.ID===mid); if (!m) return;
+  const ms = xMoves(m['方案ID']), i = ms.findIndex(x=>x.ID===mid), j = i + dir; if (j < 0 || j >= ms.length) return;
+  const arr = ms.slice(); [arr[i], arr[j]] = [arr[j], arr[i]];
+  run('saveRows', ['運動動作', arr.map((x,k)=>({ID:x.ID, '排序':k+1}))]); xMoveSheet(mid); render();
+}
+
+/* ---------- 計時帶著做 ---------- */
+let XP = null, XAC = null, XWL = null;
+function xSoundOn(){ try { return localStorage.getItem('xSound') !== '0'; } catch(e) { return true; } }
+function xBeep(f, ms){ if (!xSoundOn()) return; try { XAC = XAC || new (window.AudioContext || window.webkitAudioContext)(); const o = XAC.createOscillator(), g = XAC.createGain();
+  o.frequency.value = f || 880; o.connect(g); g.connect(XAC.destination); const t = XAC.currentTime; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.25, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + (ms||150)/1000); o.start(t); o.stop(t + (ms||150)/1000 + .05); } catch(e) {} }
+function xSpeak(text){ if (!xSoundOn() || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+  const v = vs.find(x=>/zh[-_]TW/i.test(x.lang)) || vs.find(x=>/zh/i.test(x.lang)); if (v) u.voice = v; u.lang = v ? v.lang : 'zh-TW'; u.rate = 1; speechSynthesis.speak(u); } catch(e) {} }
+function xStart(pid){
+  const p = (D['運動方案']||[]).find(x=>x.ID===pid), ms = xMoves(pid); if (!p || !ms.length) return;
+  const steps = [];
+  ms.forEach(m => { const sides = isOn(m['兩邊']) ? ['左邊','右邊'] : [''];
+    sides.forEach((sd, k) => { steps.push({m, side:sd, prep: k ? X_SWITCH : X_PREP, secs: num(m['秒數']), reps: num(m['次數'])}); }); });
+  XP = { p, steps, i: 0, phase: 'prep', left: steps[0].prep, end: 0, paused: false, t0: Date.now(), pausedMs: 0, pauseAt: 0, timer: null, done: false };
+  try { XAC = XAC || new (window.AudioContext || window.webkitAudioContext)(); XAC.resume && XAC.resume(); } catch(e) {}
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => XWL = l).catch(()=>{}); } catch(e) {}
+  let el = $('#xplay'); if (!el) { el = document.createElement('div'); el.id = 'xplay'; document.body.appendChild(el); }
+  el.classList.add('show'); document.body.classList.add('xplaying');
+  xEnter('prep');
+  XP.timer = setInterval(xTick, 200);
+}
+function xEnter(phase){
+  const s = XP.steps[XP.i]; XP.phase = phase;
+  if (phase === 'prep') { XP.left = s.prep; xSpeak((XP.i===0 ? '準備開始，' : s.side==='右邊' && XP.i>0 && XP.steps[XP.i-1].m===s.m ? '換邊，' : '下一個，') + s.m['名稱'] + (s.side ? '，' + s.side : '')); }
+  else { XP.left = s.secs || 0; xBeep(1046, 260); if (!s.secs) xSpeak('做 ' + (s.reps || 10) + ' 下，做完按完成'); }
+  XP.end = Date.now() + XP.left * 1000; XP.lastSec = Math.ceil(XP.left);
+  xDraw();
+}
+function xTick(){
+  if (!XP || XP.paused || XP.done) return;
+  const s = XP.steps[XP.i]; if (XP.phase === 'go' && !s.secs) return;   // 數次數的動作：等使用者按完成
+  const left = Math.max(0, (XP.end - Date.now()) / 1000), sec = Math.ceil(left);
+  if (sec !== XP.lastSec) { XP.lastSec = sec; if (sec > 0 && sec <= 3) xBeep(660, 120); if (XP.phase==='go' && s.secs >= 20 && sec === Math.round(s.secs/2) && !s.side) xSpeak('一半了'); }
+  XP.left = left; xDrawTime();
+  if (left <= 0) xNext();
+}
+function xNext(){
+  if (!XP) return; const s = XP.steps[XP.i];
+  if (XP.phase === 'prep') return xEnter('go');
+  if (XP.i < XP.steps.length - 1) { XP.i++; return xEnter('prep'); }
+  xFinish(true);
+}
+function xPrev(){ if (!XP) return; if (XP.phase === 'go' || XP.i === 0) return xEnter('prep'); XP.i--; xEnter('prep'); }
+function xSkip(){ if (!XP) return; if (XP.i < XP.steps.length - 1) { XP.i++; xEnter('prep'); } else xFinish(true); }
+function xPause(){ if (!XP) return; if (XP.paused) { XP.paused = false; XP.pausedMs += Date.now() - XP.pauseAt; XP.end = Date.now() + XP.left * 1000; } else { XP.paused = true; XP.pauseAt = Date.now(); try { speechSynthesis.cancel(); } catch(e) {} } xDraw(); }
+function xMinutes(){ const ms = Date.now() - XP.t0 - XP.pausedMs - (XP.paused ? Date.now() - XP.pauseAt : 0); return Math.max(1, Math.round(ms / 60000)); }
+function xFinish(full){
+  if (!XP) return; XP.done = true; XP.full = full; XP.min = xMinutes(); clearInterval(XP.timer);
+  if (full) { xBeep(1318, 400); xSpeak('完成了，辛苦了'); xSave(); }
+  xDraw();
+}
+function xSave(){
+  if (!XP || XP.saved) return; XP.saved = true; const p = XP.p, now = new Date();
+  run('saveRow', ['運動紀錄', {'日期':TODAY(), '方案ID':p.ID, '方案名稱':p['名稱'], '分鐘':XP.min, '完成時間':pad(now.getHours())+':'+pad(now.getMinutes()), '備註': XP.full ? '' : '做到一半'}]);
+  const hn = p['打卡習慣']; if (hn && hn !== '不打卡') { const h = (D['習慣']||[]).find(x=>x['習慣']===hn && isOn(x['啟用'])); if (h && !habitStats(h).today) { run('toggleCheckIn', [h.ID, TODAY()]); XP.habit = hn; } }
+}
+function xClose(){ if (XP) clearInterval(XP.timer); XP = null; try { speechSynthesis.cancel(); } catch(e) {} try { XWL && XWL.release(); } catch(e) {} XWL = null;
+  const el = $('#xplay'); if (el) el.classList.remove('show'); document.body.classList.remove('xplaying'); render(); }
+function xDrawTime(){
+  const s = XP.steps[XP.i], tot = XP.phase === 'prep' ? s.prep : s.secs, n = $('#xpNum'), ring = $('#xpRing');
+  if (n && (XP.phase === 'prep' || s.secs)) n.textContent = Math.ceil(XP.left);
+  if (ring && tot) ring.style.strokeDashoffset = String(339.3 * (1 - XP.left / tot));
+}
+function xDraw(){
+  const el = $('#xplay'); if (!el || !XP) return;
+  const snd = `<button type="button" class="xp-ic" data-act="xsnd" aria-label="聲音">${xSoundOn() ? '🔊' : '🔇'}</button>`;
+  if (XP.done) {
+    el.innerHTML = `<div class="xp-done">
+      <div class="xp-big">${XP.full ? '完成了！' : '先到這裡'}</div>
+      <div class="xp-sub">${esc(XP.p['名稱'])} · 大約 ${XP.min} 分鐘</div>
+      ${XP.full ? `<div class="xp-sub">已經幫你記一筆運動紀錄 ✓${XP.habit ? '<br>「' + esc(XP.habit) + '」也打卡了 ✓' : ''}</div>` : `<div class="xp-sub">做了 ${XP.i} / ${XP.steps.length} 段，要記一筆紀錄嗎？</div>`}
+      <div class="xp-btns">${XP.full ? `<button type="button" class="xstart" data-act="xclose">好</button>` : `<button type="button" class="xp-b" data-act="xclose">不用記</button><button type="button" class="xstart" data-act="xsavepart">記下來</button>`}</div></div>`;
+    return;
+  }
+  const s = XP.steps[XP.i], nx = XP.steps[XP.i+1], ph = xPhotos(s.m.ID)[0], prep = XP.phase === 'prep', reps = !prep && !s.secs;
+  el.innerHTML = `<div class="xp-top"><button type="button" class="xp-ic" data-act="xstop" aria-label="結束">✕</button><div class="xp-prog"><i style="width:${(XP.i + (prep?0:.5)) / XP.steps.length * 100}%"></i></div><span class="xp-cnt">${XP.i+1}/${XP.steps.length}</span>${snd}</div>
+    <div class="xp-main">
+      <div class="xp-phase ${prep?'prep':'go'}">${prep ? (XP.i===0 ? '準備開始' : '準備') : (XP.paused ? '暫停中' : '開始')}</div>
+      <div class="xp-name">${esc(s.m['名稱'])}${s.side ? `<span class="xp-side">${s.side}</span>` : ''}</div>
+      ${ph ? `<img class="xp-img" src="${esc(ph['縮圖'])}" alt="">` : ''}
+      ${reps ? `<div class="xp-reps">${s.reps || 10}<small> 下</small></div><button type="button" class="xstart" data-act="xnext">做完了</button>`
+        : `<div class="xp-ringbox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="xp-track"/><circle id="xpRing" cx="60" cy="60" r="54" class="xp-ring ${prep?'prep':''}" style="stroke-dasharray:339.3"/></svg><div id="xpNum" class="xp-num">${Math.ceil(XP.left)}</div></div>`}
+      ${s.m['說明'] ? `<div class="xp-desc">${esc(s.m['說明'])}</div>` : ''}
+      ${nx ? `<div class="xp-next">下一個：${esc(nx.m['名稱'])}${nx.side?'（'+nx.side+'）':''}</div>` : '<div class="xp-next">這是最後一個了</div>'}
+    </div>
+    <div class="xp-ctl"><button type="button" class="xp-b" data-act="xprev">‹ 上一個</button><button type="button" class="xp-b main" data-act="xpause">${XP.paused ? '繼續' : '暫停'}</button><button type="button" class="xp-b" data-act="xskip">下一個 ›</button></div>`;
+  xDrawTime();
+}
+
+/* ---------- 範例方案 ---------- */
+const X_SEED = [
+  ['床上瑜珈（起床）','瑜珈','醒來後先在床上做，讓身體慢慢醒過來。動作都很溫和，做的時候配合呼吸。',[
+    ['腹式呼吸','躺平，雙手放在肚子上。\n用鼻子慢慢吸氣，讓肚子鼓起來。\n再慢慢吐氣，肚子往下沉。',60,0,0],
+    ['全身伸展','雙手往頭頂伸直，腳尖往下壓。\n像要把身體拉長一樣，維持呼吸。',30,0,0],
+    ['抱膝','雙手抱住雙膝，把膝蓋帶向胸口。\n可以左右輕輕搖晃，按摩下背。',45,0,0],
+    ['仰臥扭轉','雙膝彎曲，一起倒向一側。\n頭轉向另一側，兩邊肩膀盡量貼著床。',30,0,1],
+    ['快樂嬰兒式','雙手抓住腳掌外側，膝蓋往腋下的方向打開。\n下背貼床，可以輕輕左右搖。',45,0,0],
+    ['貓牛式','翻身成四足跪姿，手在肩膀正下方、膝蓋在髖部正下方。\n吸氣時抬頭、腰往下沉；吐氣時拱背、低頭看肚子。',0,10,0],
+    ['嬰兒式','跪坐，臀部坐向腳跟，上身往前趴。\n額頭輕靠床面，雙手往前伸，放鬆呼吸。',60,0,0]]],
+  ['肩頸放鬆','放鬆','坐著或站著都可以做，適合久坐、低頭看手機或改考卷之後。',[
+    ['聳肩放下','吸氣時把肩膀往耳朵聳起，停一秒。\n吐氣時讓肩膀一口氣放下。',0,10,0],
+    ['肩膀往後繞圈','肩膀往前、往上、往後、往下畫大圈。\n動作慢慢做，感覺肩胛骨在動。',0,10,0],
+    ['頸部側彎','頭往一側倒，耳朵靠近肩膀。\n同側的手輕放在頭上，靠手的重量就好，不要用力拉。\n另一側的肩膀往下沉。',30,0,1],
+    ['頸部斜前伸展','頭轉向一側約 45 度，再往下看向腋下的方向。\n同側的手輕放在後腦，感覺後頸斜後方拉開。',30,0,1],
+    ['下巴後收','眼睛看前方，把下巴水平往後收，像做出雙下巴。\n停兩秒再放鬆。',0,10,0],
+    ['手臂橫拉','一隻手伸直橫過胸前。\n另一隻手勾住手肘，把手臂往身體帶，肩膀放低。',30,0,1],
+    ['胸前開展','雙手在背後十指交扣，手臂伸直。\n挺胸，肩膀往後、往下，下巴微收。',30,0,0]]],
+  ['睡前伸展','放鬆','睡前在床上或地上做，動作慢、呼吸長，幫助身體放鬆下來。',[
+    ['靠牆抬腿','臀部靠近牆壁躺下，雙腿沿著牆面伸直往上。\n雙手放在身體兩側，放鬆呼吸。',90,0,0],
+    ['單腳抱膝','躺平，把一邊膝蓋抱向胸口，另一腳伸直放鬆。',30,0,1],
+    ['仰臥扭轉','雙膝彎曲，一起倒向一側。\n頭轉向另一側，兩邊肩膀貼著床面。',30,0,1],
+    ['仰臥蝴蝶式','躺平，兩腳腳掌相對，膝蓋往兩側自然打開。\n雙手放在肚子上，感受呼吸。',60,0,0],
+    ['4-7-8 呼吸','用鼻子吸氣 4 秒，停住 7 秒，再用嘴巴慢慢吐氣 8 秒。\n重複做，不舒服就改成自然呼吸。',60,0,0]]],
+  ['久坐舒緩','伸展','下課或空堂時坐在椅子上就能做，大約 4 分鐘。',[
+    ['坐姿扭轉','坐在椅子前半部，背打直。\n上身轉向一側，手扶著椅背，視線往後看。',30,0,1],
+    ['坐姿前彎','雙腳打開與肩同寬，上身慢慢往前彎。\n手垂向地面，頭和脖子放鬆。',30,0,0],
+    ['手腕伸展','手臂往前伸直、掌心朝前，另一隻手把手指往身體方向扳。\n再換成掌心朝下，把手背往身體方向壓。',20,0,1],
+    ['站姿大腿前側','站著扶牆或椅背，彎起一腳，手抓住腳踝往臀部拉。\n兩邊膝蓋靠攏，身體站直。',30,0,1],
+    ['小腿伸展','面向牆壁，一腳往後退一步，腳跟踩地。\n前腳膝蓋彎曲，身體往前，感覺後腳小腿拉開。',30,0,1]]]
+];
+function xSeed(){
+  if ((D['運動方案']||[]).length) return toast('已經有方案了', 1400);
+  const plans = [], moves = [], now = nowStr();
+  X_SEED.forEach(([name, cat, desc, ms], pi) => { const pid = newId() + pi;
+    plans.push({ID:pid, '名稱':name, '分類':cat, '說明':desc, '影片':'', '打卡習慣':'不打卡', '排序':pi+1, '建立時間':now});
+    ms.forEach(([n, d, s, r, two], mi) => moves.push({ID:newId() + pi + '_' + mi, '方案ID':pid, '排序':mi+1, '名稱':n, '說明':d, '秒數':s||'', '次數':r||'', '兩邊':!!two, '影片':''})); });
+  run('saveRows', ['運動方案', plans]); run('saveRows', ['運動動作', moves]);
+  render(); toast('放好 4 套範例方案了 ✓', 1600);
+}
+
 /* ---------- 每月回顧：記帳統計＋生活紀錄 ---------- */
 function vReview(){
   if (!WPH) loadWardPhotos();
@@ -2563,6 +2817,7 @@ function vReview(){
 
 function vMore(){
   if (st.more==='每月回顧') return vReview();
+  if (st.more==='運動') return vExercise();
   if (st.more==='習慣') return vHabits();
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
@@ -2601,6 +2856,7 @@ function vMore(){
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})(),
+    '運動': (()=>{ const ws = weekStart(TODAY()), n = (D['運動紀錄']||[]).filter(r=>r['日期']>=ws).length, p = (D['運動方案']||[]).length; return p ? (n ? '這週做了 ' + n + ' 次' : p + ' 套方案') : '伸展、瑜珈，計時帶著做'; })(),
     '每月回顧': (()=>{ const mo = +TODAY().slice(5,7); return mo + ' 月的花費、習慣、穿搭'; })()
   };
   return `<div class="page-title"><h1>更多</h1><div style="display:flex;gap:8px"><button class="btn" data-act="search">搜尋</button><button class="btn" data-font="" data-role="title">Aa 字體</button></div></div><div class="tiles">${MORE.map(([k,l,p])=>`<button class="tile" data-more="${k}"><div><div class="ic">${p==='SEAL'?sealIcon(18):icon(p,18)}</div><h3>${l}</h3></div><div class="s">${esc(sub[k])}</div></button>`).join('')}</div>
@@ -6223,6 +6479,7 @@ function readForm(form){
   if (name==='收納') o['更新時間'] = nowStr();
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name==='運動方案' && !form.dataset.id) o['建立時間'] = nowStr();
   if (name==='經期' && o['結束日'] && o['結束日'] < o['開始日']) { toast('結束日比開始日早，請再看一下', 1800); return null; }
   if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
     if (/已買|不買了/.test(o['狀態']||'') && (!old || old['狀態']!==o['狀態'])) o['完成時間'] = nowStr(); else if (!/已買|不買了/.test(o['狀態']||'')) o['完成時間'] = ''; }
@@ -6590,6 +6847,25 @@ document.addEventListener('click', e => {
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
     else if (d.act==='quick-add') qaSubmit(true);
     else if (d.act==='qago') qaSubmit();
+    else if (d.act==='xopen') { st.xp = id; render(); window.scrollTo(0,0); }
+    else if (d.act==='xback') { st.xp = null; render(); window.scrollTo(0,0); }
+    else if (d.act==='xseed') xSeed();
+    else if (d.act==='xstart') xStart(id);
+    else if (d.act==='xmove') xMoveSheet(id);
+    else if (d.act==='xaddmove') { const ms = xMoves(id); openForm('運動動作', null, {'方案ID':id, '排序':ms.length ? Math.max(...ms.map(m=>num(m['排序'])))+1 : 1}); }
+    else if (d.act==='xmv') xMoveOrder(id, Number(d.v));
+    else if (d.act==='xphadd') { XUP = id; xPhotoInput().click(); }
+    else if (d.act==='xphview') xPhotoSheet(id);
+    else if (d.act==='xphdel') { const p = (XPH||[]).find(x=>x.ID===id); if (!p) return; const mid = p['動作ID']; toast('刪除中…'); call('deletePhoto', id, '運動照片').then(()=>{ XPH = XPH.filter(x=>x.ID!==id); toast('已刪除', 1000); xMoveSheet(mid); render(); }).catch(e=>toast('刪除失敗：'+(e.message||e), 3000)); }
+    else if (d.act==='xphcover') { const p = (XPH||[]).find(x=>x.ID===id); if (!p) return; const mid = p['動作ID']; XPH.forEach(x=>{ if (x['動作ID']===mid) x['說明'] = x.ID===id ? '封面' : (x['說明']==='封面' ? '' : x['說明']); }); call('setPhotoCover', '運動照片', id, '動作ID').catch(()=>{}); xMoveSheet(mid); render(); }
+    else if (d.act==='xsnd') { try { localStorage.setItem('xSound', xSoundOn() ? '0' : '1'); } catch(e) {} if (!xSoundOn()) try { speechSynthesis.cancel(); } catch(e) {} xDraw(); }
+    else if (d.act==='xpause') xPause();
+    else if (d.act==='xprev') xPrev();
+    else if (d.act==='xskip') xSkip();
+    else if (d.act==='xnext') xNext();
+    else if (d.act==='xstop') { if (!XP) return; if (!XP.paused) xPause(); if (XP.i === 0 && XP.phase === 'prep') return xClose(); XP.i > 0 || XP.phase === 'go' ? xFinish(false) : xClose(); }
+    else if (d.act==='xsavepart') { xSave(); xClose(); toast('記下來了 ✓', 1400); }
+    else if (d.act==='xclose') xClose();
     else if (d.act==='qasw') { st.qaKind = d.v; qaPreview(); }
     else if (d.act==='quick-work') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
       openSheet(`<h2>新增工作待辦</h2><div class="menu"><button data-new="工作事項" data-cls="班級事務" data-date="${T0}">${dot(tagColor('工作'))}班級事務</button><button data-new="工作事項" data-cls="行政庶務" data-date="${T0}">${dot(tagColor('工作'))}行政庶務</button><button data-act="quick-add"><span class="muted">‹ 返回</span></button></div>`); }
@@ -7006,7 +7282,7 @@ const Local = (() => {
   const snap = () => Object.assign(JSON.parse(JSON.stringify(db)), {_today:T});
   const shift = (s,months,days) => { const p=s.split('-').map(Number); const last=new Date(p[0],p[1]-1+months+1,0).getDate(); return ymd(new Date(p[0],p[1]-1+months,Math.min(p[2],last)+days)); };
   let seq = 100;
-  function upsert(name,o){ const k=KEY[name]||'ID'; const r=db[name].find(x=>String(x[k])===String(o[k])); if(r) Object.assign(r,o); else { if(k==='ID'&&!o.ID) o.ID='N'+(seq++); db[name].push(Object.assign({},o)); } }
+  function upsert(name,o){ const k=KEY[name]||'ID'; db[name]=db[name]||[]; const r=db[name].find(x=>String(x[k])===String(o[k])); if(r) Object.assign(r,o); else { if(k==='ID'&&!o.ID) o.ID='N'+(seq++); db[name].push(Object.assign({},o)); } }
   const get = (name,id) => db[name].find(x=>String(x[KEY[name]||'ID'])===String(id));
   return {
     getAll: snap,
