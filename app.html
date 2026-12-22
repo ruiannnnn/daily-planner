@@ -1311,7 +1311,7 @@ const SCHEMA = {
   '出缺勤':{name:'出缺勤', label:'學生', fields:[
     {k:'類型',t:'chips',o:['請假','固定不來'],d:'請假'},
     {k:'學生',t:'suggest',from:['出缺勤'],req:1,ph:'學生名字'},
-    {k:'班級',t:'chips',o:CLASSES},
+    {k:'班級',t:'hidden',d:'國三班'},
     {k:'日期',lab:'請假日期',t:'date',d:()=>TODAY(),showIf:['類型','請假']},
     {k:'星期',lab:'每週哪幾天不來',t:'multi',o:['一','二','三','四','五','六','日'],showIf:['類型','固定不來']},
     {k:'結束日',lab:'到哪天為止（請一天或沒有期限就空白）',t:'date'},
@@ -1888,8 +1888,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221933';
-const APP_NOTE = '班級事務新增出缺勤';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221941';
+const APP_NOTE = '出缺勤改成只記國三班';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -3720,7 +3720,7 @@ function attRow(r, showDate, noCls){
   const fixed = r['類型'] === '固定不來';
   const when = fixed ? '每週' + String(r['星期']||'').replace(/[、,，\s]+/g,'') + (r['結束日'] ? '，到 ' + nice(r['結束日']) : '')
     : (r['結束日'] && r['結束日'] !== r['日期'] ? nice(r['日期']) + '–' + nice(r['結束日']) : niceW(r['日期']));
-  return `<div class="row tap" data-edit="出缺勤" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['學生'])}${r['班級'] && !noCls ? ` <span class="small muted">${esc(r['班級'])}</span>` : ''}</div>
+  return `<div class="row tap" data-edit="出缺勤" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['學生'])}${r['班級'] && r['班級'] !== '國三班' && !noCls ? ` <span class="small muted">${esc(r['班級'])}</span>` : ''}</div>
     <div class="m">${[showDate || fixed ? esc(when) : '', r['原因'] ? esc(r['原因']) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div></div><span class="tag ${fixed ? 'amber' : 'red'}">${fixed ? '固定不來' : '請假'}</span></div>`;
 }
 function vAttend(){
@@ -3733,7 +3733,7 @@ function vAttend(){
   const group = list => { const g = {}; list.forEach(r => (g[r['班級']||'未填班級'] = g[r['班級']||'未填班級'] || []).push(r)); return Object.keys(g).map(c => `<div class="att-cls">${esc(c)}<span>${g[c].length}</span></div>${g[c].map(r => attRow(r, false, true)).join('')}`).join(''); };
   return `<section class="card"><div class="card-h"><h2>${d0 === T ? '今天' : esc(niceW(d0))}不會來</h2><div class="side" style="display:flex;gap:6px;align-items:center">
       <input type="date" class="att-date" value="${esc(d0)}" aria-label="選日期"><button class="card-add" data-new="出缺勤" data-date="${esc(d0)}" aria-label="登記請假">+</button></div></div>
-    ${today.length ? group(today) : `<div class="empty">${d0 === T ? '今天' : '這天'}沒有人請假 🙂</div>`}
+    ${today.length ? today.map(r => attRow(r, false, true)).join('') : `<div class="empty">${d0 === T ? '今天' : '這天'}沒有人請假 🙂</div>`}
     ${d0 !== T ? `<div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="attd" data-v="">回到今天</button></div>` : ''}</section>
     ${days.length ? `<div class="group-h"><span>接下來 7 天</span><span>${days.reduce((a, x) => a + x[1].length, 0)}</span></div><section class="card">${days.map(([d, l]) => `<div class="att-day tap" data-act="attd" data-v="${esc(d)}"><b>${esc(niceW(d))}</b><span>${l.map(r => esc(r['學生'])).join('、')}</span></div>`).join('')}</section>` : ''}
     <div class="group-h"><span>固定不來</span><span>${fixed.length}</span></div>
