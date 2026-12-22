@@ -729,6 +729,9 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .smap-pin.zero{min-width:11px;width:11px;height:11px;padding:0;background:#FFFFFF;border-width:2px;transform:translate(-50%,-50%)}
 .smap-layer{border-top:2px dotted #D9CDBE;padding:8px 0 6px}.smap-lh{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:2px}.smap-lh span{font-variant-numeric:tabular-nums}
 .smap-add{border:0;background:none;color:var(--green);font:inherit;font-size:13.5px;padding:4px 0}
+.att-cls{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin:10px 0 0;padding-bottom:2px}.att-cls:first-of-type{margin-top:2px}
+.att-day{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-top:2px dotted #D9CDBE;font-size:14.5px}.att-day:first-child{border-top:0}.att-day b{flex:none;width:7.5em;font-weight:700}.att-day span{color:var(--muted)}
+.att-date{border:var(--inkm);border-radius:99px;padding:4px 8px;font:inherit;font-size:13px;background:#FFFFFF;color:var(--ink);max-width:140px}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1305,6 +1308,15 @@ const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','�
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
 const SCHEMA = {
+  '出缺勤':{name:'出缺勤', label:'學生', fields:[
+    {k:'類型',t:'chips',o:['請假','固定不來'],d:'請假'},
+    {k:'學生',t:'suggest',from:['出缺勤'],req:1,ph:'學生名字'},
+    {k:'班級',t:'chips',o:CLASSES},
+    {k:'日期',lab:'請假日期',t:'date',d:()=>TODAY(),showIf:['類型','請假']},
+    {k:'星期',lab:'每週哪幾天不來',t:'multi',o:['一','二','三','四','五','六','日'],showIf:['類型','固定不來']},
+    {k:'結束日',lab:'到哪天為止（請一天或沒有期限就空白）',t:'date'},
+    {k:'原因',t:'text',ph:'例如：家長說要看醫生、週三有才藝課'},
+    {k:'建立時間',t:'hidden'}]},
   '運動方案':{name:'運動方案', label:'名稱', fields:[
     {k:'名稱',t:'text',req:1,ph:'例如：床上瑜珈'},
     {k:'分類',t:'chips',o:['伸展','瑜珈','放鬆','肌力','有氧','其他'],d:'伸展'},
@@ -1876,8 +1888,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221258';
-const APP_NOTE = '點進待辦就能拆小步驟、記錄卡住';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221933';
+const APP_NOTE = '班級事務新增出缺勤';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2412,6 +2424,7 @@ function qaSubmit(detail){
   inp.value = ''; st.qaKind = ''; qaPreview(); render();
   toast(r.name==='記帳' ? '記好了：' + r.rec['說明'] + ' ' + money(r.rec['金額']) + ' ✓' : '已新增：' + r.rec['標題'] + '（' + md(r.rec['日期']) + (r.rec['時間']?' '+r.rec['時間']:'') + '）✓', 1800);
 }
+document.addEventListener('change', e => { if (e.target && e.target.classList && e.target.classList.contains('att-date')) { st.attd = e.target.value || ''; render(); } });
 document.addEventListener('input', e => { if (e.target && e.target.id==='qaIn') { st.qaKind = ''; qaPreview(); } });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='qaIn' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); qaSubmit(); } });
 
@@ -3694,14 +3707,51 @@ function monthCells(m, sel, colorsOf, attr, labelOf){
 }
 const monthLabel = m => m.slice(0,4)+'年'+Number(m.slice(5,7))+'月';
 
+/* ---------- 出缺勤：只登記例外（請假、固定不來） ---------- */
+const ATT_WD = '日一二三四五六';
+function attOn(day){
+  const w = ATT_WD[toD(day).getDay()];
+  return (D['出缺勤']||[]).filter(r => {
+    if (r['類型'] === '固定不來') return String(r['星期']||'').split(/[、,，\s]+/).includes(w) && (!r['日期'] || day >= r['日期']) && (!r['結束日'] || day <= r['結束日']);
+    return r['日期'] && day >= r['日期'] && day <= (r['結束日'] || r['日期']);
+  }).sort((a,b) => String(a['班級']).localeCompare(String(b['班級'])) || String(a['學生']).localeCompare(String(b['學生']), 'zh-Hant'));
+}
+function attRow(r, showDate, noCls){
+  const fixed = r['類型'] === '固定不來';
+  const when = fixed ? '每週' + String(r['星期']||'').replace(/[、,，\s]+/g,'') + (r['結束日'] ? '，到 ' + nice(r['結束日']) : '')
+    : (r['結束日'] && r['結束日'] !== r['日期'] ? nice(r['日期']) + '–' + nice(r['結束日']) : niceW(r['日期']));
+  return `<div class="row tap" data-edit="出缺勤" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['學生'])}${r['班級'] && !noCls ? ` <span class="small muted">${esc(r['班級'])}</span>` : ''}</div>
+    <div class="m">${[showDate || fixed ? esc(when) : '', r['原因'] ? esc(r['原因']) : ''].filter(Boolean).join(' · ') || '&nbsp;'}</div></div><span class="tag ${fixed ? 'amber' : 'red'}">${fixed ? '固定不來' : '請假'}</span></div>`;
+}
+function vAttend(){
+  const T = TODAY(), d0 = st.attd || T, all = D['出缺勤']||[];
+  const today = attOn(d0);
+  const days = [...Array(7)].map((_, i) => addDays(T, i + 1)).map(d => [d, attOn(d)]).filter(x => x[1].length);
+  const fixed = all.filter(r => r['類型']==='固定不來' && (!r['結束日'] || r['結束日'] >= T));
+  const future = all.filter(r => r['類型']!=='固定不來' && (r['結束日'] || r['日期']) > addDays(T, 7)).sort((a,b) => String(a['日期']).localeCompare(String(b['日期'])));
+  const past = all.filter(r => r['類型']!=='固定不來' && (r['結束日'] || r['日期']) < T).sort((a,b) => String(b['日期']).localeCompare(String(a['日期'])));
+  const group = list => { const g = {}; list.forEach(r => (g[r['班級']||'未填班級'] = g[r['班級']||'未填班級'] || []).push(r)); return Object.keys(g).map(c => `<div class="att-cls">${esc(c)}<span>${g[c].length}</span></div>${g[c].map(r => attRow(r, false, true)).join('')}`).join(''); };
+  return `<section class="card"><div class="card-h"><h2>${d0 === T ? '今天' : esc(niceW(d0))}不會來</h2><div class="side" style="display:flex;gap:6px;align-items:center">
+      <input type="date" class="att-date" value="${esc(d0)}" aria-label="選日期"><button class="card-add" data-new="出缺勤" data-date="${esc(d0)}" aria-label="登記請假">+</button></div></div>
+    ${today.length ? group(today) : `<div class="empty">${d0 === T ? '今天' : '這天'}沒有人請假 🙂</div>`}
+    ${d0 !== T ? `<div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="attd" data-v="">回到今天</button></div>` : ''}</section>
+    ${days.length ? `<div class="group-h"><span>接下來 7 天</span><span>${days.reduce((a, x) => a + x[1].length, 0)}</span></div><section class="card">${days.map(([d, l]) => `<div class="att-day tap" data-act="attd" data-v="${esc(d)}"><b>${esc(niceW(d))}</b><span>${l.map(r => esc(r['學生'])).join('、')}</span></div>`).join('')}</section>` : ''}
+    <div class="group-h"><span>固定不來</span><span>${fixed.length}</span></div>
+    <section class="card">${fixed.length ? fixed.map(r => attRow(r, true)).join('') : '<div class="empty">還沒有固定不來的學生。</div>'}
+      <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-new="出缺勤" data-fixed="1">＋ 登記固定不來</button></div></section>
+    ${future.length ? `<div class="group-h"><span>之後的請假</span><span>${future.length}</span></div><section class="card">${future.map(r => attRow(r, true)).join('')}</section>` : ''}
+    ${past.length ? `<details class="card" style="padding:12px 16px"><summary class="small muted" style="cursor:pointer">過去的請假（${past.length}）</summary>${past.slice(0, 40).map(r => attRow(r, true)).join('')}</details>` : ''}`;
+}
+
 function vWork(){
   const T = TODAY(), seg = st.wseg;
   const head = `<div class="big-seg"><h1>工作</h1>${WORK_SEG.map(x=>`<button class="${seg===x?'on':''}" data-wseg="${x}">${x}</button>`).join('')}</div>`;
   if (seg==='授課進度') return head + vLessons();
   if (seg==='班級事務') {
-    const sub = `<div class="seg">${['待辦事項','考試與作業','重要日期'].map(x=>`<button class="${st.cview===x?'on':''}" data-cview="${x}">${x}</button>`).join('')}</div>`;
+    const sub = `<div class="seg">${['待辦事項','考試與作業','重要日期','出缺勤'].map(x=>`<button class="${st.cview===x?'on':''}" data-cview="${x}">${x}</button>`).join('')}</div>`;
     if (st.cview==='考試與作業') return head + sub + vDiary();
     if (st.cview==='重要日期') return head + sub + vImportant();
+    if (st.cview==='出缺勤') return head + sub + vAttend();
     return head + sub + workList('班級事務');
   }
   return head + workList('行政庶務');
@@ -6708,6 +6758,7 @@ function readForm(form){
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
   if (name==='運動方案' && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name==='出缺勤') { if (!form.dataset.id) o['建立時間'] = nowStr(); if (o['類型']==='固定不來' && !o['星期']) { toast('選一下每週哪幾天不來', 1600); return null; } if (o['結束日'] && o['日期'] && o['類型']==='請假' && o['結束日'] < o['日期']) o['結束日'] = ''; }
   if (name==='經期' && o['結束日'] && o['結束日'] < o['開始日']) { toast('結束日比開始日早，請再看一下', 1800); return null; }
   if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
     if (/已買|不買了/.test(o['狀態']||'') && (!old || old['狀態']!==o['狀態'])) o['完成時間'] = nowStr(); else if (!/已買|不買了/.test(o['狀態']||'')) o['完成時間'] = ''; }
@@ -6789,6 +6840,7 @@ document.addEventListener('click', e => {
   if (d.filter) { st.taskFilter=d.filter; render(); return; }
   if (d.media) { st.media=d.media; render(); return; }
   if (d.month) { const m=(st.month||TODAY().slice(0,7)).split('-').map(Number); const dt=new Date(m[0], m[1]-1+Number(d.month), 1); st.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); render(); return; }
+  if (d.new==='出缺勤' && d.fixed) { openForm('出缺勤', null, {'類型':'固定不來', '日期': TODAY()}); return; }
   if (d.new) { if (d.new==='筆記') { closeSheet(); openNote(null); } else if (d.new==='工作事項' && d.cls) openForm('工作事項', null, {'類別': d.cls, '截止日': d.date || TODAY()}); else openForm(d.new, null, d.date ? {'日期': d.date} : d.new==='工作事項'&&st.wseg!=='授課進度'?{'類別':st.wseg}:null); return; }
   if (d.edit && d.id && el.tagName!=='BUTTON' && !el.closest('#sheet') && VIEW_FIRST.has(d.edit) && recView(el)) return;
   if (d.edit && d.afterStore) { const sid = d.afterStore; openForm(d.edit, d.id, null, () => { syncQty(sid); viewStorage(sid); }); return; }
@@ -7075,6 +7127,7 @@ document.addEventListener('click', e => {
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
     else if (d.act==='quick-add') qaSubmit(true);
     else if (d.act==='qago') qaSubmit();
+    else if (d.act==='attd') { st.attd = d.v || ''; render(); }
     else if (d.act==='smspot') smapSheet(st.sfilter, d.v);
     else if (d.act==='smadd') { const M = smapOf(st.sfilter), sp = M && M.spots.find(x=>x.id===d.v); if (!sp) return; openForm('收納', null, {'區域':st.sfilter, '位置': d.k ? sp['名稱'] + SM_SEP + d.k : sp['名稱']}); }
     else if (d.act==='sgopen') sgOpen();
