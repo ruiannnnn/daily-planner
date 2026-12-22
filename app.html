@@ -1876,8 +1876,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221217';
-const APP_NOTE = '收納物品可分開設定使用位置和囤貨位置';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221258';
+const APP_NOTE = '點進待辦就能拆小步驟、記錄卡住';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -3596,8 +3596,9 @@ function recView(el){
   openSheet(`<div class="small muted" style="margin-bottom:2px">${esc(sc.name)}</div><h2 style="margin:0 0 4px">${esc(title)}</h2>
     ${pr ? `<div class="small muted">屬於：${esc(pr['標題'])}</div>` : ''}
     ${rows.map(([l, h, big]) => big ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">${esc(l)}</div><div style="line-height:1.6">${h}</div></div>` : `<div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);align-items:baseline"><div class="small muted" style="width:84px;flex:none">${esc(l)}</div><div style="flex:1;line-height:1.5">${h}</div></div>`).join('')}
-    ${kids.length ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">小步驟（${kids.filter(k=>k['狀態']==='完成').length}/${kids.length}）</div>${kids.map(k => `<div style="line-height:1.7">${k['狀態']==='完成' ? '✓ <s class="muted">' : '○ '}${esc(k['標題'])}${k['狀態']==='完成' ? '</s>' : ''}</div>`).join('')}</div>` : ''}
-    <div class="actions" style="margin-top:22px"><button type="button" class="save" ${attrs}>編輯</button></div>`);
+    ${(name==='待辦行程' || name==='工作事項') && !pr && rec['狀態']!=='完成' ? `<div style="margin-top:16px">${kidsBox(name, rec.ID)}</div>`
+      : kids.length ? `<div style="margin-top:14px"><div class="small muted" style="margin-bottom:4px">小步驟（${kids.filter(k=>k['狀態']==='完成').length}/${kids.length}）</div>${kids.map(k => `<div style="line-height:1.7">${k['狀態']==='完成' ? '✓ <s class="muted">' : '○ '}${esc(k['標題'])}${k['狀態']==='完成' ? '</s>' : ''}</div>`).join('')}</div>` : ''}
+    <div class="actions" style="margin-top:22px">${(name==='待辦行程' || name==='工作事項') && rec['狀態']!=='完成' ? `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="${isBlocked(rec)?'bkedit':'bkopen'}" data-src="${name}" data-id="${esc(rec.ID)}">${isBlocked(rec)?'卡住中・更新':'卡住了'}</button>` : ''}<button type="button" class="save" ${attrs}>編輯</button></div>`);
   return true;
 }
 function wishLook(id){
