@@ -732,6 +732,15 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .att-cls{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin:10px 0 0;padding-bottom:2px}.att-cls:first-of-type{margin-top:2px}
 .att-day{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-top:2px dotted #D9CDBE;font-size:14.5px}.att-day:first-child{border-top:0}.att-day b{flex:none;width:7.5em;font-weight:700}.att-day span{color:var(--muted)}
 .att-date{border:var(--inkm);border-radius:99px;padding:4px 8px;font:inherit;font-size:13px;background:#FFFFFF;color:var(--ink);max-width:140px}
+.cr-n{font-size:11px;margin-left:4px;opacity:.6}
+.cr-row{align-items:center}.cr-th{flex:none;width:46px;height:46px;border-radius:14px;border:var(--inkm);object-fit:cover;background:#FFFFFF}.cr-noph{display:grid;place-items:center;font-size:20px;background:#FBEFE6}
+.cr-plus{flex:none;min-width:48px;height:40px;border-radius:99px;border:var(--inkm);background:var(--yellow);color:#3E3A39;font:inherit;font-weight:700;font-size:15px}
+.cr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}.cr-tile{display:flex;flex-direction:column;gap:3px;text-align:left;background:#FFFFFF;border:var(--inkb);border-radius:22px;padding:10px;color:var(--ink);font:inherit}.cr-tile b{font-size:15px;margin-top:4px}.cr-tile span{font-size:12px;color:var(--muted)}
+.cr-big{width:100%;aspect-ratio:1;border-radius:14px;object-fit:cover;border:var(--inkm);display:grid;place-items:center}.cr-big.cr-noph{font-size:48px}
+.cr-kv{display:flex;gap:12px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14.5px;line-height:1.5}.cr-kv>span{flex:none;width:76px;color:var(--muted);font-size:13px}.cr-kv>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.cr-counter{border:var(--inkb);border-radius:22px;padding:12px;margin:6px 0 12px;text-align:center;background:#FFFCF6}
+.cr-cnt{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 2px}.cr-cnt>div b{display:block;font-family:var(--serif);font-size:52px;line-height:1.1}.cr-cnt>div span{font-size:13px;color:var(--muted)}
+.cr-cnt button{width:52px;height:52px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:26px;color:#3E3A39}.cr-cnt button.big{width:76px;height:76px;font-size:36px;background:var(--yellow)}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1308,6 +1317,52 @@ const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','�
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
 const SCHEMA = {
+  '鉤針作品':{name:'鉤針作品', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：小熊吊飾、毛線帽'},
+    {k:'狀態',t:'chips',o:['想做','進行中','完成'],d:'進行中'},
+    {k:'開始日',t:'date'},
+    {k:'完成日',t:'date',showIf:['狀態','完成']},
+    {k:'材料',lab:'用了哪些材料',t:'multi',get o(){ return (D && D['鉤針材料']||[]).map(r=>r['名稱']).filter(Boolean); }},
+    {k:'針號',t:'suggest',from:['鉤針作品'],extra:['2.0mm','2.5mm','3.0mm','3.5mm','4.0mm','4.5mm','5.0mm','5.5mm','6.0mm','7.0mm','8.0mm']},
+    {k:'圖解',lab:'圖解或教學連結',t:'url',ph:'貼上網址（可空白）'},
+    {k:'目標段數',lab:'總共幾段（可空白）',t:'num'},
+    {k:'目前段數',lab:'目前鉤到第幾段',t:'num'},
+    {k:'筆記',t:'area',ph:'改了哪裡、下次要注意的地方'},
+    {k:'建立時間',t:'hidden'}]},
+  '鉤針材料':{name:'鉤針材料', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：奶茶色牛奶棉'},
+    {k:'類型',t:'chips',o:['毛線','棉線','輔料','其他'],d:'毛線'},
+    {k:'品牌',t:'suggest',from:['鉤針材料']},
+    {k:'顏色',t:'text'},
+    {k:'色號',t:'text'},
+    {k:'粗細',t:'chips',o:['極細','細','中細','中粗','粗','極粗']},
+    {k:'建議針號',t:'suggest',from:['鉤針材料'],extra:['2.0mm','2.5mm','3.0mm','3.5mm','4.0mm','4.5mm','5.0mm','5.5mm','6.0mm','7.0mm','8.0mm']},
+    {k:'數量',t:'num',d:1},
+    {k:'單位',t:'suggest',from:['鉤針材料'],extra:['球','捲','個','包','條'],d:'球'},
+    {k:'購買日期',t:'date',d:()=>TODAY()},
+    {k:'購買處',t:'suggest',from:['鉤針材料','鉤針工具']},
+    {k:'價格',t:'num'},
+    {k:'備註',t:'area'},
+    {k:'建立時間',t:'hidden'}]},
+  '鉤針工具':{name:'鉤針工具', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：可樂牌鉤針'},
+    {k:'類型',t:'chips',o:['鉤針','記號扣','縫針','剪刀','捲尺','其他'],d:'鉤針'},
+    {k:'規格',lab:'規格／針號',t:'suggest',from:['鉤針工具'],extra:['2.0mm','2.5mm','3.0mm','3.5mm','4.0mm','4.5mm','5.0mm','5.5mm','6.0mm','7.0mm','8.0mm']},
+    {k:'數量',t:'num',d:1},
+    {k:'購買日期',t:'date',d:()=>TODAY()},
+    {k:'購買處',t:'suggest',from:['鉤針材料','鉤針工具']},
+    {k:'價格',t:'num'},
+    {k:'備註',t:'area'},
+    {k:'建立時間',t:'hidden'}]},
+  '鉤針技巧':{name:'鉤針技巧', label:'名稱', fields:[
+    {k:'名稱',t:'text',req:1,ph:'例如：短針、環形起針'},
+    {k:'分類',t:'chips',o:['基本針法','起針','收針','加減針','花樣','換線','其他'],d:'基本針法'},
+    {k:'狀態',t:'chips',o:['想學','練習中','學會了'],d:'想學'},
+    {k:'簡稱',lab:'符號或簡稱',t:'text',ph:'例如：X、T、V'},
+    {k:'教學',lab:'教學影片或網址',t:'url',ph:'貼上網址（可空白）'},
+    {k:'筆記',t:'area',ph:'手勢、容易錯的地方'},
+    {k:'學會日期',t:'date',showIf:['狀態','學會了']},
+    {k:'建立時間',t:'hidden'}]},
   '出缺勤':{name:'出缺勤', label:'學生', fields:[
     {k:'類型',t:'chips',o:['請假','固定不來'],d:'請假'},
     {k:'學生',t:'suggest',from:['出缺勤'],req:1,ph:'學生名字'},
@@ -1840,6 +1895,7 @@ const MORE = [
   ['韋基百科','韋基百科','SEAL'],
   ['追星紀錄','演出紀錄','<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'],
   ['衣櫃','衣櫃','<path d="M12 7.6a2.1 2.1 0 1 1 2.1-2.1c0 1.3-2.1 1.7-2.1 3.3"/><path d="M12 8.8 3.6 15.6a1.1 1.1 0 0 0 .7 2h15.4a1.1 1.1 0 0 0 .7-2z"/>'],
+  ['鉤針','鉤針','<circle cx="9" cy="14.5" r="5.5"/><path d="M5 12c2.8.6 5.5 3.3 6.4 7.4M4.4 15.8c2.6.2 4.8 1.8 5.6 3.9M6.6 9.8c2.4 1.6 4 4.6 4.3 8"/><path d="M13.5 10.5 19.6 4a1.3 1.3 0 0 1 1.9 1.8l-6.2 6.4"/>'],
   ['美甲紀錄','美甲紀錄','<path d="M8.5 21v-9.5a3.5 3.5 0 0 1 7 0V21"/><path d="M9.5 11.5c0-3 1-6.5 2.5-8 1.5 1.5 2.5 5 2.5 8"/><path d="M8.5 16h7"/>'],
   ['日記','日記','<path d="M6 3h11a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M8 3v18M11 8h4M11 12h4"/>'],
   ['經期','經期','<path d="M12 3c3.2 4.2 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.8-6.8 6-11Z"/>'],
@@ -1888,8 +1944,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221941';
-const APP_NOTE = '出缺勤改成只記國三班';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612230038';
+const APP_NOTE = '新增鉤針區（更多 → 鉤針）';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2945,6 +3001,94 @@ function fcDraw(){
 }
 function fcClose(){ if (FC) clearInterval(FC.timer); FC = null; try { XWL && XWL.release(); } catch(e) {} XWL = null; const el = $('#xplay'); if (el) el.classList.remove('show'); document.body.classList.remove('xplaying'); render(); }
 
+/* ================= 鉤針：材料、工具、技巧、作品（照片、段數計數器、學習進度） ================= */
+const CR_TABS = [['作品','鉤針作品'],['材料','鉤針材料'],['工具','鉤針工具'],['技巧','鉤針技巧']];
+let CPH = null, cphLoading = false, CUP = null;
+function loadCPhotos(){ if (CPH || cphLoading) return; cphLoading = true;
+  call('getPhotos', '鉤針照片').then(p => { CPH = p || []; cphLoading = false; if (st.tab==='more' && st.more==='鉤針' && !$('#sheet').classList.contains('show')) render(); }).catch(() => { CPH = []; cphLoading = false; }); }
+const cPhotos = id => (CPH||[]).filter(p => p['項目ID'] === id).sort((a,b) => (b['說明']==='封面') - (a['說明']==='封面') || String(b['上傳時間']||'').localeCompare(String(a['上傳時間']||'')));
+const crTbl = id => CR_TABS.map(t => t[1]).find(t => (D[t]||[]).some(r => r.ID === id));
+function cThumb(r, cls){ const p = cPhotos(r.ID)[0]; return p ? `<img class="${cls||'cr-th'}" src="${esc(p['縮圖'])}" alt="" loading="lazy">` : `<span class="${cls||'cr-th'} cr-noph">🧶</span>`; }
+function cPhotoInput(){ let el = $('#cPhotoInput'); if (!el) { el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*'; el.multiple = true; el.hidden = true; el.id = 'cPhotoInput'; document.body.appendChild(el);
+  el.onchange = e => { const files = [...e.target.files]; e.target.value = ''; const id = CUP; CUP = null; if (id && files.length) uploadCPhotos(id, files); }; } return el; }
+async function uploadCPhotos(id, files){
+  if (!CPH) CPH = []; let okN = 0, err = '';
+  for (let i = 0; i < files.length; i++) {
+    toast(`上傳照片${files.length>1?' '+(i+1)+'/'+files.length:''}…`);
+    try { const full = await resizeImage(files[i], 1600, 0.85), thumb = await makeThumb(files[i], true);
+      CPH.push(await call('uploadPhoto2', '鉤針照片', {'項目ID': id}, full.split(',')[1], thumb, files[i].name || 'crochet.jpg')); okN++; }
+    catch(e) { err = String(e && e.message || e).replace(/^Error:\s*/,''); break; }
+  }
+  if (err) toast((okN ? `已上傳 ${okN} 張，第 ${okN+1} 張失敗：` : '上傳失敗：') + err, 8000); else toast('照片已上傳 ✓', 1400);
+  if ($('#sheet').classList.contains('show') && CRV === id) crView(id); else render();
+}
+const crQty = r => (num(r['數量']) || 0) + ' ' + (r['單位'] || '');
+function vCrochet(){
+  loadCPhotos();
+  const tab = st.crt || '作品', tbl = (CR_TABS.find(t => t[0] === tab) || CR_TABS[0])[1];
+  const head = `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>鉤針</h1><button class="btn solid" data-new="${tbl}">＋ 新增${tab}</button></div>
+    <div class="seg">${CR_TABS.map(([t, n]) => `<button class="${tab===t?'on':''}" data-act="crt" data-v="${t}">${t}<span class="cr-n">${(D[n]||[]).length}</span></button>`).join('')}</div>`;
+  const rows = (D[tbl]||[]).slice().sort((a,b) => String(b['建立時間']||'').localeCompare(String(a['建立時間']||'')));
+  const empty = msg => `<section class="card"><div class="empty" style="line-height:1.8">${msg}</div></section>`;
+  if (tab === '作品') {
+    const by = s => rows.filter(r => (r['狀態']||'進行中') === s);
+    const going = by('進行中'), want = by('想做'), done = by('完成').sort((a,b) => String(b['完成日']||'').localeCompare(String(a['完成日']||'')));
+    if (!rows.length) return head + empty('還沒有作品。<br>開始鉤第一個作品時按右上角新增，鉤的時候可以用段數計數器記到第幾段。');
+    return head
+      + (going.length ? `<div class="group-h"><span>進行中</span><span>${going.length}</span></div><section class="card">${going.map(r => { const n = num(r['目前段數']), g = num(r['目標段數']);
+          return `<div class="row cr-row"><span class="tap" data-act="crview" data-id="${esc(r.ID)}">${cThumb(r)}</span><div class="main tap" data-act="crview" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}</div><div class="m">第 ${n} 段${g ? ' / ' + g : ''}${r['針號'] ? ' · ' + esc(r['針號']) : ''}</div>${g ? `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, n/g*100)}%"></i></div>` : ''}</div><button type="button" class="cr-plus" data-act="crrow" data-id="${esc(r.ID)}" data-v="1" aria-label="加一段">＋1</button></div>`; }).join('')}</section>` : '')
+      + (want.length ? `<div class="group-h"><span>想做</span><span>${want.length}</span></div><section class="card">${want.map(r => `<div class="row tap cr-row" data-act="crview" data-id="${esc(r.ID)}">${cThumb(r)}<div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['針號'], r['材料']].filter(Boolean).join(' · ')) || '&nbsp;'}</div></div></div>`).join('')}</section>` : '')
+      + (done.length ? `<div class="group-h"><span>完成的作品</span><span>${done.length}</span></div><div class="cr-grid">${done.map(r => `<button type="button" class="cr-tile" data-act="crview" data-id="${esc(r.ID)}">${cThumb(r, 'cr-big')}<b>${esc(r['名稱'])}</b><span>${r['完成日'] ? esc(nice(r['完成日'])) : ''}</span></button>`).join('')}</div>` : '');
+  }
+  if (tab === '材料') {
+    if (!rows.length) return head + empty('還沒有材料。<br>買了毛線或輔料就記下來，之後開新作品時比較好挑。');
+    return head + `<section class="card">${rows.map(r => `<div class="row cr-row"><span class="tap" data-act="crview" data-id="${esc(r.ID)}">${cThumb(r)}</span>
+      <div class="main tap" data-act="crview" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['品牌'], [r['顏色'], r['色號']].filter(Boolean).join(' '), r['粗細'], r['建議針號']].filter(Boolean).join(' · ')) || '&nbsp;'}</div></div>
+      <div class="qty"><button type="button" data-act="crqty" data-id="${esc(r.ID)}" data-v="-1" aria-label="減少">−</button><span><b>${num(r['數量'])}</b>${esc(r['單位']||'')}</span><button type="button" data-act="crqty" data-id="${esc(r.ID)}" data-v="1" aria-label="增加">＋</button></div></div>`).join('')}</section>`;
+  }
+  if (tab === '工具') {
+    if (!rows.length) return head + empty('還沒有工具。<br>鉤針、記號扣、縫針這些都可以記下來，買之前先看看是不是已經有了。');
+    const g = {}; rows.forEach(r => (g[r['類型']||'其他'] = g[r['類型']||'其他'] || []).push(r));
+    return head + Object.keys(g).map(k => `<div class="group-h"><span>${esc(k)}</span><span>${g[k].length}</span></div><section class="card">${g[k].sort((a,b) => parseFloat(a['規格']||0) - parseFloat(b['規格']||0)).map(r => `<div class="row tap cr-row" data-act="crview" data-id="${esc(r.ID)}">${cThumb(r)}<div class="main"><div class="t">${esc(r['名稱'])}${r['規格'] ? ` <span class="small muted">${esc(r['規格'])}</span>` : ''}</div><div class="m">${esc([r['購買處'], r['備註']].filter(Boolean).join(' · ')) || '&nbsp;'}</div></div><span class="amt">${num(r['數量']) > 1 ? num(r['數量']) + ' 個' : ''}</span></div>`).join('')}</section>`).join('');
+  }
+  if (!rows.length) return head + empty('還沒有技巧。<br>想學的針法先記下來，練習中、學會了再改狀態，旁邊可以放教學影片。');
+  const order = ['練習中','想學','學會了'];
+  return head + order.map(s => { const l = rows.filter(r => (r['狀態']||'想學') === s); if (!l.length) return '';
+    return `<div class="group-h"><span>${s}</span><span>${l.length}</span></div><section class="card">${l.map(r => `<div class="row cr-row"><div class="main tap" data-act="crview" data-id="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}${r['簡稱'] ? ` <span class="small muted">${esc(r['簡稱'])}</span>` : ''}</div><div class="m">${esc(r['分類']||'')}${r['教學'] ? ' · ▶ 有教學' : ''}</div></div>
+      ${s !== '學會了' ? `<button type="button" class="btn" data-act="crlearn" data-id="${esc(r.ID)}">${s === '想學' ? '開始練習' : '學會了 ✓'}</button>` : `<span class="tag green">✓</span>`}</div>`).join('')}</section>`; }).join('');
+}
+let CRV = null;
+function crView(id){
+  const tbl = crTbl(id); if (!tbl) return; const r = (D[tbl]||[]).find(x => x.ID === id); CRV = id;
+  const sc = SCHEMA[tbl], ph = cPhotos(id), skip = new Set(['名稱','目前段數','目標段數','建立時間']);
+  const lines = sc.fields.filter(f => !skip.has(f.k) && f.t !== 'hidden' && r[f.k] !== '' && r[f.k] != null).map(f => {
+    let v = r[f.k]; if (f.t === 'date') v = nice(v) + ' 週' + WD[toD(v).getDay()];
+    const html = f.t === 'url' ? String(v).split(/\s+/).filter(Boolean).map(u => /^https?:/.test(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--green)">${esc(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,34))}…</a>` : esc(u)).join('<br>') : f.t === 'area' ? `<span style="white-space:pre-line">${esc(v)}</span>` : esc(v) + (f.k === '價格' ? ' 元' : '');
+    return `<div class="cr-kv"><span>${esc(f.k)}</span><div>${html}</div></div>`; }).join('');
+  const counter = tbl === '鉤針作品' && (r['狀態']||'進行中') !== '想做' ? `<div class="cr-counter"><div class="small muted">段數計數器</div>
+      <div class="cr-cnt"><button type="button" data-act="crrow" data-id="${esc(id)}" data-v="-1" aria-label="減一段">−</button><div><b>${num(r['目前段數'])}</b><span>${num(r['目標段數']) ? '/ ' + num(r['目標段數']) + ' 段' : '段'}</span></div><button type="button" class="big" data-act="crrow" data-id="${esc(id)}" data-v="1" aria-label="加一段">＋</button></div>
+      <button type="button" class="smap-add" data-act="crrow0" data-id="${esc(id)}">歸零</button></div>` : '';
+  openSheet(`<div class="small muted">${esc(sc.name)}</div><h2 style="margin:2px 0 10px">${esc(r['名稱'])}</h2>
+    ${ph.length ? `<div class="xphs">${ph.map(p => `<img src="${esc(p['縮圖'])}" alt="" data-act="crph" data-id="${esc(p.ID)}">`).join('')}</div>` : ''}
+    <button type="button" class="btn" data-act="crphadd" data-id="${esc(id)}" style="margin:2px 0 8px">＋ 加照片</button>
+    ${counter}${lines}
+    <div class="actions" style="margin-top:18px">${tbl === '鉤針作品' && (r['狀態']||'進行中') === '進行中' ? `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="crdone" data-id="${esc(id)}">完成了 🎉</button>` : ''}<button type="button" class="save" data-edit="${tbl}" data-id="${esc(id)}">編輯</button></div>`);
+}
+function crPhotoSheet(pid){
+  const p = (CPH||[]).find(x => x.ID === pid); if (!p) return; const id = p['項目ID'];
+  openSheet(`<div style="border-radius:14px;overflow:hidden;background:var(--line);margin-bottom:12px"><img src="${esc(p['縮圖'])}" alt="" style="width:100%;display:block"></div>
+    <div class="actions"><button type="button" class="del" data-act="crphdel" data-id="${esc(pid)}">刪除這張</button>${cPhotos(id)[0] && cPhotos(id)[0].ID !== pid ? `<button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="crphcover" data-id="${esc(pid)}">設成封面</button>` : ''}<button type="button" class="save" data-act="crview" data-id="${esc(id)}">返回</button></div>`);
+}
+function crRow(id, dv){
+  const r = (D['鉤針作品']||[]).find(x => x.ID === id); if (!r) return;
+  const n = dv === 0 ? 0 : Math.max(0, num(r['目前段數']) + dv), o = {ID: id, '目前段數': n};
+  if (n > 0 && (r['狀態']||'') === '想做') o['狀態'] = '進行中';
+  if (n > 0 && !r['開始日']) o['開始日'] = TODAY();
+  run('saveRow', ['鉤針作品', o]);
+  const g = num(r['目標段數']); if (dv > 0 && g && n === g) toast('到目標段數了 🎉', 1800); else if (dv) toast('第 ' + n + ' 段', 700);
+  if ($('#sheet').classList.contains('show') && CRV === id) crView(id); else render();
+}
+
 /* ---------- 每月回顧：記帳統計＋生活紀錄 ---------- */
 function vReview(){
   if (!WPH) loadWardPhotos();
@@ -2995,6 +3139,7 @@ function vReview(){
 function vMore(){
   if (st.more==='每月回顧') return vReview();
   if (st.more==='運動') return vExercise();
+  if (st.more==='鉤針') return vCrochet();
   if (st.more==='習慣') return vHabits();
   if (st.more==='紀錄區') return vRecords();
   if (st.more==='收納') return vStorage();
@@ -3033,6 +3178,7 @@ function vMore(){
     '購物清單': (()=>{ const n = shopNeed().length, w = shopWants().length + (D['想買衣物']||[]).filter(x => (x['狀態']||'想買')==='想買').length; return n||w ? (n?n+' 樣待補貨':'')+(n&&w?' · ':'')+(w?w+' 樣想買':'') : '想買的、要補貨的'; })(),
     '收納': (()=>{const all=D['收納']||[], low=all.filter(isLow).length; return low? low+' 項需要補貨' : all.length+' 項物品';})(),
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})(),
+    '鉤針': (()=>{ const w = (D['鉤針作品']||[]).filter(r=>(r['狀態']||'進行中')==='進行中').length, d = (D['鉤針作品']||[]).filter(r=>r['狀態']==='完成').length; return w ? w + ' 個作品進行中' : d ? '完成了 ' + d + ' 個作品' : '材料、工具、技巧、作品'; })(),
     '運動': (()=>{ const ws = weekStart(TODAY()), n = (D['運動紀錄']||[]).filter(r=>r['日期']>=ws).length, p = (D['運動方案']||[]).length; return p ? (n ? '這週做了 ' + n + ' 次' : p + ' 套方案') : '伸展、瑜珈，計時帶著做'; })(),
     '每月回顧': (()=>{ const mo = +TODAY().slice(5,7); return mo + ' 月的花費、習慣、穿搭'; })()
   };
@@ -6758,6 +6904,9 @@ function readForm(form){
   if (name==='貼文收藏' && !form.dataset.id) o['收藏日期'] = TODAY();
   if ((name==='衣櫃' || name==='想買' || name==='美甲') && !form.dataset.id) o['建立時間'] = nowStr();
   if (name==='運動方案' && !form.dataset.id) o['建立時間'] = nowStr();
+  if (/^鉤針(材料|工具|技巧|作品)$/.test(name) && !form.dataset.id) o['建立時間'] = nowStr();
+  if (name==='鉤針技巧' && o['狀態']==='學會了' && !o['學會日期']) o['學會日期'] = TODAY();
+  if (name==='鉤針作品' && o['狀態']==='完成' && !o['完成日']) o['完成日'] = TODAY();
   if (name==='出缺勤') { if (!form.dataset.id) o['建立時間'] = nowStr(); if (o['類型']==='固定不來' && !o['星期']) { toast('選一下每週哪幾天不來', 1600); return null; } if (o['結束日'] && o['日期'] && o['類型']==='請假' && o['結束日'] < o['日期']) o['結束日'] = ''; }
   if (name==='經期' && o['結束日'] && o['結束日'] < o['開始日']) { toast('結束日比開始日早，請再看一下', 1800); return null; }
   if (name.startsWith('購物_')) { if (!form.dataset.id) o['建立時間'] = nowStr(); const old = (D['購物清單']||[]).find(x=>x.ID===form.dataset.id);
@@ -7127,6 +7276,17 @@ document.addEventListener('click', e => {
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
     else if (d.act==='quick-add') qaSubmit(true);
     else if (d.act==='qago') qaSubmit();
+    else if (d.act==='crt') { st.crt = d.v; render(); }
+    else if (d.act==='crview') crView(id);
+    else if (d.act==='crrow') crRow(id, Number(d.v));
+    else if (d.act==='crrow0') { ask('段數歸零？', '計數器會回到 0。', '歸零').then(ok => { if (ok) crRow(id, 0); else crView(id); }); }
+    else if (d.act==='crdone') { run('saveRow', ['鉤針作品', {ID:id, '狀態':'完成', '完成日':TODAY()}], '完成了 🎉'); closeSheet(); render(); }
+    else if (d.act==='crqty') { const r = (D['鉤針材料']||[]).find(x=>x.ID===id); if (!r) return; run('saveRow', ['鉤針材料', {ID:id, '數量': Math.max(0, num(r['數量']) + Number(d.v))}]); render(); }
+    else if (d.act==='crlearn') { const r = (D['鉤針技巧']||[]).find(x=>x.ID===id); if (!r) return; const nx = (r['狀態']||'想學')==='想學' ? '練習中' : '學會了', o = {ID:id, '狀態':nx}; if (nx==='學會了') o['學會日期'] = TODAY(); run('saveRow', ['鉤針技巧', o], nx==='學會了' ? '學會了 🎉' : '開始練習！'); render(); }
+    else if (d.act==='crphadd') { CUP = id; cPhotoInput().click(); }
+    else if (d.act==='crph') crPhotoSheet(id);
+    else if (d.act==='crphdel') { const p = (CPH||[]).find(x=>x.ID===id); if (!p) return; const pid = p['項目ID']; toast('刪除中…'); call('deletePhoto', id, '鉤針照片').then(()=>{ CPH = CPH.filter(x=>x.ID!==id); toast('已刪除', 1000); crView(pid); render(); }).catch(e=>toast('刪除失敗：'+(e.message||e), 3000)); }
+    else if (d.act==='crphcover') { const p = (CPH||[]).find(x=>x.ID===id); if (!p) return; const pid = p['項目ID']; CPH.forEach(x=>{ if (x['項目ID']===pid) x['說明'] = x.ID===id ? '封面' : (x['說明']==='封面' ? '' : x['說明']); }); call('setPhotoCover', '鉤針照片', id, '項目ID').catch(()=>{}); crView(pid); render(); }
     else if (d.act==='attd') { st.attd = d.v || ''; render(); }
     else if (d.act==='smspot') smapSheet(st.sfilter, d.v);
     else if (d.act==='smadd') { const M = smapOf(st.sfilter), sp = M && M.spots.find(x=>x.id===d.v); if (!sp) return; openForm('收納', null, {'區域':st.sfilter, '位置': d.k ? sp['名稱'] + SM_SEP + d.k : sp['名稱']}); }
