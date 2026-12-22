@@ -723,6 +723,12 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .sg-tip{font-size:13.5px;line-height:1.7;background:var(--amber-soft);border-radius:14px;padding:9px 12px;margin-top:10px}
 .sg-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sg-acts .xstart{grid-column:1/-1;margin:0;font-size:16px;padding:11px}.sg-acts .xp-b{padding:9px 4px;font-size:14px}
 .sg-h{font-size:12.5px;color:var(--muted);margin:16px 0 4px}.sg-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:2px dotted #D9CDBE;font-size:14.5px}.sg-n{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #3E3A39;display:grid;place-items:center;font-size:12px;background:var(--aqua)}.sg-n.t{width:auto;padding:0 7px;border-radius:99px;background:var(--yellow)}
+.smap-card{padding:10px}.smap{border-radius:16px;overflow-x:auto;overflow-y:hidden;border:var(--inkm);-webkit-overflow-scrolling:touch}.smap-in{position:relative;min-width:620px}.smap svg{display:block;width:100%;height:auto}
+.smap-hit{position:absolute;background:transparent;border:0;padding:0;border-radius:8px}.smap-hit:active{background:rgba(242,194,48,.28)}
+.smap-pin{position:absolute;left:50%;top:0;transform:translate(-50%,-55%);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--yellow);border:2px solid #3E3A39;color:#3E3A39;font-size:11px;font-weight:700;line-height:15px;text-align:center}
+.smap-pin.zero{min-width:11px;width:11px;height:11px;padding:0;background:#FFFFFF;border-width:2px;transform:translate(-50%,-50%)}
+.smap-layer{border-top:2px dotted #D9CDBE;padding:8px 0 6px}.smap-lh{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:2px}.smap-lh span{font-variant-numeric:tabular-nums}
+.smap-add{border:0;background:none;color:var(--green);font:inherit;font-size:13.5px;padding:4px 0}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1431,7 +1437,7 @@ const SCHEMA = {
   '收納':{name:'收納物品', label:'物品', fields:[
     {k:'物品',t:'text',req:1,ph:'例如：衛生紙'},
     {k:'區域',t:'suggest',from:['收納'],extra:['客廳','主臥','次臥','廚房','浴室','玄關','儲藏室','陽台'],ph:'例如：廚房'},
-    {k:'位置',t:'text',ph:'例如：水槽下方左側櫃子'},
+    {k:'位置',t:'suggest',from:['收納'],extraFn:()=>smapAllLocs(),ph:'例如：白色抽屜櫃・最下層'},
     {k:'類別',t:'suggest',from:['收納'],extra:['日用品','清潔用品','食品','衣物','文具','工具','藥品','電器配件'],ph:'例如：日用品'},
     {k:'慣用規格',t:'text',ph:'例如：舒潔 抽取式 110抽×12包'},
     {k:'數量',t:'num',d:1},
@@ -1868,8 +1874,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221105';
-const APP_NOTE = '運動動作加上示意圖';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221128';
+const APP_NOTE = '收納區新增房間插畫';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -6099,12 +6105,47 @@ function storageList(){
       <div class="m">${esc([r['位置'], r['慣用規格']].filter(Boolean).join(' · ') || r['類別'] || '點此補充位置與規格')}${(()=>{const u=lotUsage(r.ID); return u.runOut ? ' · 預計 '+nice(u.runOut)+' 用完' : '';})()}</div></div>
       <div class="qty"><button data-act="qty" data-id="${esc(r.ID)}" data-delta="-1" aria-label="減少">−</button><span><b>${esc(num(r['數量']))}</b>${esc(r['單位']||'')}</span><button data-act="qty" data-id="${esc(r.ID)}" data-delta="1" aria-label="增加">+</button></div></div>`).join('')}</section>`).join('');
 }
+/* ---------- 收納地圖：每個房間一張插畫，點存放區看裡面放什麼 ---------- */
+const SM_SEP = '・';
+function smapOf(area){ const r = (D['收納地圖']||[]).find(m => m['區域'] === area && m['插畫']); if (!r) return null;
+  let spots = []; try { spots = JSON.parse(r['存放區'] || '[]'); } catch(e) {} return {row: r, spots}; }
+const smapAreas = () => (D['收納地圖']||[]).filter(m => m['插畫']).sort((a,b)=>num(a['排序']||99)-num(b['排序']||99)).map(m => m['區域']);
+function smapSafe(svg){ return String(svg||'').replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi,'').replace(/javascript:/gi,''); }
+function smapItems(area, spot, layer){
+  return (D['收納']||[]).filter(r => (r['區域']||'') === area && (() => { const p = String(r['位置']||'');
+    if (!p.startsWith(spot['名稱'])) return false; if (layer === undefined) return true;
+    const rest = p.slice(spot['名稱'].length).replace(/^[・\s]+/, ''); return layer === '' ? !rest || !(spot['層']||[]).some(l => rest.startsWith(l)) : rest.startsWith(layer); })());
+}
+function smapAllLocs(){ const out = []; (D['收納地圖']||[]).forEach(m => { let sp = []; try { sp = JSON.parse(m['存放區']||'[]'); } catch(e) {} sp.forEach(s => { out.push(s['名稱']); (s['層']||[]).forEach(l => out.push(s['名稱'] + SM_SEP + l)); }); }); return out; }
+function smapCard(area){
+  const M = smapOf(area); if (!M) return '';
+  const vb = (String(M.row['插畫']).match(/viewBox="([\d.\s-]+)"/)||[])[1] || '0 0 520 262', [, , VW, VH] = vb.split(/\s+/).map(Number);
+  const pins = M.spots.map(s => { const n = smapItems(area, s).length;
+    return `<button type="button" class="smap-hit" data-act="smspot" data-v="${esc(s.id)}" aria-label="${esc(s['名稱'])}" style="left:${s.x/VW*100}%;top:${s.y/VH*100}%;width:${s.w/VW*100}%;height:${s.h/VH*100}%"><span class="smap-pin ${n?'':'zero'}">${n || ''}</span></button>`; }).join('');
+  const placed = new Set(M.spots.flatMap(s => smapItems(area, s).map(r => r.ID)));
+  const loose = (D['收納']||[]).filter(r => (r['區域']||'') === area && !placed.has(r.ID));
+  return `<section class="card smap-card"><div class="smap"><div class="smap-in">${smapSafe(M.row['插畫'])}${pins}</div></div>
+    <div class="small muted" style="margin:8px 2px 0">左右滑動看整個房間，點家具看裡面放了什麼${loose.length ? ` · 還有 ${loose.length} 樣沒有放到圖上` : ''}</div></section>`;
+}
+function smapSheet(area, sid){
+  const M = smapOf(area); if (!M) return; const s = M.spots.find(x => x.id === sid); if (!s) return;
+  const row = r => `<div class="row tap" data-edit="收納" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['物品'])}</div><div class="m">${esc([r['類別'], r['慣用規格']].filter(Boolean).join(' · '))}</div></div><span class="amt ${isLow(r)?'low':''}">${num(r['數量'])} ${esc(r['單位']||'')}</span></div>`;
+  const add = (lay) => `<button type="button" class="smap-add" data-act="smadd" data-v="${esc(sid)}" data-k="${esc(lay)}">＋ 放東西到${esc(lay || s['名稱'])}</button>`;
+  const layers = s['層'] || [];
+  const body = layers.length
+    ? layers.map(l => { const its = smapItems(area, s, l); return `<div class="smap-layer"><div class="smap-lh">${esc(l)}<span>${its.length}</span></div>${its.map(row).join('')}${add(l)}</div>`; }).join('')
+      + (smapItems(area, s, '').length ? `<div class="smap-layer"><div class="smap-lh">沒有分層<span>${smapItems(area, s, '').length}</span></div>${smapItems(area, s, '').map(row).join('')}</div>` : '')
+    : `<div class="smap-layer">${smapItems(area, s).map(row).join('') || '<div class="empty">這裡還沒有東西。</div>'}${add('')}</div>`;
+  openSheet(`<div class="small muted">${esc(area)}${s['說明'] ? ' · ' + esc(s['說明']) : ''}</div><h2 style="margin:2px 0 8px">${esc(s['名稱'])}</h2>${body}`);
+}
+
 function vStorage(){
-  const all = D['收納']||[], low = all.filter(isLow).length, areas = uniq(all.map(r=>({a:r['區域']||'未分區'})),'a');
+  const all = D['收納']||[], low = all.filter(isLow).length, areas = [...new Set(smapAreas().concat(uniq(all.map(r=>({a:r['區域']||'未分區'})),'a')))];
   if (st.sfilter!=='全部' && st.sfilter!=='需補貨' && !areas.includes(st.sfilter)) st.sfilter='全部';
   return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>收納</h1><span class="muted small">${all.length} 項物品</span></div>
   <div class="search">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}<input id="storageSearch" type="search" placeholder="東西放哪？搜尋物品、位置、規格" value="${esc(st.sq)}"></div>
   <div class="seg">${['全部', ...(low?['需補貨']:[]), ...areas].map(a=>`<button class="${st.sfilter===a?'on':''}" data-sfilter="${esc(a)}">${a==='需補貨'?`<i class="dot" style="background:var(--red)"></i>需補貨 ${low}`:esc(a)}</button>`).join('')}</div>
+  ${smapAreas().includes(st.sfilter) ? smapCard(st.sfilter) : ''}
   <div id="storage-list">${storageList()}</div>`;
 }
 
@@ -7003,6 +7044,8 @@ document.addEventListener('click', e => {
       run('saveRow',['想去清單', {ID:id, '狀態': been?'已去過':'想去', '去過日期': been ? TODAY() : ''}], been?'去過了！':'改回想去…'); if (been) toast('已移到「已去過」 ✓', 1400); }
     else if (d.act==='quick-add') qaSubmit(true);
     else if (d.act==='qago') qaSubmit();
+    else if (d.act==='smspot') smapSheet(st.sfilter, d.v);
+    else if (d.act==='smadd') { const M = smapOf(st.sfilter), sp = M && M.spots.find(x=>x.id===d.v); if (!sp) return; openForm('收納', null, {'區域':st.sfilter, '位置': d.k ? sp['名稱'] + SM_SEP + d.k : sp['名稱']}); }
     else if (d.act==='sgopen') sgOpen();
     else if (d.act==='sgw') { const S = sgState(); S.want[d.k] = Number(d.v); sgKeep(); el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); }
     else if (d.act==='sgrun') { const S = sgState(), on = document.querySelector('[data-chips="sgE"] .on'); S.energy = on ? on.dataset.v : '普通'; sgKeep(); SG_SKIP = []; sgOpen('result'); }
