@@ -1437,7 +1437,8 @@ const SCHEMA = {
   '收納':{name:'收納物品', label:'物品', fields:[
     {k:'物品',t:'text',req:1,ph:'例如：衛生紙'},
     {k:'區域',t:'suggest',from:['收納'],extra:['客廳','主臥','次臥','廚房','浴室','玄關','儲藏室','陽台'],ph:'例如：廚房'},
-    {k:'位置',t:'suggest',from:['收納'],extraFn:()=>smapAllLocs(),ph:'例如：白色抽屜櫃・最下層'},
+    {k:'位置',lab:'使用位置（開始用之後放哪）',t:'suggest',from:['收納'],extraFn:()=>smapAllLocs(),ph:'例如：白色抽屜櫃・最下層'},
+    {k:'囤貨位置',lab:'囤貨位置（還沒開封的放哪，沒有囤貨可空白）',t:'suggest',from:['收納'],extraFn:()=>smapAllLocs(),ph:'例如：深色大書櫃・下層'},
     {k:'類別',t:'suggest',from:['收納'],extra:['日用品','清潔用品','食品','衣物','文具','工具','藥品','電器配件'],ph:'例如：日用品'},
     {k:'慣用規格',t:'text',ph:'例如：舒潔 抽取式 110抽×12包'},
     {k:'數量',t:'num',d:1},
@@ -1875,8 +1876,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221212';
-const APP_NOTE = '收納物品可設定「一次用完」';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221217';
+const APP_NOTE = '收納物品可分開設定使用位置和囤貨位置';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -5613,7 +5614,7 @@ function viewStorage(id){
     : u.one ? `<div class="small muted" style="margin:2px 0 8px;line-height:1.6">這是「一次用完」的東西：用掉時按「用掉一個」或列表上的「－」就好，記錄幾次之後就會算出平均幾天用一${esc(unit)}、什麼時候該補貨。</div>`
     : `<div class="small muted" style="margin:2px 0 8px;line-height:1.6">開始用時按「開始用」、用完按「用完了」，記錄一兩次之後就會算出平均多久用完、什麼時候該補貨。</div>`;
   openSheet(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h2 style="margin:0;flex:1">${esc(r['物品'])}</h2><button class="btn" data-edit="收納" data-id="${esc(id)}">編輯</button></div>
-    <div class="small muted" style="margin-bottom:10px">${esc([r['區域'], r['位置'], r['慣用規格']].filter(Boolean).join(' · '))}</div>
+    <div class="small muted" style="margin-bottom:10px">${esc([r['區域'], locTxt(r), r['慣用規格']].filter(Boolean).join(' · '))}</div>
     ${stats}
     <div class="card-h" style="margin:8px 0 4px"><h2 style="font-size:15px">每一${esc(unit)}的紀錄</h2><span class="sub">還有 ${u.n} ${esc(unit)}${u.exp?' · 最早 '+nice(u.exp)+' 到期':''}</span></div>
     ${u.ls.filter(lotLive).map(lotRow).join('') || `<div class="empty" style="padding:10px 0">${num(r['數量'])?`目前 ${num(r['數量'])} ${esc(unit)}還沒有期限紀錄`:'還沒有庫存紀錄'}</div>`}
@@ -6112,16 +6113,17 @@ async function showGeoQueue(list){
 
 /* ---------- 收納 ---------- */
 const isLow = r => r['安全庫存']!=='' && r['安全庫存']!=null && num(r['數量']) < num(r['安全庫存']);
+const locTxt = r => r['囤貨位置'] ? [r['位置'] ? (r['使用方式']==='一次用完' ? '取用：' : '使用中：') + r['位置'] : '', '囤貨：' + r['囤貨位置']].filter(Boolean).join(' · ') : (r['位置'] || '');
 function storageList(){
   const q = st.sq.trim().toLowerCase(), f = st.sfilter;
   const rows = (D['收納']||[]).filter(r => (f==='全部' || (f==='需補貨' ? isLow(r) : (r['區域']||'未分區')===f))
-      && (!q || ['物品','區域','位置','類別','慣用規格','備註'].some(k=>String(r[k]||'').toLowerCase().includes(q))))
+      && (!q || ['物品','區域','位置','囤貨位置','類別','慣用規格','備註'].some(k=>String(r[k]||'').toLowerCase().includes(q))))
     .sort((a,b)=> String(a['物品']).localeCompare(String(b['物品']),'zh-Hant'));
   if (!rows.length) return `<section class="card"><div class="empty">${q?'找不到「'+esc(st.sq)+'」，換個關鍵字試試。':f==='需補貨'?'目前沒有需要補貨的東西。':'還沒有收納紀錄，按右下角 + 新增。'}</div></section>`;
   const groups = {}; rows.forEach(r => (groups[r['區域']||'未分區'] = groups[r['區域']||'未分區'] || []).push(r));
   return Object.keys(groups).sort((a,b)=>a.localeCompare(b,'zh-Hant')).map(g => `<div class="group-h"><span>${esc(g)}</span><span>${groups[g].length}</span></div><section class="card">${groups[g].map(r => `
     <div class="row"><div class="main tap" data-act="kview" data-id="${esc(r.ID)}"><div class="t">${esc(r['物品'])}${isLow(r)?' <span class="tag red">需補貨</span>':''}${(()=>{const u=lotUsage(r.ID); return expTag(u.exp) + (u.restock && u.restock<=TODAY() && !isLow(r) ? ' <span class="tag amber">該補貨了</span>' : '');})()}</div>
-      <div class="m">${esc([r['位置'], r['慣用規格']].filter(Boolean).join(' · ') || r['類別'] || '點此補充位置與規格')}${(()=>{const u=lotUsage(r.ID); return u.runOut ? ' · 預計 '+nice(u.runOut)+' 用完' : '';})()}</div></div>
+      <div class="m">${esc([locTxt(r), r['慣用規格']].filter(Boolean).join(' · ') || r['類別'] || '點此補充位置與規格')}${(()=>{const u=lotUsage(r.ID); return u.runOut ? ' · 預計 '+nice(u.runOut)+' 用完' : '';})()}</div></div>
       <div class="qty"><button data-act="qty" data-id="${esc(r.ID)}" data-delta="-1" aria-label="減少">−</button><span><b>${esc(num(r['數量']))}</b>${esc(r['單位']||'')}</span><button data-act="qty" data-id="${esc(r.ID)}" data-delta="1" aria-label="增加">+</button></div></div>`).join('')}</section>`).join('');
 }
 /* ---------- 收納地圖：每個房間一張插畫，點存放區看裡面放什麼 ---------- */
@@ -6130,11 +6132,20 @@ function smapOf(area){ const r = (D['收納地圖']||[]).find(m => m['區域'] =
   let spots = []; try { spots = JSON.parse(r['存放區'] || '[]'); } catch(e) {} return {row: r, spots}; }
 const smapAreas = () => (D['收納地圖']||[]).filter(m => m['插畫']).sort((a,b)=>num(a['排序']||99)-num(b['排序']||99)).map(m => m['區域']);
 function smapSafe(svg){ return String(svg||'').replace(/<script[\s\S]*?<\/script>/gi,'').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi,'').replace(/javascript:/gi,''); }
-function smapItems(area, spot, layer){
-  return (D['收納']||[]).filter(r => (r['區域']||'') === area && (() => { const p = String(r['位置']||'');
-    if (!p.startsWith(spot['名稱'])) return false; if (layer === undefined) return true;
-    const rest = p.slice(spot['名稱'].length).replace(/^[・\s]+/, ''); return layer === '' ? !rest || !(spot['層']||[]).some(l => rest.startsWith(l)) : rest.startsWith(layer); })());
+function smapLocHit(p, spot, layer){ p = String(p||''); if (!p || !p.startsWith(spot['名稱'])) return false; if (layer === undefined) return true;
+  const rest = p.slice(spot['名稱'].length).replace(/^[・\s]+/, ''); return layer === '' ? !rest || !(spot['層']||[]).some(l => rest.startsWith(l)) : rest.startsWith(layer); }
+/* 一樣東西可能同時在「使用位置」和「囤貨位置」：回傳 [{r, role}]，role = 使用中／囤貨／（兩個都在這）'' */
+function smapEntries(area, spot, layer){
+  const out = [];
+  (D['收納']||[]).forEach(r => { const use = (r['區域']||'') === area && smapLocHit(r['位置'], spot, layer), stock = !!r['囤貨位置'] && smapLocHit(r['囤貨位置'], spot, layer);
+    if (use && stock) out.push({r, role:''}); else if (use) out.push({r, role: r['囤貨位置'] ? '使用中' : ''}); else if (stock) out.push({r, role:'囤貨'}); });
+  return out;
 }
+function smapItems(area, spot, layer){ return smapEntries(area, spot, layer).map(e => e.r); }
+function smapQty(e){ const r = e.r, unit = r['單位']||'';
+  if (!e.role || !lotsOf(r.ID).length) return num(r['數量']) + ' ' + unit;
+  const live = lotsOf(r.ID).filter(lotLive), inUse = live.filter(l=>l['狀態']==='使用中').length;
+  return e.role === '使用中' ? (oneShot(r.ID) ? '取用處' : inUse + ' ' + unit) : (oneShot(r.ID) ? live.length : live.length - inUse) + ' ' + unit; }
 function smapAllLocs(){ const out = []; (D['收納地圖']||[]).forEach(m => { let sp = []; try { sp = JSON.parse(m['存放區']||'[]'); } catch(e) {} sp.forEach(s => { out.push(s['名稱']); (s['層']||[]).forEach(l => out.push(s['名稱'] + SM_SEP + l)); }); }); return out; }
 function smapCard(area){
   const M = smapOf(area); if (!M) return '';
@@ -6148,13 +6159,13 @@ function smapCard(area){
 }
 function smapSheet(area, sid){
   const M = smapOf(area); if (!M) return; const s = M.spots.find(x => x.id === sid); if (!s) return;
-  const row = r => `<div class="row tap" data-edit="收納" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['物品'])}</div><div class="m">${esc([r['類別'], r['慣用規格']].filter(Boolean).join(' · '))}</div></div><span class="amt ${isLow(r)?'low':''}">${num(r['數量'])} ${esc(r['單位']||'')}</span></div>`;
+  const row = e => { const r = e.r; return `<div class="row tap" data-act="kview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(r['物品'])}${e.role ? ` <span class="tag ${e.role==='囤貨'?'amber':'green'}">${e.role==='使用中' && r['使用方式']==='一次用完' ? '取用' : e.role}</span>` : ''}</div><div class="m">${esc([e.role==='囤貨' && r['位置'] ? '使用中放在：' + r['位置'] : e.role==='使用中' ? '囤貨放在：' + r['囤貨位置'] : '', r['慣用規格']].filter(Boolean).join(' · '))}</div></div><span class="amt ${isLow(r)?'low':''}">${esc(smapQty(e))}</span></div>`; };
   const add = (lay) => `<button type="button" class="smap-add" data-act="smadd" data-v="${esc(sid)}" data-k="${esc(lay)}">＋ 放東西到${esc(lay || s['名稱'])}</button>`;
   const layers = s['層'] || [];
   const body = layers.length
-    ? layers.map(l => { const its = smapItems(area, s, l); return `<div class="smap-layer"><div class="smap-lh">${esc(l)}<span>${its.length}</span></div>${its.map(row).join('')}${add(l)}</div>`; }).join('')
-      + (smapItems(area, s, '').length ? `<div class="smap-layer"><div class="smap-lh">沒有分層<span>${smapItems(area, s, '').length}</span></div>${smapItems(area, s, '').map(row).join('')}</div>` : '')
-    : `<div class="smap-layer">${smapItems(area, s).map(row).join('') || '<div class="empty">這裡還沒有東西。</div>'}${add('')}</div>`;
+    ? layers.map(l => { const its = smapEntries(area, s, l); return `<div class="smap-layer"><div class="smap-lh">${esc(l)}<span>${its.length}</span></div>${its.map(row).join('')}${add(l)}</div>`; }).join('')
+      + (smapEntries(area, s, '').length ? `<div class="smap-layer"><div class="smap-lh">沒有分層<span>${smapEntries(area, s, '').length}</span></div>${smapEntries(area, s, '').map(row).join('')}</div>` : '')
+    : `<div class="smap-layer">${smapEntries(area, s).map(row).join('') || '<div class="empty">這裡還沒有東西。</div>'}${add('')}</div>`;
   openSheet(`<div class="small muted">${esc(area)}${s['說明'] ? ' · ' + esc(s['說明']) : ''}</div><h2 style="margin:2px 0 8px">${esc(s['名稱'])}</h2>${body}`);
 }
 
