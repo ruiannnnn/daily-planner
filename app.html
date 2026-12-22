@@ -702,6 +702,9 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .xdesc{white-space:pre-line;line-height:1.75;font-size:14.5px;margin:8px 0}.xvid{display:inline-block;margin:6px 0 2px;color:var(--green);font-weight:700;text-decoration:none}
 .xstart{display:block;width:100%;margin:14px 0 2px;padding:13px;border:var(--inkb);border-radius:99px;background:var(--coral);color:#3E3A39;font:inherit;font-size:17px;font-weight:700}.xstart:disabled{opacity:.45}
 .xthumb{flex:none;width:48px;height:48px;border-radius:14px;border:var(--inkm);object-fit:cover;background:#FFFFFF}.xnum{display:grid;place-items:center;font-weight:700;background:var(--aqua)}
+.xart-th{display:grid;place-items:center;padding:1px}.xart-th svg{width:100%;height:100%}.xart-th text{display:none}
+.xart-big{background:#FFFFFF;border:var(--inkm);border-radius:18px;padding:6px;margin-bottom:10px}.xart-big svg{width:100%;display:block}
+.xp-art{width:min(82vw,340px);background:#FFFFFF;border:var(--inkm);border-radius:18px;padding:4px 6px;margin:4px 0 6px}.xp-art svg{width:100%;display:block;max-height:21vh}
 .xphs{display:flex;gap:8px;overflow-x:auto;margin-bottom:8px}.xphs img{flex:none;height:150px;border-radius:14px;border:var(--inkm)}
 #xplay{position:fixed;inset:0;z-index:70;background:#FFFCF6;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}#xplay.show{display:flex}body.xplaying{overflow:hidden}
 .xp-top{display:flex;align-items:center;gap:10px}.xp-ic{flex:none;width:38px;height:38px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:16px;color:#3E3A39}.xp-prog{flex:1;height:10px;border:2px solid #3E3A39;border-radius:99px;overflow:hidden;background:#F1EAE0}.xp-prog i{display:block;height:100%;background:var(--bamboo);transition:width .3s}.xp-cnt{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -1865,8 +1868,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612220208';
-const APP_NOTE = '今天卡片新增「從哪開始？」';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221105';
+const APP_NOTE = '運動動作加上示意圖';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2562,6 +2565,58 @@ function vHabits(){
 }
 
 /* ---------- 更多 ---------- */
+/* ---------- 運動動作的內建示意圖（沒有上傳照片時顯示） ---------- */
+/* 元素：mat 地墊 · floor 地面 · wall x 牆 · chair 椅子 · h 頭 · b 身體折線 · q 身體曲線 · d 虛線（另一個姿勢）· ar 動作箭頭 · t 文字 */
+const XA_SUP = [['mat'],['h',30,103]];   // 仰躺
+const XA_TWIST = [['mat2'],['h',100,26],['b',100,40,100,86],['b',100,46,64,46,30,50],['b',100,46,136,46,170,50],['b',100,86,140,96,124,120],['b',100,86,146,90,134,116],['ar','M150 80 Q170 98 152 118'],['t',120,24,'頭轉向另一邊']];
+const X_ART = {
+  '腹式呼吸': [...XA_SUP, ['b',42,108,104,110,140,111,176,110,178,102], ['b',44,106,66,98,86,99], ['ar','M86 90 V70'], ['ar','M100 70 V88'], ['t',104,40,'吸氣鼓起'],['t',104,58,'吐氣下沉']],
+  '全身伸展': [['mat'],['h',40,103],['b',52,108,112,110,148,111,184,113], ['b',52,106,28,113,6,113], ['ar','M30 92 H8'], ['ar','M160 96 H194']],
+  '抱膝': [...XA_SUP, ['b',42,108,100,110,80,80,102,82], ['b',44,106,62,92,80,84], ['ar','M58 66 Q80 54 102 66'], ['ar','M102 66 Q80 54 58 66']],
+  '仰臥扭轉': XA_TWIST,
+  '快樂嬰兒式': [...XA_SUP, ['b',42,108,102,110,84,86,96,54], ['b',102,110,92,86,108,58], ['b',44,106,66,84,94,58], ['ar','M120 80 Q132 92 120 104']],
+  '貓牛式': [['mat'],['h',30,92],['q','M44 82 Q84 50 124 84'],['d','M44 82 Q84 106 124 84'],['b',44,82,42,118],['b',124,84,124,118,162,118],['ar','M84 40 V58'],['ar','M84 112 V96'],['t',112,26,'拱背 ↔ 塌腰']],
+  '嬰兒式': [['mat'],['h',64,110],['b',142,100,110,118,150,118],['q','M142 100 Q110 92 78 108'],['b',80,108,52,114,22,116],['ar','M40 96 H14']],
+  '聳肩放下': [['floor'],['h',100,34],['b',100,46,100,120],['b',70,62,130,62],['b',70,62,64,96,66,124],['b',130,62,136,96,134,124],['ar','M54 70 V44'],['ar','M146 44 V70'],['t',10,28,'聳起 → 放下']],
+  '肩膀往後繞圈': [['floor'],['h',96,30],['b',98,44,100,60,100,122],['b',100,60,104,94,102,124],['ar','M118 62 A18 18 0 1 0 100 80'],['t',128,40,'往後畫大圈']],
+  '頸部側彎': [['floor'],['h',122,40],['b',100,58,112,50],['b',100,58,100,122],['b',70,64,130,64],['b',70,64,64,98,66,124],['b',130,64,154,44,132,30],['ar','M58 76 V100'],['t',8,26,'另一邊肩膀往下']],
+  '頸部斜前伸展': [['floor'],['h',116,54],['b',100,62,108,58],['b',100,62,100,122],['b',70,68,130,68],['b',70,68,64,100,66,124],['b',130,68,150,36,124,44],['ar','M128 72 L144 90'],['t',10,30,'往腋下方向看']],
+  '下巴後收': [['floor'],['d','M114 40 m-14 0 a14 14 0 1 0 28 0 a14 14 0 1 0 -28 0'],['h',96,40],['b',94,56,94,72,96,122],['ar','M136 52 H112'],['t',122,86,'水平往後收']],
+  '手臂橫拉': [['floor'],['h',100,34],['b',100,46,100,120],['b',70,64,130,64],['b',70,64,110,72,156,74],['b',130,64,124,90,104,74],['ar','M156 88 Q130 96 112 86'],['b',70,64,64,98,66,124,'hide']],
+  '胸前開展': [['floor'],['h',100,30],['b',100,44,102,60,100,122],['b',102,62,82,90,74,112],['ar','M112 62 H132'],['ar','M92 52 L78 44'],['t',120,40,'挺胸']],
+  '靠牆抬腿': [['mat'],['wall',168],['h',34,103],['b',46,108,150,110,152,70,152,30,162,28],['b',48,106,74,112,100,113],['ar','M136 70 V40']],
+  '單腳抱膝': [...XA_SUP, ['b',42,108,102,110,140,111,176,110,178,102], ['b',102,110,80,82,104,88], ['b',44,106,62,92,80,84], ['ar','M100 62 Q84 66 80 74']],
+  '仰臥蝴蝶式': [['mat2'],['h',100,26],['b',100,40,100,84],['b',78,46,122,46],['b',78,46,72,70,94,74],['b',122,46,128,70,106,74],['b',100,84,56,104,98,120],['b',100,84,144,104,102,120],['ar','M40 96 Q30 108 44 118'],['ar','M160 96 Q170 108 156 118']],
+  '4-7-8 呼吸': [['floor'],['h',90,30],['b',90,44,90,94],['b',90,94,58,108,104,118],['b',90,94,122,108,76,118],['b',72,52,108,52],['b',72,52,64,80,62,104],['b',108,52,116,80,118,104],['t',140,48,'吸 4 秒'],['t',140,72,'停 7 秒'],['t',140,96,'吐 8 秒']],
+  '坐姿扭轉': [['floor'],['chair'],['h',84,34],['b',82,48,80,92],['b',80,92,124,90,124,124],['b',82,56,66,66,58,60],['b',82,56,100,70,88,82],['ar','M108 40 Q86 22 66 40'],['t',120,30,'往椅背方向轉']],
+  '坐姿前彎': [['floor'],['chair'],['h',132,104],['b',80,92,124,90,126,124],['q','M80 88 Q104 64 124 96'],['b',122,94,122,124],['ar','M98 54 Q122 58 132 80']],
+  '手腕伸展': [['b',16,72,128,72,132,40],['b',184,124,152,86,134,44],['ar','M152 34 Q146 22 136 28'],['t',10,40,'手指往身體扳'],['t',10,112,'兩種方向都做']],
+  '站姿大腿前側': [['floor'],['wall',26],['h',82,22],['b',82,36,82,82,82,124],['b',82,82,86,110,108,90],['b',82,44,98,70,106,88],['b',82,44,52,50,28,48],['ar','M120 104 Q126 84 114 72']],
+  '小腿伸展': [['floor'],['wall',178],['h',126,28],['b',102,74,130,42],['b',130,44,152,40,176,38],['b',102,74,140,96,146,124],['b',102,74,60,124],['b',50,124,66,124],['ar','M56 96 L80 104'],['t',8,30,'後腳跟踩地']]
+};
+let XA_N = 0;
+function xArtSvg(name, cls){
+  const a = X_ART[String(name||'').trim()]; if (!a) return '';
+  const id = 'xa' + (++XA_N), ink = '#3E3A39', acc = '#E8826F';
+  const pts = arr => { let s = ''; for (let i = 0; i + 1 < arr.length; i += 2) s += (i ? ' ' : '') + arr[i] + ',' + arr[i+1]; return s; };
+  const out = a.map(e => {
+    const [k, ...v] = e;
+    if (k === 'mat') return `<rect x="6" y="118" width="188" height="9" rx="4.5" fill="#F6D9CF"/>`;
+    if (k === 'mat2') return `<rect x="22" y="10" width="156" height="122" rx="14" fill="#F6D9CF" opacity=".7"/>`;
+    if (k === 'floor') return `<path d="M8 127 H192" stroke="#D9CDBE" stroke-width="3" stroke-linecap="round"/>`;
+    if (k === 'wall') return `<path d="M${v[0]} 10 V127" stroke="#D9CDBE" stroke-width="5" stroke-linecap="round"/>`;
+    if (k === 'chair') return `<path d="M60 40 V127 M60 96 H120 M118 96 V127" stroke="#C9B9A6" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+    if (k === 'h') return `<circle cx="${v[0]}" cy="${v[1]}" r="11" fill="#FFFCF6" stroke="${ink}" stroke-width="4"/>`;
+    if (k === 'b') return v[v.length-1] === 'hide' ? '' : `<polyline points="${pts(v)}" fill="none" stroke="${ink}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (k === 'q') return `<path d="${v[0]}" fill="none" stroke="${ink}" stroke-width="7" stroke-linecap="round"/>`;
+    if (k === 'd') return `<path d="${v[0]}" fill="none" stroke="${ink}" stroke-width="4" stroke-dasharray="3 7" stroke-linecap="round" opacity=".45"/>`;
+    if (k === 'ar') return `<path d="${v[0]}" fill="none" stroke="${acc}" stroke-width="4" stroke-linecap="round" marker-end="url(#${id})"/>`;
+    if (k === 't') return `<text x="${v[0]}" y="${v[1]}" font-size="12" fill="#B2604F" style="font-family:var(--sans),sans-serif">${esc(v[2])}</text>`;
+    return '';
+  }).join('');
+  return `<svg class="${cls||'xart'}" viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(name)} 示意圖"><defs><marker id="${id}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 1 L9 5 L0 9 z" fill="${acc}"/></marker></defs>${out}</svg>`;
+}
+
 /* ================= 運動區：運動方案、動作、計時帶著做、紀錄 ================= */
 const X_CATS = ['伸展','瑜珈','放鬆','肌力','有氧','其他'];
 const xPlans = () => (D['運動方案']||[]).slice().sort((a,b)=>num(a['排序']||99)-num(b['排序']||99) || String(a['建立時間']||'').localeCompare(String(b['建立時間']||'')));
@@ -2578,7 +2633,7 @@ let XPH = null, xphLoading = false, XUP = null;
 function loadXPhotos(){ if (XPH || xphLoading) return; xphLoading = true;
   call('getPhotos', '運動照片').then(p => { XPH = p || []; xphLoading = false; if (st.tab==='more' && st.more==='運動' && !$('#sheet').classList.contains('show')) render(); }).catch(() => { XPH = []; xphLoading = false; }); }
 const xPhotos = mid => (XPH||[]).filter(p=>p['動作ID']===mid).sort((a,b)=>(b['說明']==='封面')-(a['說明']==='封面'));
-function xThumb(m, i){ const p = xPhotos(m.ID)[0]; return p ? `<img class="xthumb" src="${esc(p['縮圖'])}" alt="" loading="lazy">` : `<span class="xthumb xnum">${i+1}</span>`; }
+function xThumb(m, i){ const p = xPhotos(m.ID)[0]; if (p) return `<img class="xthumb" src="${esc(p['縮圖'])}" alt="" loading="lazy">`; const a = xArtSvg(m['名稱'], ''); return a ? `<span class="xthumb xart-th">${a}</span>` : `<span class="xthumb xnum">${i+1}</span>`; }
 function xPhotoInput(){ let el = $('#xPhotoInput'); if (!el) { el = document.createElement('input'); el.type = 'file'; el.accept = 'image/*'; el.multiple = true; el.hidden = true; el.id = 'xPhotoInput'; document.body.appendChild(el);
   el.onchange = e => { const files = [...e.target.files]; e.target.value = ''; const id = XUP; XUP = null; if (id && files.length) uploadXPhotos(id, files); }; } return el; }
 async function uploadXPhotos(mid, files){
@@ -2627,7 +2682,7 @@ function xMoveSheet(mid){
   const m = (D['運動動作']||[]).find(x=>x.ID===mid); if (!m) return; XMV = mid;
   const ms = xMoves(m['方案ID']), i = ms.findIndex(x=>x.ID===mid), ph = xPhotos(mid), vid = xEmb(m['影片']);
   openSheet(`<div class="small muted">第 ${i+1} 個動作${xMeta(m)?' · '+esc(xMeta(m)):''}</div><h2 style="margin:2px 0 10px">${esc(m['名稱'])}</h2>
-    ${ph.length?`<div class="xphs">${ph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-act="xphview" data-id="${esc(p.ID)}">`).join('')}</div>`:''}
+    ${ph.length?`<div class="xphs">${ph.map(p=>`<img src="${esc(p['縮圖'])}" alt="" data-act="xphview" data-id="${esc(p.ID)}">`).join('')}</div>`:(xArtSvg(m['名稱'])?`<div class="xart-big">${xArtSvg(m['名稱'])}</div>`:'')}
     <button type="button" class="btn" data-act="xphadd" data-id="${esc(mid)}" style="margin:2px 0 10px">＋ 加示意圖</button>
     ${m['說明']?`<div class="xdesc">${esc(m['說明'])}</div>`:'<div class="empty">還沒有寫步驟說明。</div>'}
     ${vid?`<a class="xvid" href="${esc(vid)}" target="_blank" rel="noopener">▶ 看這個動作的影片</a>`:''}
@@ -2723,7 +2778,7 @@ function xDraw(){
     <div class="xp-main">
       <div class="xp-phase ${prep?'prep':'go'}">${prep ? (XP.i===0 ? '準備開始' : '準備') : (XP.paused ? '暫停中' : '開始')}</div>
       <div class="xp-name">${esc(s.m['名稱'])}${s.side ? `<span class="xp-side">${s.side}</span>` : ''}</div>
-      ${ph ? `<img class="xp-img" src="${esc(ph['縮圖'])}" alt="">` : ''}
+      ${ph ? `<img class="xp-img" src="${esc(ph['縮圖'])}" alt="">` : xArtSvg(s.m['名稱']) ? `<div class="xp-art">${xArtSvg(s.m['名稱'])}</div>` : ''}
       ${reps ? `<div class="xp-reps">${s.reps || 10}<small> 下</small></div><button type="button" class="xstart" data-act="xnext">做完了</button>`
         : `<div class="xp-ringbox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="xp-track"/><circle id="xpRing" cx="60" cy="60" r="54" class="xp-ring ${prep?'prep':''}" style="stroke-dasharray:339.3"/></svg><div id="xpNum" class="xp-num">${Math.ceil(XP.left)}</div></div>`}
       ${s.m['說明'] ? `<div class="xp-desc">${esc(s.m['說明'])}</div>` : ''}
