@@ -1442,6 +1442,7 @@ const SCHEMA = {
     {k:'慣用規格',t:'text',ph:'例如：舒潔 抽取式 110抽×12包'},
     {k:'數量',t:'num',d:1},
     {k:'單位',t:'suggest',from:['收納'],extra:['個','包','盒','瓶','卷','組','條','罐'],d:'個'},
+    {k:'使用方式',lab:'使用方式（一次用完：打開就用掉，例如蒸氣眼罩、面膜）',t:'chips',o:['慢慢用完','一次用完'],d:'慢慢用完',fb:'慢慢用完'},
     {k:'安全庫存',t:'num',ph:'少於這個數量就提醒補貨（可空白）'},
     {k:'備註',t:'area'}]},
   '追星紀錄':{name:'演出紀錄', label:'活動名稱', fields:[
@@ -1874,8 +1875,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612221128';
-const APP_NOTE = '收納區新增房間插畫';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612221212';
+const APP_NOTE = '收納物品可設定「一次用完」';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -5580,7 +5581,16 @@ const lotsAll = () => D['收納批次']||[];
 function lotsOf(id){ const rank = {'使用中':0,'未開封':1,'用完':2};
   return lotsAll().filter(l=>l['物品ID']===id).sort((a,b)=>(rank[a['狀態']||'未開封']-rank[b['狀態']||'未開封']) || (a['狀態']==='用完' ? String(b['用完日']).localeCompare(String(a['用完日'])) : String(a['到期日']||'9999').localeCompare(String(b['到期日']||'9999')))); }
 const lotLive = l => (l['狀態']||'未開封') !== '用完';
+const oneShot = id => ((D['收納']||[]).find(x=>x.ID===id)||{})['使用方式'] === '一次用完';
 function lotUsage(id){
+  if (oneShot(id)) {   // 一次用完：算「平均幾天用掉一個」
+    const T = TODAY(), ls = lotsOf(id), days = ls.filter(l=>!lotLive(l) && l['用完日']).map(l=>String(l['用完日']).slice(0,10)).sort();
+    const gaps = []; for (let i = 1; i < days.length; i++) gaps.push(Math.max(0, diff(days[i], days[i-1])));
+    const avg = gaps.length ? Math.max(1, Math.round(gaps.reduce((a,b)=>a+b,0)/gaps.length)) : 0, n = ls.filter(lotLive).length;
+    const runOut = avg && n ? addDays(days.length ? (diff(T, days[days.length-1]) > avg ? T : days[days.length-1]) : T, avg * n) : '';
+    const exp = ls.filter(l=>lotLive(l) && l['到期日']).map(l=>String(l['到期日']).slice(0,10)).sort()[0] || '';
+    return {ls, avg, cur:null, used:0, unopened:n, runOut, restock: runOut ? addDays(runOut, -7) : '', exp, n, samples: gaps.length, one:true};
+  }
   const T = TODAY(), ls = lotsOf(id), done = ls.filter(l=>l['開始使用日'] && l['用完日']).map(l=>Math.max(1, diff(l['用完日'], l['開始使用日'])));
   const avg = done.length ? Math.round(done.reduce((a,b)=>a+b,0)/done.length) : 0;
   const cur = ls.find(l=>l['狀態']==='使用中'), unopened = ls.filter(l=>(l['狀態']||'未開封')==='未開封').length;
@@ -5597,9 +5607,10 @@ function viewStorage(id){
   const lotRow = l => { const s0 = l['狀態']||'未開封', e = l['到期日'] ? String(l['到期日']).slice(0,10) : '';
     const meta = [e ? '到期 '+nice(e) : '沒填期限', l['開始使用日'] ? nice(l['開始使用日'])+' 開始用' : '', s0==='用完' && l['用完日'] ? nice(l['用完日'])+' 用完'+(l['開始使用日']?'（'+Math.max(1,diff(l['用完日'],l['開始使用日']))+' 天）':'') : ''].filter(Boolean).join(' · ');
     return `<div class="row ${s0==='用完'?'done':''}"><span class="tag ${s0==='使用中'?'green':s0==='用完'?'':'amber'}" style="flex:none">${s0}</span><div class="main tap" data-edit="收納批次" data-id="${esc(l.ID)}" data-after-store="${esc(id)}"><div class="m" style="font-size:13.5px;color:var(--ink)">${esc(meta)} ${s0!=='用完'?expTag(e):''}</div></div>
-      ${s0==='未開封'?`<button class="btn" data-act="lotopen" data-id="${esc(l.ID)}">開始用</button>`:s0==='使用中'?`<button class="btn" data-act="lotdone" data-id="${esc(l.ID)}">用完了</button>`:''}</div>`; };
-  const stats = u.avg ? `<div class="stats" style="margin:4px 0 6px"><div><div class="l">平均一${esc(unit)}用</div><div class="v">${u.avg} 天</div></div><div><div class="l">預計全部用完</div><div class="v" style="font-size:15px">${u.runOut?nice(u.runOut):'—'}</div></div><div><div class="l">建議補貨</div><div class="v" style="font-size:15px;${u.restock && u.restock<=T?'color:var(--red)':''}">${u.restock?(u.restock<=T?'現在':nice(u.restock)+' 前'):'—'}</div></div></div>
-    <div class="small muted" style="margin-bottom:8px">根據 ${u.samples} 次用完的紀錄${u.cur?`；現在這${esc(unit)}已經用了 ${u.used} 天`:''}${u.unopened?`，還有 ${u.unopened} ${esc(unit)}沒開`:''}</div>`
+      ${s0==='未開封' && oneShot(l['物品ID'])?`<button class="btn" data-act="lotuse" data-id="${esc(l.ID)}">用掉一${esc(((D['收納']||[]).find(x=>x.ID===l['物品ID'])||{})['單位']||'個')}</button>`:s0==='未開封'?`<button class="btn" data-act="lotopen" data-id="${esc(l.ID)}">開始用</button>`:s0==='使用中'?`<button class="btn" data-act="lotdone" data-id="${esc(l.ID)}">用完了</button>`:''}</div>`; };
+  const stats = u.avg ? `<div class="stats" style="margin:4px 0 6px"><div><div class="l">${u.one ? '平均幾天用一'+esc(unit) : '平均一'+esc(unit)+'用'}</div><div class="v">${u.avg} 天</div></div><div><div class="l">預計全部用完</div><div class="v" style="font-size:15px">${u.runOut?nice(u.runOut):'—'}</div></div><div><div class="l">建議補貨</div><div class="v" style="font-size:15px;${u.restock && u.restock<=T?'color:var(--red)':''}">${u.restock?(u.restock<=T?'現在':nice(u.restock)+' 前'):'—'}</div></div></div>
+    <div class="small muted" style="margin-bottom:8px">${u.one ? `根據最近 ${u.samples + 1} 次用掉的紀錄，還有 ${u.n} ${esc(unit)}` : `根據 ${u.samples} 次用完的紀錄`}${u.one ? '' : ''}${!u.one && u.cur?`；現在這${esc(unit)}已經用了 ${u.used} 天`:''}${!u.one && u.unopened?`，還有 ${u.unopened} ${esc(unit)}沒開`:''}</div>`
+    : u.one ? `<div class="small muted" style="margin:2px 0 8px;line-height:1.6">這是「一次用完」的東西：用掉時按「用掉一個」或列表上的「－」就好，記錄幾次之後就會算出平均幾天用一${esc(unit)}、什麼時候該補貨。</div>`
     : `<div class="small muted" style="margin:2px 0 8px;line-height:1.6">開始用時按「開始用」、用完按「用完了」，記錄一兩次之後就會算出平均多久用完、什麼時候該補貨。</div>`;
   openSheet(`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h2 style="margin:0;flex:1">${esc(r['物品'])}</h2><button class="btn" data-edit="收納" data-id="${esc(id)}">編輯</button></div>
     <div class="small muted" style="margin-bottom:10px">${esc([r['區域'], r['位置'], r['慣用規格']].filter(Boolean).join(' · '))}</div>
@@ -5646,6 +5657,14 @@ function lotOldSheet(id){
     <div class="f"><label>保存期限</label><input id="loExp" type="date"></div>
     <div class="f switch"><label style="margin:0">其中一${esc(unit)}已經在用了</label><input type="checkbox" id="loUse"></div>
     <div class="actions"><button type="button" class="save" data-act="lotoldsave" data-id="${esc(id)}">建立紀錄</button></div>`);
+}
+/* 一次用完：直接標成用完（開始＝用完＝今天），不問要不要開下一個 */
+function lotUse(lid, reopen){
+  const l = lotsAll().find(x=>x.ID===lid); if (!l) return; const T = TODAY(), id = l['物品ID'];
+  run('saveRow',['收納批次',{ID:lid,'狀態':'用完','開始使用日':l['開始使用日']||T,'用完日':T}]);
+  syncQty(id); const r = (D['收納']||[]).find(x=>x.ID===id), left = lotsOf(id).filter(lotLive).length;
+  toast('用掉一' + ((r && r['單位'])||'個') + '，還剩 ' + left, 1400);
+  if (reopen) viewStorage(id); else render();
 }
 function lotFinish(lid){
   const l = lotsAll().find(x=>x.ID===lid); if (!l) return; const T = TODAY();
@@ -6775,7 +6794,7 @@ document.addEventListener('click', e => {
     else if (d.act==='kidedit') { const k = (D[d.src]||[]).find(x=>x.ID===id); const pid = k && k['父ID']; openForm(d.src, id, null, () => { if (pid) openForm(d.src, pid); }); }
     else if (d.act==='kidparent') openForm(d.src, id);
     else if (d.act==='unit'){ const u=(D['授課進度']||[]).find(x=>x.ID===id); const on=!isOn(u['完成']); el.classList.toggle('on',on); run('saveRow',['授課進度',{ID:id,'完成':on,'實際日期':on?TODAY():''}], on?'單元完成！':'改回未完成…'); }
-    else if (d.act==='qty' && lotsOf(id).length){ if (Number(d.delta) > 0) lotAddSheet(id); else { const ls = lotsOf(id).filter(lotLive); const l = ls.find(x=>x['狀態']==='使用中') || ls[0]; if (!l) return toast('已經沒有庫存了', 1400); lotFinish(l.ID); } }
+    else if (d.act==='qty' && lotsOf(id).length){ if (Number(d.delta) > 0) lotAddSheet(id); else { const ls = lotsOf(id).filter(lotLive); const l = ls.find(x=>x['狀態']==='使用中') || ls[0]; if (!l) return toast('已經沒有庫存了', 1400); if (oneShot(id)) lotUse(l.ID); else lotFinish(l.ID); } }
     else if (d.act==='qty'){ const r=(D['收納']||[]).find(x=>x.ID===id); const n=Math.max(0, num(r['數量'])+Number(d.delta)); if (n===num(r['數量'])) return; run('adjustQty',[id, Number(d.delta)], '數量 '+n); }
     else if (d.act==='refresh') refreshData(true);
     else if (d.act==='wtab') { st.wd=d.v; render(); }
@@ -7126,6 +7145,7 @@ document.addEventListener('click', e => {
       closeSheet(); run('saveRows',['收納批次', rows]); toast('已建立 '+n+' '+(r['單位']||'個')+'的紀錄 ✓', 1400); viewStorage(id); }
     else if (d.act==='lotopen') { const l = lotsAll().find(x=>x.ID===id); if (!l) return; run('saveRow',['收納批次',{ID:id,'狀態':'使用中','開始使用日':TODAY()}]); viewStorage(l['物品ID']); }
     else if (d.act==='lotdone') lotFinish(id);
+    else if (d.act==='lotuse') lotUse(id, true);
     else if (d.act==='lotaddsave') { const n = Math.max(1, Math.min(50, Math.round(num($('#lotN').value)||1))), exp = $('#lotExp').value, r = (D['收納']||[]).find(x=>x.ID===id); if (!r) return;
       const has = lotsOf(id).filter(lotLive).length, old = $('#lotOld') && $('#lotOld').checked ? Math.max(0, num(r['數量']) - has) : 0, now = nowStr(), rows = [];
       for (let i = 0; i < old; i++) rows.push({'物品ID':id,'到期日':'','狀態':'未開封','開始使用日':'','用完日':'','備註':'','建立時間':now});
