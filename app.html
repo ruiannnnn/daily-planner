@@ -741,6 +741,7 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .cr-counter{border:var(--inkb);border-radius:22px;padding:12px;margin:6px 0 12px;text-align:center;background:#FFFCF6}
 .cr-cnt{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 2px}.cr-cnt>div b{display:block;font-family:var(--serif);font-size:52px;line-height:1.1}.cr-cnt>div span{font-size:13px;color:var(--muted)}
 .cr-cnt button{width:52px;height:52px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:26px;color:#3E3A39}.cr-cnt button.big{width:76px;height:76px;font-size:36px;background:var(--yellow)}
+body.nofab .fab{display:none}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1944,8 +1945,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612230038';
-const APP_NOTE = '新增鉤針區（更多 → 鉤針）';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612240404';
+const APP_NOTE = '鉤針、運動、每月回顧拿掉右下角的 +';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2162,6 +2163,7 @@ function render(){
   if(!D) return;
   fixTimes();
   if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
+  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧'].includes(st.more));   // 這些頁面有自己的新增按鈕
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
