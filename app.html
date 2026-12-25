@@ -1945,8 +1945,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612240404';
-const APP_NOTE = '鉤針、運動、每月回顧拿掉右下角的 +';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612250905';
+const APP_NOTE = '重新整理鍵不會再按了沒反應';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2050,19 +2050,28 @@ function optimistic(fn, args){
 }
 let QUEUE = Promise.resolve();
 let lastFetch = 0, refreshing = false, WGEN = 0;
+let refreshAt = 0, refreshWant = false;
 async function refreshData(manual, force){
   if (OFFLINE) { if (manual) toast('離線中，恢復網路後會自動更新', 2000); return; }
-  if (refreshing || (PENDING.length && !force)) return; refreshing = true;
+  /* 上一次更新卡住超過 25 秒：當作已經失敗，允許重新整理 */
+  if (refreshing && Date.now() - refreshAt > 25000) refreshing = false;
+  if (refreshing) { if (manual) { refreshWant = true; toast('正在更新中，好了會再幫你更新一次', 1800); } return; }
+  if (PENDING.length && !force) {
+    if (manual) { toast('還有 ' + PENDING.length + ' 筆修改正在儲存，存好後馬上更新', 2200); QUEUE.then(() => setTimeout(() => refreshData(true, true), 300)); }
+    return;
+  }
+  refreshing = true; refreshAt = Date.now();
   const btn = document.querySelector('.refresh'); if (btn) btn.classList.add('spin');
   if (manual) toast('從試算表更新中…');
   const gen = WGEN;
   try { const r = await callRetry('getAll', manual ? [] : [(D && D._ver) || ''], 2);
     if (r && r._same) { lastFetch = Date.now(); if (manual) toast('已經是最新的 ✓', 1200); return; }
     /* 讀取期間若有新的修改，這份資料已經過時：丟掉，避免把剛做的動作蓋回去 */
-    if (r && (gen !== WGEN || PENDING.length)) { lastFetch = 0; if (manual) toast('已更新 ✓', 1200); return; }
+    if (r && (gen !== WGEN || PENDING.length)) { lastFetch = 0; if (manual) { toast('剛有新的修改，存好後再更新一次', 1800); QUEUE.then(() => setTimeout(() => refreshData(true, true), 300)); } return; }
     if (r) { D = r; lastFetch = Date.now(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; render(); } if (manual) toast('已更新 ✓', 1200); }
   catch(e){ if (manual) toast('更新失敗：'+(e.message||e), 3500); }
-  finally { refreshing = false; const b = document.querySelector('.refresh'); if (b) b.classList.remove('spin'); }
+  finally { refreshing = false; const b = document.querySelector('.refresh'); if (b) b.classList.remove('spin');
+    if (refreshWant) { refreshWant = false; setTimeout(() => refreshData(true), 200); } }
 }
 function run(fn, args, msg){
   const apply = optimistic(fn, args);
