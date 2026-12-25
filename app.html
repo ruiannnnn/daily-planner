@@ -1407,6 +1407,7 @@ const SCHEMA = {
     {k:'_dur',lab:'快速選時長',t:'dur'},
     {k:'提醒',lab:'通知時間（Google 日曆，可複選）',t:'multi',o:REMIND_OPTS,d:''},
     {k:'_alarm',t:'alarm'},
+    {k:'鬧鐘',t:'hidden'},
     {k:'地點',t:'place'},
     {k:'地址',t:'hidden'},
     {k:'同行者',t:'suggest',from:['待辦行程'],ph:'例如：小美、媽媽（可空白）'},
@@ -1489,6 +1490,7 @@ const SCHEMA = {
     {k:'_dur',lab:'快速選時長',t:'dur'},
     {k:'提醒',lab:'通知時間（Google 日曆，可複選）',t:'multi',o:REMIND_OPTS,d:''},
     {k:'_alarm',t:'alarm'},
+    {k:'鬧鐘',t:'hidden'},
     {k:'重複',t:'chips',o:['無','每天','每週','每月','每年'],d:'無'},
     {k:'重複星期',lab:'每週哪幾天（不選＝跟日期同一天）',t:'multi',o:['一','二','三','四','五','六','日'],showIf:['重複','每週'],fb2:r=>repWd(r['重複']).map(i=>'日一二三四五六'[i]).join('、')},
     {k:'重複結束',lab:'重複到哪一天（空白＝一直重複）',t:'date',hideIf:['重複','無'],clr:'清除，一直重複'},
@@ -1945,8 +1947,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612250905';
-const APP_NOTE = '重新整理鍵不會再按了沒反應';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612251428';
+const APP_NOTE = '可以在電腦上標記「之後用手機設鬧鐘」';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2495,6 +2497,23 @@ document.addEventListener('change', e => { if (e.target && e.target.classList &&
 document.addEventListener('input', e => { if (e.target && e.target.id==='qaIn') { st.qaKind = ''; qaPreview(); } });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='qaIn' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); qaSubmit(); } });
 
+/* ---------- iPhone 鬧鐘：在電腦上先標記「待設」，用手機打開時一鍵設定 ---------- */
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function runAlarm(tm, title){ const a = document.createElement('a'); a.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('DP鬧鐘') + '&input=text&text=' + encodeURIComponent(String(tm).slice(0,5) + '|' + String(title||'待辦').trim()); a.target = '_top'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function alarmTodo(){
+  const T = TODAY(), T1 = addDays(T, 1), now = new Date(), nm = now.getHours()*60 + now.getMinutes();
+  const all = [['待辦行程','日期'],['工作事項','截止日']].flatMap(([src, dk]) => (D[src]||[]).filter(t => t['鬧鐘']==='待設' && t['狀態']!=='完成' && /^\d{1,2}:\d{2}/.test(String(t['時間']||''))).map(t => ({t, src, day: t[dk]})));
+  const soon = all.filter(x => x.day === T1 || (x.day === T && (([h,m]) => h*60 + +m)(String(x.t['時間']).split(':')) > nm)).sort((a,b) => String(a.day + a.t['時間']).localeCompare(String(b.day + b.t['時間'])));
+  return {soon, later: all.filter(x => x.day > T1).length};
+}
+function alarmCard(){
+  const A = alarmTodo(); if (!A.soon.length) return '';
+  return `<section class="card"><div class="card-h"><h2>⏰ 還沒設的鬧鐘</h2><span class="sub">${A.soon.length}</span></div>
+    ${!IS_IOS ? '<div class="small muted" style="margin:-2px 0 6px">用 iPhone 打開網站才能設定</div>' : ''}
+    ${A.soon.map(({t, src, day}) => `<div class="row"><div class="main"><div class="t">${esc(String(t['時間']).slice(0,5))} ${esc(t['標題'])}</div><div class="m">${day === TODAY() ? '今天' : '明天'}${src==='工作事項' ? ' · 工作' : ''}</div></div>
+      ${IS_IOS ? `<button type="button" class="btn solid" data-act="alarmset" data-src="${src}" data-id="${esc(t.ID)}">設定</button>` : ''}<button type="button" class="btn" data-act="alarmskip" data-src="${src}" data-id="${esc(t.ID)}" style="margin-left:6px">不用了</button></div>`).join('')}
+    ${A.later ? `<div class="small muted" style="margin-top:6px">還有 ${A.later} 個之後的鬧鐘，到前一天才會出現在這裡（iPhone 鬧鐘只能設接下來 24 小時內的時間）</div>` : ''}</section>`;
+}
 /* ---------- 今日 ---------- */
 /* 優先度：高 → 中 → 低 */
 const PRI = t => ({'高':0,'中':1,'低':2})[t['優先度']] ?? 1;
@@ -2525,6 +2544,7 @@ function vHome(){
   const alerts = subs.length + items.length;
 
   return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${todays.length} 件事${overdue.length?`，${overdue.length} 件已逾期`:''}</h1></header>
+  ${alarmCard()}
   ${overdue.length?`<section class="card"><div class="card-h"><h2>已逾期</h2><span class="sub">${overdue.length}</span></div>${overdue.map(ovRow).join('')}</section>`:''}
   <section class="card"><div class="card-h"><h2>今天</h2><div class="side" style="display:flex;gap:8px;align-items:center">${sgList().length >= 2 ? '<button class="btn sg-btn" data-act="sgopen">從哪開始？</button>' : ''}<button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
     <div class="qa"><input id="qaIn" enterkeyhint="done" autocomplete="off" placeholder="一句話新增：週五 3點 看牙醫、每週一三 倒垃圾"><button type="button" class="qa-go" data-act="qago" aria-label="新增">${icon('<path d="M12 5v14M5 12h14"/>',16)}</button></div>
@@ -6822,7 +6842,8 @@ function openForm(name, id, preset, after){
         const cv = v!==undefined && v!==null && v!=='' ? v : (!rec ? ((tripForDate(val({k:'日期',d:()=>TODAY()})||TODAY())||{}).ID||'') : '');
         return `<div class="f">${lab}<select name="${f.k}"><option value="">（不屬於旅行）</option>${trips.map(t=>`<option value="${esc(t.ID)}" ${t.ID===cv?'selected':''}>${esc(t['名稱'])}${t['出發日']?'（'+String(t['出發日']).slice(5).replace('-','/')+'）':''}</option>`).join('')}</select></div>`; }
       case 'place': return `<div class="f">${lab}<div style="display:flex;gap:8px;align-items:center"><input name="${f.k}" list="dl-${f.k}" value="${esc(v)}" placeholder="直接輸入，或按搜尋找 Google 地圖" style="flex:1" autocomplete="off"><button type="button" class="btn" data-act="place-search">搜尋</button></div><datalist id="dl-${f.k}">${uniq(D['待辦行程']||[],'地點').map(x=>`<option value="${esc(x)}">`).join('')}</datalist><div id="placeRes"></div><a id="placeMap" class="small" target="_blank" rel="noopener" style="display:${v?'inline-block':'none'};margin-top:6px;color:var(--green)" href="${v?gmap(rec&&rec['地址']||v):'#'}">在 Google 地圖開啟 ›</a></div>`;
-      case 'alarm': return `<div class="f" style="margin-top:-6px"><div class="small muted" style="line-height:1.6">都不選＝不通知。選了才會加到 Google 日曆；沒填開始時間的話，以當天早上 9:00 計算</div><button type="button" class="btn" data-act="alarm" style="margin-top:8px">⏰ 另外設 iPhone 鬧鐘</button></div>`;
+      case 'alarm': return `<div class="f" style="margin-top:-6px"><div class="small muted" style="line-height:1.6">都不選＝不通知。選了才會加到 Google 日曆；沒填開始時間的話，以當天早上 9:00 計算</div>${IS_IOS ? `<button type="button" class="btn" data-act="alarm" style="margin-top:8px">⏰ 另外設 iPhone 鬧鐘</button>${rec && rec['鬧鐘']==='已設' ? '<span class="small muted" style="margin-left:8px">鬧鐘已設好</span>' : ''}`
+        : `<button type="button" class="btn ${rec && rec['鬧鐘']==='待設' ? 'on' : ''}" data-act="alarmlater" style="margin-top:8px">${rec && rec['鬧鐘']==='待設' ? '✓ 之後用手機設鬧鐘' : '⏰ 之後用手機設鬧鐘'}</button><div class="small muted" style="margin-top:4px">電腦沒辦法設 iPhone 鬧鐘：勾了之後，用手機打開網站，「今天」頁會列出來，按一下就設好</div>`}</div>`;
       case 'slookup': return `<div class="f" style="margin-top:-6px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><img id="slookCover" alt="" style="display:none;width:44px;height:62px;object-fit:cover;border-radius:6px;background:var(--line)"><button type="button" class="btn" data-act="slook">🔍 搜尋活動</button><button type="button" class="btn" data-act="slurl">🔗 貼售票網址</button><span class="small muted" id="slookMsg"></span></div>
         <div id="slurlBox" style="display:none;margin-top:8px"><div style="display:flex;gap:6px"><input id="slurl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="貼上 KKTIX、拓元、OPENTIX… 的活動網址" style="flex:1"><button type="button" class="btn" data-act="slurlgo">帶入</button></div></div><div id="slookRes"></div></div>`;
       case 'lookup': { const cv = rec ? rec['封面'] : ''; return `<div class="f mlook" style="margin-top:-6px"><div style="display:flex;align-items:center;gap:10px"><img id="mlookCover" src="${esc(cv||'')}" alt="" style="${cv?'':'display:none;'}width:44px;height:66px;object-fit:cover;border-radius:6px;background:var(--line)"><button type="button" class="btn" data-act="mlook">🔍 從網路找資料</button><label for="coverInput" class="btn" data-act="cover-form">📷 封面</label><div class="cpaste pastebox btn" contenteditable="true" inputmode="none" autocorrect="off" spellcheck="false" data-paste="1" data-cover="#form" data-lab="📋 貼上封面">📋 貼上封面</div><span class="small muted" id="mlookMsg"></span></div><div id="mlookRes"></div></div>`; }
@@ -7170,7 +7191,12 @@ document.addEventListener('click', e => {
       if (!/^\d{1,2}:\d{2}/.test(tm)) return toast('先填「開始時間」，鬧鐘才知道幾點響', 2200);
       const day = (fm.querySelector('[name="日期"]')||fm.querySelector('[name="截止日"]')||{}).value || '';
       if (day && day !== TODAY() && day !== addDays(TODAY(),1)) toast('提醒：iPhone 鬧鐘只能設時間，會在接下來的 '+tm.slice(0,5)+' 響', 2600);
-      const a = document.createElement('a'); a.href = 'shortcuts:\/\/run-shortcut?name=' + encodeURIComponent('DP鬧鐘') + '&input=text&text=' + encodeURIComponent(tm.slice(0,5) + '|' + title); a.target = '_top'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+      const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
+      runAlarm(tm, title); }
+    else if (d.act==='alarmlater') { const fm = $('#form'), hid = fm && fm.querySelector('[name="鬧鐘"]'); if (!hid) return; const on = hid.value !== '待設'; hid.value = on ? '待設' : ''; el.classList.toggle('on', on); el.textContent = on ? '✓ 之後用手機設鬧鐘' : '⏰ 之後用手機設鬧鐘';
+      if (on && !/^\d{1,2}:\d{2}/.test((fm.querySelector('[name="時間"]')||{}).value || '')) toast('記得填「開始時間」，鬧鐘才知道幾點響', 2200); }
+    else if (d.act==='alarmset') { const t = (D[d.src]||[]).find(x=>x.ID===id); if (!t) return; run('saveRow', [d.src, {ID:id, '鬧鐘':'已設'}]); runAlarm(t['時間'], t['標題']); render(); }
+    else if (d.act==='alarmskip') { run('saveRow', [d.src, {ID:id, '鬧鐘':''}]); render(); }
     else if (d.act==='lnsave') applyLink(false);
     else if (d.act==='lnremove') applyLink(true);
     else if (d.act==='ootdnext') { st.ootdPrev = (st.ootdCur||[]).slice().sort().join(','); st.ootdN = (st.ootdN||0) + 1; render(); }
