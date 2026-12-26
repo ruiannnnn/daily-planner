@@ -770,6 +770,10 @@ body.nofab .fab{display:none}
 .qa-go{flex:none;width:38px;height:38px;border-radius:50%;border:var(--inkm);background:var(--yellow);color:#3E3A39;display:grid;place-items:center}
 .qa-prev{font-size:13px;color:var(--muted);line-height:1.6;margin:2px 4px 6px}.qa-prev:empty{display:none}
 .qa-k{display:inline-block;font-size:11.5px;border:2px solid #3E3A39;border-radius:99px;padding:0 8px;margin-right:6px;background:var(--aqua);color:#3E3A39}
+.qa-tag{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--c);border-radius:99px;padding:0 8px;font-size:12px;background:var(--card);color:var(--ink);line-height:1.6;vertical-align:1px}
+.qa-tag i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.qa-tag.on{background:var(--c);color:#fff}.qa-tag.on i{background:#fff}
+.qa-tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
 .qa-sw{margin-left:8px;border:0;background:none;color:var(--green);text-decoration:underline;font-size:12.5px;padding:0}
 .habit{border:var(--inkm);border-radius:18px}
 .habit.on{background:var(--green-soft);border-color:#3E3A39}
@@ -1965,8 +1969,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612251450';
-const APP_NOTE = '考試與作業新增「週表」，可以跟月曆切換';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612261500';
+const APP_NOTE = '快速新增會自動判斷標籤，也可以打 #標籤';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2438,9 +2442,11 @@ const QA_CAT_HINT = [[/早餐|午餐|晚餐|宵夜|便當|吃|飯|麵|餐|飲料
   [/看醫生|掛號|藥|牙醫|診所/, /醫療|健康/]];
 function qaParse(src){
   const T = TODAY(); let t = ' ' + String(src||'').replace(/\s+/g,' ').trim() + ' ';
-  let date = '', time = '', rep = '', wd = '';
+  let date = '', time = '', rep = '', wd = '', tag = '';
   const take = re => { const m = t.match(re); if (m) t = t.replace(m[0], ' '); return m; };
   let m;
+  /* 標籤：#工作、＃聚會（可以只打開頭幾個字，例如 #小陳） */
+  if ((m = take(/[#＃]\s*([^\s#＃]+)/))) { const w = m[1]; tag = CAT_TASK.find(c => c === w) || CAT_TASK.find(c => c.startsWith(w)) || ''; if (!tag) t = t.replace(/^/, ' ' + w + ' '); }
   /* 重複 */
   if ((m = take(/每(?:個)?(?:週|周|星期|禮拜)\s*([日天一二三四五六][日天一二三四五六、,，和]*)/))) {
     const ds = [...new Set([...m[1].replace(/[、,，和]/g,'')].map(qaWdIdx))].filter(i=>i>=0).sort((a,b)=>((a+6)%7)-((b+6)%7));
@@ -2472,7 +2478,7 @@ function qaParse(src){
   if (QA_MONEY && ((m = take(/(?:NT\$?|\$|＄)\s*(\d[\d,]*)/i)) || (m = take(/(\d[\d,]*)\s*(?:元|塊)/)) || (m = take(/(?:^|\s)(\d{2,}[\d,]*)(?=\s|$)(?!\s*[份個次人張本頁題分件組堂節班位])/)))) amt = Number(String(m[1]).replace(/,/g,''));
   if (amt && take(/收入|薪水|薪資|獎金|入帳|退款/)) inc = true;
   const title = t.replace(/\s+/g,' ').trim();
-  return { title, noMoney, date, time, rep, wd, amt, inc, kind: amt ? 'money' : 'task' };
+  return { title, noMoney, date, time, rep, wd, tag, amt, inc, kind: amt ? 'money' : 'task' };
 }
 function qaGuessMoney(p){
   const hist = (D['記帳']||[]).filter(r=>r['收支']===(p.inc?'收入':'支出') && r['分類']).slice().reverse();
@@ -2484,22 +2490,43 @@ function qaGuessMoney(p){
   if (cat && !cats.includes(cat)) cat = '';
   return { cat, acct: h ? h['帳戶'] : '' };
 }
+/* 快速新增：猜標籤。順序：自己打的 #標籤 → 以前一模一樣的標題 → 關鍵字 → 很像的舊待辦 → 個人 */
+const QA_TAG_WORDS = [
+  ['小陳の行程', /小陳/],
+  ['工作', /學生|家長|國三|班級|班上|考卷|改考|模考|段考|複習考|小考|上課|備課|講義|點名|成績|聯絡簿|補習班|主任|教室|座位|晚自習|課表|進度/],
+  ['旅遊', /旅行|旅遊|出國|機票|飯店|訂房|民宿|行李|高鐵票|護照/],
+  ['聚會', /聚餐|聚會|吃飯|約了|生日|派對|唱歌|喝咖啡|下午茶|同學會/],
+  ['家務', /倒垃圾|打掃|拖地|洗衣|曬衣|換床單|洗碗|整理房間|買菜|繳.{0,4}費|澆花|洗床單/]];
+function qaGuessTag(p){
+  const pick = t => ({tag: t, why: ''});
+  if (p.tag) return {tag: p.tag, why: '你打的'};
+  const title = String(p.amt ? p.noMoney : p.title || '').trim(); if (!title) return {tag: '個人', why: ''};
+  const hist = (D['待辦行程']||[]).filter(r => r['分類'] && CAT_TASK.includes(r['分類'])).slice(-400);
+  const same = hist.filter(r => String(r['標題']).trim() === title);
+  if (same.length) return {tag: same[same.length-1]['分類'], why: '跟以前一樣'};
+  const kw = QA_TAG_WORDS.find(([, re]) => re.test(title)); if (kw) return {tag: kw[0], why: '從關鍵字猜的'};
+  const bg = x => { const a = new Set(), c = String(x).replace(/[\s\d.,，、:：\/\-]/g,''); for (let i = 0; i < c.length - 1; i++) a.add(c.slice(i, i+2)); return a; };
+  const mine = bg(title); if (mine.size) { const score = {}; hist.forEach(r => { let n = 0; bg(r['標題']).forEach(g => { if (mine.has(g)) n++; }); if (n >= 2) score[r['分類']] = (score[r['分類']]||0) + n; });
+    const best = Object.entries(score).sort((a,b) => b[1]-a[1])[0]; if (best) return {tag: best[0], why: '跟以前的待辦很像'}; }
+  return {tag: '個人', why: ''};
+}
 function qaRecord(p){
   if (p.kind==='money') { const g = qaGuessMoney(p);
     return { name:'記帳', rec:{ '金額':p.amt, '收支':p.inc?'收入':'支出', '幣別':'TWD', '分類':g.cat, '說明':p.title, '帳戶':g.acct || '電子支付', '日期':p.date || TODAY() }, ok: !!g.cat }; }
-  const rec = { '標題':p.amt ? p.noMoney : p.title, '類型':p.time ? '行程' : '待辦', '日期':p.date || TODAY(), '時間':p.time, '分類':'個人', '重複':p.rep || '無', '狀態':'未開始' };
+  const rec = { '標題':p.amt ? p.noMoney : p.title, '類型':p.time ? '行程' : '待辦', '日期':p.date || TODAY(), '時間':p.time, '分類':st.qaTag || qaGuessTag(p).tag, '重複':p.rep || '無', '狀態':'未開始' };
   return { name:'待辦行程', rec, ok: !!p.title };
 }
 function qaPreview(){
   const box = $('#qaPrev'), inp = $('#qaIn'); if (!box || !inp) return;
-  const v = inp.value.trim(); if (!v) { box.innerHTML = ''; return; }
+  const v = inp.value.trim(); if (!v) { box.innerHTML = ''; st.qaTag = ''; st.qaTagOpen = false; return; }
   const p = qaParse(v); if (st.qaKind && st.qaKind !== p.kind && (st.qaKind==='task' || p.amt)) p.kind = st.qaKind;
   const r = qaRecord(p), o = r.rec;
   const when = d => d ? md(d) + '（' + WD[toD(d).getDay()] + '）' : '';
   const sw = p.amt ? `<button type="button" class="qa-sw" data-act="qasw" data-v="${p.kind==='money'?'task':'money'}">改成${p.kind==='money'?'待辦':'記帳'}</button>` : '';
   box.innerHTML = r.name==='記帳'
     ? `<span class="qa-k">記帳</span>${esc(o['收支'])} ${money(o['金額'])} · ${esc(o['說明']||'（沒有說明）')} · ${o['分類'] ? esc(o['分類']) : '<b>分類待選</b>'} · ${esc(when(o['日期']))}${sw}`
-    : `<span class="qa-k">待辦</span>${esc(o['標題']||'（還沒有標題）')} · ${esc(when(o['日期']))}${o['時間']?' '+esc(o['時間']):''}${o['重複']!=='無'?' · ↻ '+esc(o['重複']):''}${sw}`;
+    : `<span class="qa-k">待辦</span>${esc(o['標題']||'（還沒有標題）')} · ${esc(when(o['日期']))}${o['時間']?' '+esc(o['時間']):''}${o['重複']!=='無'?' · ↻ '+esc(o['重複']):''} <button type="button" class="qa-tag" data-act="qatags" style="--c:${tagColor(o['分類'])}"><i></i>${esc(o['分類'])} ▾</button>${sw}
+      ${st.qaTagOpen ? `<div class="qa-tags">${CAT_TASK.map(c => `<button type="button" class="qa-tag${c===o['分類']?' on':''}" data-act="qatag" data-v="${esc(c)}" style="--c:${tagColor(c)}"><i></i>${esc(c)}</button>`).join('')}</div>` : ''}`;
 }
 function qaSubmit(detail){
   const inp = $('#qaIn'); if (!inp) return; const v = inp.value.trim();
@@ -2507,9 +2534,9 @@ function qaSubmit(detail){
   const p = qaParse(v); if (st.qaKind && (st.qaKind==='task' || p.amt)) p.kind = st.qaKind;
   const r = qaRecord(p);
   if (detail || !r.ok) { const pre = Object.assign({}, r.rec); if (r.name==='待辦行程' && /^每週./.test(pre['重複'])) { pre['重複星期'] = pre['重複'].slice(2).split('').join('、'); pre['重複'] = '每週'; }
-    openForm(r.name, null, pre); if (!r.ok && !detail) toast(r.name==='記帳' ? '選一下分類就好' : '寫一下要做什麼', 1600); inp.value = ''; st.qaKind = ''; return; }
+    openForm(r.name, null, pre); if (!r.ok && !detail) toast(r.name==='記帳' ? '選一下分類就好' : '寫一下要做什麼', 1600); inp.value = ''; st.qaKind = ''; st.qaTag = ''; st.qaTagOpen = false; return; }
   run('saveRow', [r.name, r.rec]);
-  inp.value = ''; st.qaKind = ''; qaPreview(); render();
+  inp.value = ''; st.qaKind = ''; st.qaTag = ''; st.qaTagOpen = false; qaPreview(); render();
   toast(r.name==='記帳' ? '記好了：' + r.rec['說明'] + ' ' + money(r.rec['金額']) + ' ✓' : '已新增：' + r.rec['標題'] + '（' + md(r.rec['日期']) + (r.rec['時間']?' '+r.rec['時間']:'') + '）✓', 1800);
 }
 document.addEventListener('change', e => { if (e.target && e.target.classList && e.target.classList.contains('att-date')) { st.attd = e.target.value || ''; render(); } });
@@ -7407,6 +7434,8 @@ document.addEventListener('click', e => {
     else if (d.act==='xsavepart') { xSave(); xClose(); toast('記下來了 ✓', 1400); }
     else if (d.act==='xclose') xClose();
     else if (d.act==='qasw') { st.qaKind = d.v; qaPreview(); }
+    else if (d.act==='qatags') { st.qaTagOpen = !st.qaTagOpen; qaPreview(); }
+    else if (d.act==='qatag') { st.qaTag = d.v; st.qaTagOpen = false; qaPreview(); }
     else if (d.act==='quick-work') { const T0=TODAY(), dot=c=>`<i class="dot" style="width:10px;height:10px;background:${c}"></i>`;
       openSheet(`<h2>新增工作待辦</h2><div class="menu"><button data-new="工作事項" data-cls="班級事務" data-date="${T0}">${dot(tagColor('工作'))}班級事務</button><button data-new="工作事項" data-cls="行政庶務" data-date="${T0}">${dot(tagColor('工作'))}行政庶務</button><button data-act="quick-add"><span class="muted">‹ 返回</span></button></div>`); }
     else if (d.act==='place-search') { const f=$('#form'), q=f['地點'].value.trim() || (f['名稱'] ? f['名稱'].value.trim() : ''), box=$('#placeRes'); if (!q) { f['地點'].focus(); return; } if (!f['地點'].value.trim()) f['地點'].value = q;
