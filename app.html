@@ -1969,8 +1969,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612261500';
-const APP_NOTE = '快速新增會自動判斷標籤，也可以打 #標籤';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612280207';
+const APP_NOTE = '卡住的事項可以直接打勾，代表解決了';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2241,7 +2241,7 @@ function followSheet(src, id){
     <div class="actions" style="flex-wrap:wrap"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="bkedit" data-src="${src}" data-id="${esc(id)}">改原因</button><button type="button" class="del" style="color:var(--green);border-color:var(--green-soft)" data-act="bkdone" data-src="${src}" data-id="${esc(id)}">解決了，可以繼續</button><button type="button" class="save" data-act="bkwait" data-src="${src}" data-id="${esc(id)}">還在等</button></div>`);
 }
 function followRow(t, src, label='今天確認', cls='amber'){
-  return `<div class="row bkrow"><span class="bkic">${blockIcon(t)}</span><div class="main tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><div class="t">${esc(t['下一步'] || '確認「'+t['標題']+'」的進度')}</div><div class="m">為了：${esc(t['標題'])}${t['卡住原因'] ? ' · 卡在：' + esc(t['卡住原因']) : ''}</div></div><span class="tag ${cls}">${label}</span></div>`;
+  return `<div class="row bkrow"><button class="check" data-act="bkdone" data-src="${src}" data-id="${esc(t.ID)}" aria-label="解決了，可以繼續"></button><div class="main tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><div class="t">${esc(t['下一步'] || '確認「'+t['標題']+'」的進度')}</div><div class="m">為了：${esc(t['標題'])}${t['卡住原因'] ? ' · 卡在：' + esc(t['卡住原因']) : ''}</div></div><span class="tag ${cls}">${label}</span></div>`;
 }
 function waitingCard(list){
   if (!list.length) return '';
@@ -7217,8 +7217,10 @@ document.addEventListener('click', e => {
       const log = String(t['跟進紀錄']||'').split('\n').filter(Boolean); log.push(md(TODAY()) + ' ' + (note.trim() || '確認了，還在等'));
       run('saveRow', [d.src, {ID:id, '確認日':nd, '跟進紀錄':log.join('\n')}]); closeSheet(); toast('好，' + md(nd) + ' 再確認 ✓', 1800); }
     else if (d.act==='bkdone') { const t = (D[d.src]||[]).find(x=>x.ID===id); if (!t) return;
+      const isCk = el.classList.contains('check'); if (isCk) { if (el.classList.contains('on')) return; el.classList.add('on'); }
       const note = ($('#fuNote')||{}).value || ''; const log = String(t['跟進紀錄']||'').split('\n').filter(Boolean); log.push(md(TODAY()) + ' 解決了' + (note.trim() ? '：' + note.trim() : ''));
-      run('saveRow', [d.src, {ID:id, '卡住日':'', '卡住類型':'', '卡住原因':'', '下一步':'', '確認日':'', '跟進紀錄':log.join('\n')}]); closeSheet(); toast('太好了，可以繼續了！', 1800); }
+      const go = () => { run('saveRow', [d.src, {ID:id, '卡住日':'', '卡住類型':'', '卡住原因':'', '下一步':'', '確認日':'', '跟進紀錄':log.join('\n')}]); closeSheet(); toast(`「${t['標題']}」不卡了，可以繼續！`, 2000); };
+      isCk ? setTimeout(go, 350) : go(); }
     else if (d.act==='mhide') { MSHOW = !MSHOW; render(); }
     else if (d.act==='sv') { st.sv = d.v; render(); }
     else if (d.act==='scity') { if (!SMAP) return; const c = showCities((D['追星紀錄']||[]).filter(r => r['日期'] < TODAY() && (st.sp==='全部' || showPerfs(r).includes(st.sp)))).find(x => x.name === d.v); if (c) { document.getElementById('smap').scrollIntoView({behavior:'smooth', block:'center'}); SMAP.setView([c.lat, c.lng], 12); } }
