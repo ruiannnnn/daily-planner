@@ -757,7 +757,7 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .fold>.card-h{align-items:center}.fold.shut>.card-h{margin-bottom:0}
 .fold-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px;padding:4px 0;margin:-4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .card-h .side{flex:none}.fold-a{width:30px;height:30px;margin-right:-5px;padding:0;border:0;background:none;color:#3E3A39;display:grid;place-items:center;cursor:pointer}.fold-a svg{transform:rotate(180deg)}.fold.shut .fold-a svg{transform:none}
-.cg-see{border:var(--inkm);border-radius:14px;background:#FFFFFF;padding:9px 12px;font-size:14px}.cg-see summary{cursor:pointer}.cg-see pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.7;max-height:32vh;overflow:auto;margin:8px 0 0}
+.cg-see{border:var(--inkm);border-radius:14px;background:#FFFFFF;padding:9px 12px;font-size:14px}.cg-see+.cg-see{margin-top:10px}.cg-link{display:flex;gap:8px;align-items:center}.cg-link input{flex:1;min-width:0;border:var(--inkm);border-radius:14px;padding:9px 12px;font:inherit;font-size:16px;background:#FFFFFF;color:#3E3A39}.cg-link .btn{flex:none}.cg-see summary{cursor:pointer}.cg-see pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.7;max-height:32vh;overflow:auto;margin:8px 0 0}
 .smap-card{padding:10px}.smap{border-radius:16px;overflow-x:auto;overflow-y:hidden;border:var(--inkm);-webkit-overflow-scrolling:touch}.smap-in{position:relative;min-width:620px}.smap svg{display:block;width:100%;height:auto}
 .smap-hit{position:absolute;background:transparent;border:0;padding:0;border-radius:8px}.smap-hit:active{background:rgba(242,194,48,.28)}
 .smap-pin{position:absolute;left:50%;top:0;transform:translate(-50%,-55%);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--yellow);border:2px solid #3E3A39;color:#3E3A39;font-size:11px;font-weight:700;line-height:15px;text-align:center}
@@ -1994,8 +1994,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612290148';
-const APP_NOTE = '今日頁的卡片可以折疊，也可以帶著待辦跟 Claude 聊';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612290207';
+const APP_NOTE = '跟 Claude 聊可以固定打開同一個專案，也會帶上備註和課程進度';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -3020,15 +3020,17 @@ function cgData(){
   const all = [['待辦行程','日期'],['工作事項','截止日']].flatMap(([src, dk]) => (D[src]||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t[dk]).map(t => [t, src, t[dk]]))
     .concat(pjOpenSteps().filter(t => t['日期']).map(t => [t, '專案步驟', t['日期']]))
     .sort((a,b) => (a[2]>b[2]?1:a[2]<b[2]?-1:0) || tmin(a[0])-tmin(b[0]));
+  const note = t => { const n = String(t['備註']||'').replace(/\s+/g,' ').trim(); return n ? '｜備註：' + (n.length > 80 ? n.slice(0, 80) + '…' : n) : ''; };
   const line = ([t, src, d]) => { const par = src==='專案步驟' ? null : parentOf(src, t);
     return '- ' + t['標題'] + '（' + [d < T ? '逾期 ' + diff(T, d) + ' 天' : d > T ? md(d) + ' 週' + WD[toD(d).getDay()] : '', t['時間'] ? t['時間'] + (t['結束時間'] ? '–' + t['結束時間'] : '') : '',
       src==='工作事項' ? '工作' : src==='專案步驟' ? '專案：' + pjName(t['專案ID']) : tagOf(t['分類']), t['類型'] && t['類型']!=='待辦' ? t['類型'] : '', t['優先度'] ? '優先度' + t['優先度'] : '',
-      par ? '屬於「' + par['標題'] + '」' : '', t['重複'] && t['重複']!=='無' ? t['重複'] + '重複' : ''].filter(Boolean).join('、') + '）'; };
+      par ? '屬於「' + par['標題'] + '」' : '', t['重複'] && t['重複']!=='無' ? t['重複'] + '重複' : ''].filter(Boolean).join('、') + '）' + note(t); };
   const sec = (h, rows) => { if (rows.length) out.push('【' + h + '】\n' + rows.join('\n')); };
   sec('已逾期', all.filter(x => x[2] < T).map(line));
   sec('今天', all.filter(x => x[2] === T).map(line));
-  sec('卡住、在等的事', blockedTasks().map(([t]) => '- ' + t['標題'] + '（' + [t['卡住原因'] || t['卡住類型'], t['下一步'] ? '下一步：' + t['下一步'] : '', t['確認日'] ? md(t['確認日']) + ' 確認' : ''].filter(Boolean).join('、') + '）'));
+  sec('卡住、在等的事', blockedTasks().map(([t]) => '- ' + t['標題'] + '（' + [t['卡住原因'] || t['卡住類型'], t['下一步'] ? '下一步：' + t['下一步'] : '', t['確認日'] ? md(t['確認日']) + ' 確認' : ''].filter(Boolean).join('、') + '）' + note(t)));
   sec('接下來 7 天', all.filter(x => x[2] > T && x[2] <= to).slice(0, 30).map(line));
+  sec('今天的課程進度', lessonToday().map(({cls, subj, today, last}) => '- ' + cls.replace('班','') + ' ' + subj + '：' + (today ? '今天已記錄' + (lessonSum(today) ? '，' + lessonSum(today) : '') : '今天還沒記錄' + (lessonSum(last) ? '，上次（' + md(last['上課日期']) + '）' + lessonSum(last) : ''))));
   return out.join('\n\n') || '目前沒有待辦。';
 }
 function cgPrompt(){
@@ -3037,13 +3039,29 @@ function cgPrompt(){
   return ['請用繁體中文跟我聊，像朋友一樣幫我分析，不要一次給太多建議。', want, note ? '我現在的狀況：' + note : '',
     '現在是 ' + niceW(T) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + (sh ? sh.off ? '，今天放假。' : '，今天上班 ' + sh.s + '–' + sh.e + '。' : '。'), cgData()].filter(Boolean).join('\n\n');
 }
+/* 固定打開的 Claude 專案或對話（記在這台裝置上）；沒有設定就開新對話 */
+function cgLink(){ try { return localStorage.getItem('cgLink') || ''; } catch(e) { return ''; } }
+const cgLinkOk = u => { const m = String(u||'').trim().match(/^(?:https?:\/\/)?claude\.ai\/(project|chat)\/([\w-]+)/i); return m ? 'https://claude.ai/' + m[1].toLowerCase() + '/' + m[2] : ''; };
+function cgLinkBox(open){
+  const u = cgLink(), kind = /\/chat\//.test(u) ? '對話' : '專案';
+  return `<details class="cg-see" id="cgLinkBox" ${open?'open':''}><summary>${u ? '會打開你設定的' + kind + ' ✓' : '固定打開同一個 Claude 專案'}</summary>
+    <div class="small muted" style="line-height:1.7;margin:8px 0">在瀏覽器打開 Claude 專案，複製網址貼在這裡。每台裝置要各貼一次。</div>
+    <div class="cg-link"><input id="cgUrl" type="url" inputmode="url" autocomplete="off" aria-label="Claude 專案網址" placeholder="https://claude.ai/project/…" value="${esc(u)}"><button type="button" class="btn solid" data-act="cglink">儲存</button></div>${u ? '<button type="button" class="btn" data-act="cglinkdel" style="margin-top:8px">改回每次開新對話</button>' : ''}</details>`;
+}
+const cgHint = () => cgLink() ? '待辦會先複製好，打開後貼到輸入框再送出' : '內容也會先複製好，如果 Claude 裡是空白的，貼上就可以';
+function cgLinkSet(v){
+  const u = v ? cgLinkOk(v) : ''; if (v !== '' && !u) return toast('要貼 claude.ai 的專案或對話網址', 2200);
+  try { u ? localStorage.setItem('cgLink', u) : localStorage.removeItem('cgLink'); } catch(e) { return toast('這台裝置沒辦法記住網址', 2000); }
+  $('#cgLinkBox').outerHTML = cgLinkBox(false); $('#cgHint').textContent = cgHint(); toast(u ? '記住了 ✓' : '改回開新對話了', 1400);
+}
 function cgOpen(){
   openSheet(`<h2>跟 Claude 聊</h2><div class="small muted" style="margin:-2px 0 12px">會帶著你的待辦打開 Claude，按送出就能開始聊。</div>
     <div class="f"><label>想聊什麼</label><div class="chips" data-chips="cgAsk">${CG_ASKS.map(([l], i) => `<button type="button" data-v="${l}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div></div>
     <div class="f"><label for="cgNote">現在的狀況（可以不寫）</label><textarea id="cgNote" placeholder="例如：剛下班有點累，只剩兩小時"></textarea></div>
     <details class="cg-see"><summary>看會帶過去的待辦</summary><pre>${esc(cgData())}</pre></details>
+    ${cgLinkBox(false)}
     <button type="button" class="xstart" data-act="cggo">打開 Claude</button>
-    <div class="small muted" style="text-align:center;margin-top:6px">內容也會先複製好，如果 Claude 裡是空白的，貼上就可以</div>`);
+    <div class="small muted" id="cgHint" style="text-align:center;margin-top:6px">${cgHint()}</div>`);
 }
 function cgGo(){
   const text = cgPrompt();
@@ -3053,8 +3071,8 @@ function cgGo(){
   if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
   const url = q => 'https://claude.ai/new?q=' + encodeURIComponent(q);
   let q = text; while (url(q).length > 12000) q = q.slice(0, Math.floor(q.length * .9));   // 網址太長會打不開，太長時刪掉後面的（完整內容在剪貼簿）
-  const a = document.createElement('a'); a.href = url(q); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
-  closeSheet(); if (ok) toast('內容也複製好了，空白的話貼上就可以', 3000);
+  const a = document.createElement('a'); a.href = cgLink() || url(q); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  closeSheet(); toast(ok ? '待辦複製好了，到 Claude 貼上就可以' : '沒有自動複製成功，請回來再按一次', 3000);
 }
 
 /* ================= 鉤針：材料、工具、技巧、作品（照片、段數計數器、學習進度） ================= */
@@ -7506,6 +7524,8 @@ document.addEventListener('click', e => {
     else if (d.act==='smadd') { const M = smapOf(st.sfilter), sp = M && M.spots.find(x=>x.id===d.v); if (!sp) return; openForm('收納', null, {'區域':st.sfilter, '位置': d.k ? sp['名稱'] + SM_SEP + d.k : sp['名稱']}); }
     else if (d.act==='cgopen') cgOpen();
     else if (d.act==='cggo') cgGo();
+    else if (d.act==='cglink') cgLinkSet($('#cgUrl').value.trim() || ' ');
+    else if (d.act==='cglinkdel') cgLinkSet('');
     else if (d.act==='xopen') { st.xp = id; render(); window.scrollTo(0,0); }
     else if (d.act==='xback') { st.xp = null; render(); window.scrollTo(0,0); }
     else if (d.act==='xseed') xSeed();
