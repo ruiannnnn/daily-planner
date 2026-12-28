@@ -754,11 +754,10 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .xp-ctl{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px}.xp-b{padding:12px 6px;border:var(--inkm);border-radius:99px;background:#FFFFFF;color:#3E3A39;font:inherit;font-size:15px}.xp-b.main{background:var(--yellow);font-weight:700}
 .xp-done{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px}.xp-big{font-family:var(--serif);font-size:36px}.xp-sub{color:var(--muted);line-height:1.7}.xp-btns{display:flex;gap:10px;width:100%;max-width:320px;margin-top:10px}.xp-btns>*{flex:1;margin:0}
 .sg-btn{font-size:12.5px;padding:3px 11px;background:var(--aqua)!important}
-.sg-q{padding:8px 0;border-top:2px dotted #D9CDBE}.sg-qt{font-size:14.5px;margin-bottom:6px}.sg-w{display:flex;gap:6px}.sg-w button{flex:1;padding:5px 0;border:var(--inkm);border-radius:99px;background:#FFFFFF;color:#3E3A39;font:inherit;font-size:13.5px}.sg-w button.on{background:var(--yellow)}.sg-w button:last-child.on{background:var(--coral)}.sg-w button:first-child.on{background:var(--bamboo)}
-.sg-now{border:var(--inkb);border-radius:22px;padding:14px;background:#FFFFFF}.sg-nt{font-size:19px;font-weight:700;line-height:1.4;margin-bottom:2px}.sg-why{font-size:13.5px;line-height:1.7;margin-top:8px}
-.sg-tip{font-size:13.5px;line-height:1.7;background:var(--amber-soft);border-radius:14px;padding:9px 12px;margin-top:10px}
-.sg-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.sg-acts .xstart{grid-column:1/-1;margin:0;font-size:16px;padding:11px}.sg-acts .xp-b{padding:9px 4px;font-size:14px}
-.sg-h{font-size:12.5px;color:var(--muted);margin:16px 0 4px}.sg-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:2px dotted #D9CDBE;font-size:14.5px}.sg-n{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #3E3A39;display:grid;place-items:center;font-size:12px;background:var(--aqua)}.sg-n.t{width:auto;padding:0 7px;border-radius:99px;background:var(--yellow)}
+.fold>.card-h{align-items:center}.fold.shut>.card-h{margin-bottom:0}
+.fold-t{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px;padding:4px 0;margin:-4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.card-h .side{flex:none}.fold-a{width:30px;height:30px;margin-right:-5px;padding:0;border:0;background:none;color:#3E3A39;display:grid;place-items:center;cursor:pointer}.fold-a svg{transform:rotate(180deg)}.fold.shut .fold-a svg{transform:none}
+.cg-see{border:var(--inkm);border-radius:14px;background:#FFFFFF;padding:9px 12px;font-size:14px}.cg-see summary{cursor:pointer}.cg-see pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.7;max-height:32vh;overflow:auto;margin:8px 0 0}
 .smap-card{padding:10px}.smap{border-radius:16px;overflow-x:auto;overflow-y:hidden;border:var(--inkm);-webkit-overflow-scrolling:touch}.smap-in{position:relative;min-width:620px}.smap svg{display:block;width:100%;height:auto}
 .smap-hit{position:absolute;background:transparent;border:0;padding:0;border-radius:8px}.smap-hit:active{background:rgba(242,194,48,.28)}
 .smap-pin{position:absolute;left:50%;top:0;transform:translate(-50%,-55%);min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--yellow);border:2px solid #3E3A39;color:#3E3A39;font-size:11px;font-weight:700;line-height:15px;text-align:center}
@@ -1995,8 +1994,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612282124';
-const APP_NOTE = '待同步的修改會自動重送，切回網站就會同步';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612290148';
+const APP_NOTE = '今日頁的卡片可以折疊，也可以帶著待辦跟 Claude 聊';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2271,10 +2270,8 @@ function followRow(t, src, label='今天確認', cls='amber'){
 }
 function waitingCard(list){
   if (!list.length) return '';
-  const open = !!st.waitOpen;
-  return `<section class="card bkcard"><div class="card-h tap" data-act="waitopen"><h2>等待中</h2><span class="sub">${list.length} 件 ${open ? '▴' : '▾'}</span></div>
-    <div class="small muted" style="margin-top:-4px">${list.length} 件在等條件，你已經處理好能做的部分了 ✓</div>
-    ${open ? list.sort((a,b)=>String(a[0]['確認日']||'9').localeCompare(String(b[0]['確認日']||'9'))).map(([t,src])=>`<div class="row tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><span class="bkic">${blockIcon(t)}</span><div class="main"><div class="t">${esc(t['標題'])}</div><div class="m">${esc([t['卡住原因'] ? '卡在：' + t['卡住原因'] : t['卡住類型'], t['確認日'] ? md(t['確認日']) + ' 再確認' : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('') : ''}</section>`;
+  return foldCard('wait', '等待中', {sub: list.length + ' 件', cls: 'bkcard'}, `<div class="small muted" style="margin-top:-4px">${list.length} 件在等條件，你已經處理好能做的部分了 ✓</div>
+    ${list.sort((a,b)=>String(a[0]['確認日']||'9').localeCompare(String(b[0]['確認日']||'9'))).map(([t,src])=>`<div class="row tap" data-act="bkfollow" data-src="${src}" data-id="${esc(t.ID)}"><span class="bkic">${blockIcon(t)}</span><div class="main"><div class="t">${esc(t['標題'])}</div><div class="m">${esc([t['卡住原因'] ? '卡在：' + t['卡住原因'] : t['卡住類型'], t['確認日'] ? md(t['確認日']) + ' 再確認' : ''].filter(Boolean).join(' · '))}</div></div></div>`).join('')}`);
 }
 /* ---------- 小步驟：把一件待辦拆成幾步，各自排日期 ---------- */
 const kDate = src => src==='工作事項' ? '截止日' : '日期';
@@ -2580,11 +2577,19 @@ function alarmTodo(){
 }
 function alarmCard(){
   const A = alarmTodo(); if (!A.soon.length) return '';
-  return `<section class="card"><div class="card-h"><h2>⏰ 還沒設的鬧鐘</h2><span class="sub">${A.soon.length}</span></div>
-    ${!IS_IOS ? '<div class="small muted" style="margin:-2px 0 6px">用 iPhone 打開網站才能設定</div>' : ''}
+  return foldCard('alarm', '⏰ 還沒設的鬧鐘', {sub: A.soon.length}, `${!IS_IOS ? '<div class="small muted" style="margin:-2px 0 6px">用 iPhone 打開網站才能設定</div>' : ''}
     ${A.soon.map(({t, src, day}) => `<div class="row"><div class="main"><div class="t">${esc(String(t['時間']).slice(0,5))} ${esc(t['標題'])}</div><div class="m">${day === TODAY() ? '今天' : '明天'}${src==='工作事項' ? ' · 工作' : ''}</div></div>
       ${IS_IOS ? `<button type="button" class="btn solid" data-act="alarmset" data-src="${src}" data-id="${esc(t.ID)}">設定</button>` : ''}<button type="button" class="btn" data-act="alarmskip" data-src="${src}" data-id="${esc(t.ID)}" style="margin-left:6px">不用了</button></div>`).join('')}
-    ${A.later ? `<div class="small muted" style="margin-top:6px">還有 ${A.later} 個之後的鬧鐘，到前一天才會出現在這裡（iPhone 鬧鐘只能設接下來 24 小時內的時間）</div>` : ''}</section>`;
+    ${A.later ? `<div class="small muted" style="margin-top:6px">還有 ${A.later} 個之後的鬧鐘，到前一天才會出現在這裡（iPhone 鬧鐘只能設接下來 24 小時內的時間）</div>` : ''}`);
+}
+/* ---------- 今日頁的卡片可以折疊（記在這支手機上） ---------- */
+const HOME_FOLD_DEF = {wait: 1};   // 沒動過時，「等待中」預設收起來
+function homeFolds(){ try { return Object.assign({}, HOME_FOLD_DEF, JSON.parse(localStorage.getItem('homeFold') || '{}')); } catch(e) { return Object.assign({}, HOME_FOLD_DEF); } }
+function homeFoldToggle(k){ const o = homeFolds(); o[k] = o[k] ? 0 : 1; try { localStorage.setItem('homeFold', JSON.stringify(o)); } catch(e) {} render(); }
+function foldCard(k, title, {sub='', side='', cls=''}, body){
+  const shut = !!homeFolds()[k];
+  return `<section class="card fold ${shut?'shut':''} ${cls}"><div class="card-h"><button type="button" class="fold-t" data-act="fold" data-k="${k}" aria-expanded="${!shut}"><h2>${title}</h2>${sub!=='' ? `<span class="sub">${sub}</span>` : ''}</button>
+    <div class="side">${side}<button type="button" class="fold-a" data-act="fold" data-k="${k}" aria-label="${shut?'展開':'收起'}${title}">${icon('<path d="M6 9.5l6 6 6-6"/>',17)}</button></div></div>${shut ? '' : body}</section>`;
 }
 /* ---------- 今日 ---------- */
 /* 優先度：高 → 中 → 低 */
@@ -2605,9 +2610,6 @@ function vHome(){
     .sort((a,b)=> a[2]>b[2]?1:a[2]<b[2]?-1:0);
   const todays = tasks.filter(x=>x[2]===T);
   const ovRow = ([t,src,d,blk]) => blk ? followRow(t, src, `逾期 ${diff(T,d)} 天`, 'red') : taskRow(t,true,src);
-  const soon = (D['待辦行程']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['日期']>T && t['日期']<=addDays(T,7)).map(t=>[t,'待辦行程',t['日期']])
-    .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日']>T && t['截止日']<=addDays(T,7)).map(t=>[t,'工作事項',t['截止日']]))
-    .concat(pjOpenSteps().filter(t => t['日期']>T && t['日期']<=addDays(T,7)).map(t=>[t,'專案步驟',t['日期']])).sort((a,b)=>a[2]>b[2]?1:a[2]<b[2]?-1:0);
   const habits = (D['習慣']||[]).filter(x=>isOn(x['啟用']));
   const hs = habits.map(x=>[x,habitStats(x)]);
   const doneH = hs.filter(([,s])=>s.today).length;
@@ -2617,20 +2619,17 @@ function vHome(){
 
   return `<header class="hero" style="position:relative">${heroArt()}<button class="search-btn" data-act="search" aria-label="搜尋">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}</button><button class="refresh" data-act="refresh" aria-label="重新整理">${icon('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',18)}</button><div class="date">${niceW(T)}</div><h1>${hi}，今天有 ${todays.length} 件事${overdue.length?`，${overdue.length} 件已逾期`:''}</h1></header>
   ${alarmCard()}
-  ${overdue.length?`<section class="card"><div class="card-h"><h2>已逾期</h2><span class="sub">${overdue.length}</span></div>${overdue.map(ovRow).join('')}</section>`:''}
-  <section class="card"><div class="card-h"><h2>今天</h2><div class="side" style="display:flex;gap:8px;align-items:center">${sgList().length >= 2 ? '<button class="btn sg-btn" data-act="sgopen">從哪開始？</button>' : ''}<button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button></div></div>
+  ${overdue.length ? foldCard('overdue', '已逾期', {sub: overdue.length}, overdue.map(ovRow).join('')) : ''}
+  ${foldCard('today', '今天', {sub: homeFolds().today ? (todays.length + follow.length) + ' 件' : '', side: '<button class="btn sg-btn" data-act="cgopen">跟 Claude 聊</button><button class="card-add" data-act="quick-add" aria-label="新增待辦">+</button>'}, `
     <div class="qa"><input id="qaIn" enterkeyhint="done" autocomplete="off" placeholder="一句話新增：週五 3點 看牙醫、每週一三 倒垃圾"><button type="button" class="qa-go" data-act="qago" aria-label="新增">${icon('<path d="M12 5v14M5 12h14"/>',16)}</button></div>
     <div id="qaPrev" class="qa-prev"></div>
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
-    ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
+    ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}`)}
   ${lessonCard()}
   ${waitingCard(waiting)}
   ${ideaNudge()}
-  ${soon.length?`<section class="card"><div class="card-h"><h2>接下來 7 天</h2></div>${soon.map(([t,src])=>taskRow(t,true,src)).join('')}</section>`:''}
-  ${kkCard(true)}
-  ${habits.length?`<section class="card"><div class="card-h"><h2>習慣</h2><span class="sub">今天 ${doneH} / ${habits.length}</span></div>
-    <div class="habits">${hs.map(([x,s])=>`<button class="habit ${s.today?'on':''}" data-act="check" data-id="${esc(x.ID)}">
-      <span class="check ${s.today?'on':''}"></span><span><div class="n">${esc(x['習慣'])}</div><div class="p">本週 ${s.week}/${esc(x['每週目標次數'])}${s.streak>1?'<br>連續 '+s.streak+' 天':''}</div></span></button>`).join('')}</div></section>`:''}`;
+  ${habits.length ? foldCard('habit', '習慣', {sub: `今天 ${doneH} / ${habits.length}`}, `<div class="habits">${hs.map(([x,s])=>`<button class="habit ${s.today?'on':''}" data-act="check" data-id="${esc(x.ID)}">
+      <span class="check ${s.today?'on':''}"></span><span><div class="n">${esc(x['習慣'])}</div><div class="p">本週 ${s.week}/${esc(x['每週目標次數'])}${s.streak>1?'<br>連續 '+s.streak+' 天':''}</div></span></button>`).join('')}</div>`) : ''}`;
 }
 
 /* ---------- 待辦 ---------- */
@@ -3011,100 +3010,52 @@ function xSeed(){
   render(); toast('放好 4 套範例方案了 ✓', 1600);
 }
 
-/* ---------- 從哪裡開始：依精力、想不想做，排出現在先做哪一件 ---------- */
-let SG = null, SG_STEP = 'ask', SG_SKIP = [];
-const sgKey = x => x[1] + ':' + x[0].ID;
-function sgState(){ if (SG && SG.day === TODAY()) return SG; try { const o = JSON.parse(localStorage.getItem('sgState') || 'null'); if (o && o.day === TODAY()) return SG = o; } catch(e) {} return SG = {day: TODAY(), energy: '', want: {}}; }
-function sgKeep(){ try { localStorage.setItem('sgState', JSON.stringify(SG)); } catch(e) {} }
-function sgList(){
-  const T = TODAY();
-  return (D['待辦行程']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['日期'] && t['日期']<=T && t['類型']!=='重要日期').map(t=>[t,'待辦行程',t['日期']])
-    .concat((D['工作事項']||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t['截止日'] && t['截止日']<=T).map(t=>[t,'工作事項',t['截止日']]))
-    .concat(pjOpenSteps().filter(t => t['日期'] && t['日期']<=T).map(t=>[t,'專案步驟',t['日期']]))
-    .concat(blockedTasks().filter(([t]) => t['確認日'] && t['確認日'] <= T).map(([t,src]) => [t, src, t['確認日'], 'follow']));
+/* ---------- 跟 Claude 聊：把今天的狀況整理成一段文字，帶到 Claude 裡聊 ---------- */
+const CG_ASKS = [['先做哪件','幫我分析現在該先做哪一件，說明原因，再給我一個 5 分鐘內能開始的第一步。'],
+  ['排今天','幫我把今天剩下的時間排成順序，要避開上班和有固定時間的事，也留一點休息。'],
+  ['哪些能延後','幫我分析哪些今天一定要做、哪些可以延後或不做，並說明原因。'],
+  ['我卡住了','我現在提不起勁或不知道怎麼開始。先問我一兩個問題，幫我找出卡在哪裡，再陪我想下一步。']];
+function cgData(){
+  const T = TODAY(), to = addDays(T, 7), out = [];
+  const all = [['待辦行程','日期'],['工作事項','截止日']].flatMap(([src, dk]) => (D[src]||[]).filter(t => t['狀態']!=='完成' && !isBlocked(t) && t[dk]).map(t => [t, src, t[dk]]))
+    .concat(pjOpenSteps().filter(t => t['日期']).map(t => [t, '專案步驟', t['日期']]))
+    .sort((a,b) => (a[2]>b[2]?1:a[2]<b[2]?-1:0) || tmin(a[0])-tmin(b[0]));
+  const line = ([t, src, d]) => { const par = src==='專案步驟' ? null : parentOf(src, t);
+    return '- ' + t['標題'] + '（' + [d < T ? '逾期 ' + diff(T, d) + ' 天' : d > T ? md(d) + ' 週' + WD[toD(d).getDay()] : '', t['時間'] ? t['時間'] + (t['結束時間'] ? '–' + t['結束時間'] : '') : '',
+      src==='工作事項' ? '工作' : src==='專案步驟' ? '專案：' + pjName(t['專案ID']) : tagOf(t['分類']), t['類型'] && t['類型']!=='待辦' ? t['類型'] : '', t['優先度'] ? '優先度' + t['優先度'] : '',
+      par ? '屬於「' + par['標題'] + '」' : '', t['重複'] && t['重複']!=='無' ? t['重複'] + '重複' : ''].filter(Boolean).join('、') + '）'; };
+  const sec = (h, rows) => { if (rows.length) out.push('【' + h + '】\n' + rows.join('\n')); };
+  sec('已逾期', all.filter(x => x[2] < T).map(line));
+  sec('今天', all.filter(x => x[2] === T).map(line));
+  sec('卡住、在等的事', blockedTasks().map(([t]) => '- ' + t['標題'] + '（' + [t['卡住原因'] || t['卡住類型'], t['下一步'] ? '下一步：' + t['下一步'] : '', t['確認日'] ? md(t['確認日']) + ' 確認' : ''].filter(Boolean).join('、') + '）'));
+  sec('接下來 7 天', all.filter(x => x[2] > T && x[2] <= to).slice(0, 30).map(line));
+  return out.join('\n\n') || '目前沒有待辦。';
 }
-const sgTitle = x => x[3] ? (x[0]['下一步'] || '確認「' + x[0]['標題'] + '」的進度') : x[0]['標題'];
-function sgRank(){
-  const S = sgState(), T = TODAY(), now = new Date(), nowMin = now.getHours()*60 + now.getMinutes(), E = S.energy || '普通';
-  const fixed = [], free = [];
-  sgList().forEach(x => {
-    const [t, src, d, kind] = x, tm = kind ? 9999 : tmin(t), k = sgKey(x);
-    if (tm !== 9999 && d === T && tm - nowMin > 60) { fixed.push({x, tm}); return; }
-    const w = S.want[k] || 0, od = Math.max(0, diff(T, d)), pri = t['優先度']==='高' ? 2 : t['優先度']==='低' ? 0 : 1, why = [];
-    let sc = pri * 12;
-    if (tm !== 9999 && d === T) { sc += 100; why.push(tm < nowMin ? (t['時間'] + ' 已經開始了') : (t['時間'] + ' 就要開始')); }
-    if (kind) { sc += 10; why.push('只要做一個小動作，就能讓卡住的事往前'); }
-    if (od > 0) { sc += 8 + Math.min(od, 7) * 3; why.push('逾期 ' + od + ' 天了'); } else sc += 6;
-    if (pri === 2) why.push('重要度高');
-    if (E === '有精神') { if (w < 0) { sc += 14; why.push('精神好的時候，先解決最不想做的'); } else if (w > 0) sc += 3; }
-    else if (E === '普通') { if (w > 0) { sc += 8; why.push('你想做，比較容易開始'); } else if (w < 0) sc -= 4; }
-    else { if (w > 0) { sc += 16; why.push('累的時候先做想做的，比較容易動起來'); } else if (w < 0) sc -= 18; }
-    if (SG_SKIP.includes(k)) sc -= 1000;
-    free.push({x, k, sc, w, why});
-  });
-  free.sort((a,b) => b.sc - a.sc); fixed.sort((a,b) => a.tm - b.tm);
-  return {free, fixed, E};
+function cgPrompt(){
+  const now = new Date(), T = TODAY(), sh = shiftOn(T), on = document.querySelector('[data-chips="cgAsk"] .on'), note = (($('#cgNote')||{}).value || '').trim();
+  const want = (CG_ASKS.find(a => a[0] === (on && on.dataset.v)) || CG_ASKS[0])[1];
+  return ['請用繁體中文跟我聊，像朋友一樣幫我分析，不要一次給太多建議。', want, note ? '我現在的狀況：' + note : '',
+    '現在是 ' + niceW(T) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + (sh ? sh.off ? '，今天放假。' : '，今天上班 ' + sh.s + '–' + sh.e + '。' : '。'), cgData()].filter(Boolean).join('\n\n');
 }
-function sgOpen(step){
-  const S = sgState(); if (step) SG_STEP = step; else SG_STEP = S.energy ? 'result' : 'ask';
-  const list = sgList();
-  if (!list.length) return openSheet(`<h2>從哪裡開始？</h2><div class="empty" style="line-height:1.8">今天和逾期的事都處理完了，好好休息 🙂</div>`);
-  if (SG_STEP === 'ask') {
-    const wb = (k, v, l) => `<button type="button" class="${(S.want[k]||0)===v?'on':''}" data-act="sgw" data-k="${esc(k)}" data-v="${v}">${l}</button>`;
-    return openSheet(`<h2>從哪裡開始？</h2><div class="small muted" style="margin:-2px 0 12px">回答兩個問題，幫你排出現在先做哪一件。</div>
-      <div class="f"><label>現在的精力</label><div class="chips" data-chips="sgE">${['有精神','普通','有點累'].map(e=>`<button type="button" data-v="${e}" class="${(S.energy||'普通')===e?'on':''}">${e}</button>`).join('')}</div></div>
-      <div class="f"><label>每件事想不想做？（沒選就是普通）</label>
-        ${list.map(x => { const k = sgKey(x); return `<div class="sg-q"><div class="sg-qt">${esc(sgTitle(x))}</div><div class="sg-w">${wb(k,1,'想做')}${wb(k,0,'普通')}${wb(k,-1,'不想')}</div></div>`; }).join('')}</div>
-      <div class="actions"><button type="button" class="save" data-act="sgrun">幫我排</button></div>`);
-  }
-  const R = sgRank(), first = R.free[0], rest = R.free.slice(1), T = TODAY();
-  const meta = x => { const od = diff(T, x[2]); return [x[3] ? '卡住的事' : x[1]==='工作事項' ? '工作' : x[1]==='專案步驟' ? '專案' : '', od > 0 ? '逾期 ' + od + ' 天' : '今天', x[0]['時間'] || ''].filter(Boolean).join(' · '); };
-  let tip = '';
-  if (first && first.w < 0) tip = '不想做很正常。先做 5 分鐘就好，做不完也沒關係，開始了通常就會繼續。';
-  else if (first && first.x[3]) tip = '這件事在等別人，你只需要做一個小動作。';
-  const defer = R.E === '有點累' ? rest.slice(2).filter(f => f.x[1]==='待辦行程' && !f.x[3] && (!f.x[0]['重複'] || f.x[0]['重複']==='無') && !f.x[0]['時間']) : [];
-  openSheet(`<div class="small muted">精力：${esc(R.E)} · 還有 ${R.free.length + R.fixed.length} 件</div>
-    ${first ? `<h2 style="margin:4px 0 10px">現在先做這件</h2>
-    <div class="sg-now"><div class="sg-nt">${esc(sgTitle(first.x))}</div><div class="small muted">${esc(meta(first.x))}${first.x[3] ? ' · 為了：' + esc(first.x[0]['標題']) : ''}</div>
-      ${first.why.filter(w => !/^逾期/.test(w)).length ? `<div class="sg-why">${first.why.filter(w => !/^逾期/.test(w)).slice(0,2).map(w=>'・' + esc(w)).join('<br>')}</div>` : ''}
-      ${tip ? `<div class="sg-tip">${esc(tip)}</div>` : ''}
-      <div class="sg-acts">${first.x[3] ? `<button type="button" class="xstart" data-act="bkfollow" data-src="${first.x[1]}" data-id="${esc(first.x[0].ID)}">去處理</button>`
-        : `<button type="button" class="xstart" data-act="sgfocus" data-k="${esc(first.k)}">先做 5 分鐘</button><button type="button" class="xp-b" data-act="sgdone" data-k="${esc(first.k)}">完成了</button>`}
-        <button type="button" class="xp-b" data-act="sgskip" data-k="${esc(first.k)}">換一件</button>${first.x[3] ? '' : `<button type="button" class="xp-b" data-act="sgsplit" data-k="${esc(first.k)}">拆小一點</button>`}</div></div>` : '<h2>現在沒有需要馬上做的事</h2>'}
-    ${rest.length ? `<div class="sg-h">接下來</div>${rest.slice(0,8).map((f,i)=>`<div class="sg-row"><span class="sg-n">${i+2}</span><div><div>${esc(sgTitle(f.x))}</div><div class="small muted">${esc(meta(f.x))}${(w => w ? ' · ' + esc(w) : '')(f.why.find(w => !/^逾期/.test(w)))}</div></div></div>`).join('')}${rest.length > 8 ? `<div class="small muted" style="margin-left:34px">還有 ${rest.length-8} 件</div>` : ''}` : ''}
-    ${R.fixed.length ? `<div class="sg-h">有固定時間的（時間到再做）</div>${R.fixed.map(f=>`<div class="sg-row"><span class="sg-n t">${esc(f.x[0]['時間'])}</span><div>${esc(sgTitle(f.x))}</div></div>`).join('')}` : ''}
-    ${defer.length ? `<div class="sg-tip" style="margin-top:14px">今天有點累，先做前 3 件就很好了。剩下沒有時間限制的 ${defer.length} 件，可以延到明天。<div style="margin-top:8px"><button type="button" class="btn solid" data-act="sgdefer" data-v="${esc(defer.map(f=>f.x[0].ID).join(','))}">延到明天</button></div></div>` : ''}
-    <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="sgreask">重新回答</button><button type="button" class="save" data-act="sgclose">好</button></div>`);
+function cgOpen(){
+  openSheet(`<h2>跟 Claude 聊</h2><div class="small muted" style="margin:-2px 0 12px">會帶著你的待辦打開 Claude，按送出就能開始聊。</div>
+    <div class="f"><label>想聊什麼</label><div class="chips" data-chips="cgAsk">${CG_ASKS.map(([l], i) => `<button type="button" data-v="${l}" class="${i ? '' : 'on'}">${l}</button>`).join('')}</div></div>
+    <div class="f"><label for="cgNote">現在的狀況（可以不寫）</label><textarea id="cgNote" placeholder="例如：剛下班有點累，只剩兩小時"></textarea></div>
+    <details class="cg-see"><summary>看會帶過去的待辦</summary><pre>${esc(cgData())}</pre></details>
+    <button type="button" class="xstart" data-act="cggo">打開 Claude</button>
+    <div class="small muted" style="text-align:center;margin-top:6px">內容也會先複製好，如果 Claude 裡是空白的，貼上就可以</div>`);
 }
-const sgFind = k => sgList().find(x => sgKey(x) === k);
-function sgDone(k){ const x = sgFind(k); if (!x) return sgOpen('result'); run('completeTask', [x[0].ID, x[1]], '完成！'); SG_SKIP = SG_SKIP.filter(s => s !== k); setTimeout(() => { render(); if ($('#sheet').classList.contains('show')) sgOpen('result'); }, 50); }
-/* 先做 5 分鐘：專注計時 */
-let FC = null;
-function sgFocus(k, mins){
-  const x = sgFind(k); if (!x) return; closeSheet();
-  if (FC) clearInterval(FC.timer);
-  FC = {k, title: sgTitle(x), total: (mins||5)*60, end: Date.now() + (mins||5)*60000, done: false, timer: null};
-  try { XAC = XAC || new (window.AudioContext || window.webkitAudioContext)(); XAC.resume && XAC.resume(); } catch(e) {}
-  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => XWL = l).catch(()=>{}); } catch(e) {}
-  let el = $('#xplay'); if (!el) { el = document.createElement('div'); el.id = 'xplay'; document.body.appendChild(el); }
-  el.classList.add('show'); document.body.classList.add('xplaying');
-  fcDraw(); FC.timer = setInterval(fcTick, 250);
+function cgGo(){
+  const text = cgPrompt();
+  /* 先同步複製，再離開網站（離開後就不能複製了） */
+  const t = document.createElement('textarea'); t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch(e) {} t.remove();
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+  const url = q => 'https://claude.ai/new?q=' + encodeURIComponent(q);
+  let q = text; while (url(q).length > 12000) q = q.slice(0, Math.floor(q.length * .9));   // 網址太長會打不開，太長時刪掉後面的（完整內容在剪貼簿）
+  const a = document.createElement('a'); a.href = url(q); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  closeSheet(); if (ok) toast('內容也複製好了，空白的話貼上就可以', 3000);
 }
-function fcTick(){ if (!FC || FC.done) return; const left = Math.max(0, (FC.end - Date.now())/1000);
-  const n = $('#fcNum'), r = $('#fcRing'); if (n) n.textContent = Math.floor(Math.ceil(left)/60) + ':' + pad(Math.ceil(left)%60); if (r) r.style.strokeDashoffset = String(339.3 * (1 - left / FC.total));
-  if (left <= 0) { FC.done = true; clearInterval(FC.timer); xBeep(1046, 300); setTimeout(() => xBeep(1318, 400), 350); fcDraw(); } }
-function fcDraw(){
-  const el = $('#xplay'); if (!el || !FC) return;
-  el.innerHTML = FC.done ? `<div class="xp-done"><div class="xp-big">${FC.total >= 1500 ? '時間到了！' : '5 分鐘到了！'}</div><div class="xp-sub">${esc(FC.title)}<br>已經開始了，很棒。要繼續嗎？</div>
-      <div class="xp-btns" style="flex-direction:column"><button type="button" class="xstart" data-act="fcmore">再做 25 分鐘</button><button type="button" class="xp-b" data-act="fcdone">完成了</button><button type="button" class="xp-b" data-act="fcstop">先休息</button></div></div>`
-    : `<div class="xp-top"><button type="button" class="xp-ic" data-act="fcstop" aria-label="結束">✕</button><span></span></div>
-      <div class="xp-main" style="justify-content:center"><div class="xp-phase go">專心做這一件</div><div class="xp-name">${esc(FC.title)}</div>
-        <div class="xp-ringbox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" class="xp-track"/><circle id="fcRing" cx="60" cy="60" r="54" class="xp-ring" style="stroke-dasharray:339.3"/></svg><div id="fcNum" class="xp-num" style="font-size:48px"></div></div>
-        <div class="xp-next">${FC.total < 1500 ? '只要 5 分鐘，做不完也沒關係' : '做完一段就休息一下'}</div></div>
-      <div class="xp-ctl" style="grid-template-columns:1fr"><button type="button" class="xp-b main" data-act="fcdone">完成了</button></div>`;
-  if (!FC.done) fcTick();
-}
-function fcClose(){ if (FC) clearInterval(FC.timer); FC = null; try { XWL && XWL.release(); } catch(e) {} XWL = null; const el = $('#xplay'); if (el) el.classList.remove('show'); document.body.classList.remove('xplaying'); render(); }
 
 /* ================= 鉤針：材料、工具、技巧、作品（照片、段數計數器、學習進度） ================= */
 const CR_TABS = [['作品','鉤針作品'],['材料','鉤針材料'],['工具','鉤針工具'],['技巧','鉤針技巧']];
@@ -3834,10 +3785,10 @@ function kaikao(){
   return r ? Object.assign({saved: !!recs[0]}, r) : null;
 }
 const impRange = r => nice(r['日期']) + (r['結束日'] && r['結束日']!==r['日期'] ? '–' + (r['結束日'].slice(5,7)===r['日期'].slice(5,7) ? Number(r['結束日'].slice(8)) + '日' : nice(r['結束日'])) : '');
-function impRow(r, light){
+function impRow(r){
   const T = TODAY(), n = diff(r['日期'], T), on = r['日期']<=T && (r['結束日']||r['日期'])>=T, c = IMP_COLOR[r['類型']]||IMP_COLOR['其他'];
   const when = on ? '進行中' : n===0 ? '今天' : n>0 ? n+' 天後' : -n+' 天前';
-  return `<div class="row tap" data-edit="重要日期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:${light?'#fff':c}"></span><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['類型'], impRange(r)].filter(Boolean).join(' · '))}</div></div>${light?`<span class="small" style="color:#fff;opacity:.9">${when}</span>`:`<span class="tag" style="background:${c}22;color:${c}">${when}</span>`}</div>`;
+  return `<div class="row tap" data-edit="重要日期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:${c}"></span><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['類型'], impRange(r)].filter(Boolean).join(' · '))}</div></div><span class="tag" style="background:${c}22;color:${c}">${when}</span></div>`;
 }
 /* 「今天」頁：課程進度。固定課表（星期幾 → 班級|科目），國一、國二都記在「社會」 */
 const LESSON_WEEK = { 1:['國三班|國文'], 2:['國三班|社會'], 3:['國二班|社會','國三班|數學'], 4:['國一班|社會','國三班|英文'], 5:['國三班|自然'] };
@@ -3857,28 +3808,25 @@ function lessonSum(r){ if (!r) return ''; const t = r['班級']==='國三班' ? 
 function lessonCard(){
   const L = lessonToday(); if (!L.length) return '';
   const n = L.filter(x => x.today).length;
-  return `<section class="card"><div class="card-h"><h2>課程進度</h2><span class="sub">${n === L.length ? '都記好了 ✓' : n + ' / ' + L.length}</span></div>
-    ${L.map(({cls, subj, today, last}) => { const lt = lessonSum(last), quiz = last && last['下週小考'] && !/^(無|待定|導師自行安排|導師安排)$/.test(last['下週小考']) ? last['下週小考'] : '';
+  return foldCard('lesson', '課程進度', {sub: n === L.length ? '都記好了 ✓' : n + ' / ' + L.length}, `${L.map(({cls, subj, today, last}) => { const lt = lessonSum(last), quiz = last && last['下週小考'] && !/^(無|待定|導師自行安排|導師安排)$/.test(last['下週小考']) ? last['下週小考'] : '';
       return `<div class="row"><button class="check${today ? ' on' : ''}" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''} aria-label="記錄"></button>
       <div class="main tap" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''}><div class="t">${esc(cls.replace('班',''))} ${esc(subj)}</div>
       <div class="m">${today ? '今天：' + esc(lessonSum(today) || '已記錄') : lt ? '上次（' + esc(md(last['上課日期'])) + '）：' + esc(lt) : '還沒有紀錄'}</div>
       ${!today && quiz ? `<div class="m small" style="color:var(--red)">這次要考：${esc(quiz)}</div>` : ''}</div>
       ${today ? '' : '<span class="small muted" style="white-space:nowrap">記錄 ›</span>'}</div>`; }).join('')}
-    <div style="text-align:right;margin-top:6px"><button type="button" class="btn" data-act="lsnew" data-cls="" data-subj="">＋ 其他班</button></div></section>`;
+    <div style="text-align:right;margin-top:6px"><button type="button" class="btn" data-act="lsnew" data-cls="" data-subj="">＋ 其他班</button></div>`);
 }
-function kkCard(home){
+function kkCard(){
   const T = TODAY(), k = kaikao(); if (!k) return '';
   const n = diff(k['日期'], T), during = n<=0;
-  const next = home ? (D['重要日期']||[]).filter(r=>r['類型']!=='會考' && (r['結束日']||r['日期'])>=T && diff(r['日期'],T)<=30).sort((a,b)=>a['日期']>b['日期']?1:-1).slice(0,3) : [];
-  return `<section class="card kk ${home?'tap':''}" ${home?'data-act="go-imp"':''}><div class="card-h"><h2>會考倒數</h2><span class="sub">${esc(k['名稱'])} · ${impRange(k)}</span></div>
-    <div class="kk-n">${during ? '<b>今天</b>考試，加油！' : `還有 <b>${n}</b> 天${n>14?'<span style="opacity:.8">（約 '+Math.floor(n/7)+' 週）</span>':''}`}</div>
-    ${next.length ? `<div style="margin-top:8px">${next.map(r=>impRow(r,true)).join('')}</div>` : ''}</section>`;
+  return `<section class="card kk"><div class="card-h"><h2>會考倒數</h2><span class="sub">${esc(k['名稱'])} · ${impRange(k)}</span></div>
+    <div class="kk-n">${during ? '<b>今天</b>考試，加油！' : `還有 <b>${n}</b> 天${n>14?'<span style="opacity:.8">（約 '+Math.floor(n/7)+' 週）</span>':''}`}</div></section>`;
 }
 function vImportant(){
   const T = TODAY(), all = (D['重要日期']||[]).slice().sort((a,b)=>a['日期']>b['日期']?1:-1);
   const up = all.filter(r=>(r['結束日']||r['日期'])>=T), past = all.filter(r=>(r['結束日']||r['日期'])<T).reverse();
   const k = kaikao();
-  return `${kkCard(false)}
+  return `${kkCard()}
   ${k && !k.saved ? `<div class="unit-actions" style="margin:-4px 0 14px"><button class="btn" data-act="kk-add">把 116 會考（5/15–16）加入重要日期與月曆</button></div>` : ''}
   <div class="group-h"><span>即將到來</span><span>${up.length||''}</span></div>
   <section class="card">${up.length ? up.map(r=>impRow(r)).join('') : '<div class="empty">還沒有重要日期，按右下角 + 新增段考、模擬考、繳費截止…</div>'}</section>
@@ -7347,7 +7295,7 @@ document.addEventListener('click', e => {
       run('saveRow', ['閱讀紀錄', {'紀錄ID':id, '日期':$('#raDay').value || TODAY(), '開始時間':$('#raTime').value || '', '分鐘':mins, '進度':'', '備註':$('#raNote').value.trim()}]); viewRecord(id); toast('補記好了 ✓', 1200); }
     else if (d.act==='bkopen' || d.act==='bkedit') blockSheet(d.src, id);
     else if (d.act==='bkfollow') followSheet(d.src, id);
-    else if (d.act==='waitopen') { st.waitOpen = !st.waitOpen; render(); }
+    else if (d.act==='fold') homeFoldToggle(d.k);
     else if (d.act==='bksave') { const t = (D[d.src]||[]).find(x=>x.ID===id); if (!t) return;
       const ty = (document.querySelector('[data-chips="bk類型"] .on')||{dataset:{}}).dataset.v || '等別人', why = $('#bkWhy').value.trim(), nx = $('#bkNext').value.trim(), cd = $('#bkDate').value || addDays(TODAY(),2);
       if (!nx) return toast('寫一個做得到的小步驟，例如「傳訊息問」', 2200);
@@ -7533,7 +7481,6 @@ document.addEventListener('click', e => {
     else if (d.act==='ycal') { st.calYear = (st.calYear || +TODAY().slice(0,4)) + Number(d.dir); render(); }
     else if (d.act==='yday') openYearDay(d.date);
     else if (d.act==='ygo') { closeSheet(); st.calMode='月曆'; st.calMonth=d.date.slice(0,7); st.calDay=d.date; render(); window.scrollTo(0,0); }
-    else if (d.act==='go-imp') { st.tab='work'; st.wseg='班級事務'; st.cview='重要日期'; render(); window.scrollTo(0,0); }
     else if (d.act==='kk-add') run('saveRow',['重要日期', {'名稱':KAIKAO['名稱'],'類型':'會考','日期':KAIKAO['日期'],'結束日':KAIKAO['結束日'],'備註':'依教育部公告：116 年 5 月 15、16 日（六、日）'}],'加入中…');
     else if (d.act==='wv') { st.wv=d.v; render(); }
     else if (d.act==='wf') { st.wf=d.v; render(); }
@@ -7557,20 +7504,8 @@ document.addEventListener('click', e => {
     else if (d.act==='attd') { st.attd = d.v || ''; render(); }
     else if (d.act==='smspot') smapSheet(st.sfilter, d.v);
     else if (d.act==='smadd') { const M = smapOf(st.sfilter), sp = M && M.spots.find(x=>x.id===d.v); if (!sp) return; openForm('收納', null, {'區域':st.sfilter, '位置': d.k ? sp['名稱'] + SM_SEP + d.k : sp['名稱']}); }
-    else if (d.act==='sgopen') sgOpen();
-    else if (d.act==='sgw') { const S = sgState(); S.want[d.k] = Number(d.v); sgKeep(); el.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === el)); }
-    else if (d.act==='sgrun') { const S = sgState(), on = document.querySelector('[data-chips="sgE"] .on'); S.energy = on ? on.dataset.v : '普通'; sgKeep(); SG_SKIP = []; sgOpen('result'); }
-    else if (d.act==='sgreask') sgOpen('ask');
-    else if (d.act==='sgclose') closeSheet();
-    else if (d.act==='sgskip') { SG_SKIP.push(d.k); sgOpen('result'); }
-    else if (d.act==='sgdone') sgDone(d.k);
-    else if (d.act==='sgfocus') sgFocus(d.k, 5);
-    else if (d.act==='sgsplit') { const x = sgFind(d.k); if (!x) return; closeSheet(); openForm(x[1], x[0].ID); toast('在表單下方可以拆成幾個小步驟', 2200); }
-    else if (d.act==='sgdefer') { const ids = String(d.v||'').split(',').filter(Boolean), tm = addDays(TODAY(),1);
-      ask('把 ' + ids.length + ' 件延到明天？', '只會移動沒有時間、也不是重複的待辦。', '延到明天').then(ok => { if (ok) { run('saveRows', ['待辦行程', ids.map(i => ({ID:i, '日期':tm}))]); toast('延到明天了 ✓', 1400); } render(); sgOpen('result'); }); }
-    else if (d.act==='fcmore') { if (FC) sgFocus(FC.k, 25); }
-    else if (d.act==='fcdone') { const x = FC && sgFind(FC.k); if (x) run('completeTask', [x[0].ID, x[1]], '完成！'); fcClose(); }
-    else if (d.act==='fcstop') fcClose();
+    else if (d.act==='cgopen') cgOpen();
+    else if (d.act==='cggo') cgGo();
     else if (d.act==='xopen') { st.xp = id; render(); window.scrollTo(0,0); }
     else if (d.act==='xback') { st.xp = null; render(); window.scrollTo(0,0); }
     else if (d.act==='xseed') xSeed();
