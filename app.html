@@ -464,8 +464,9 @@ body #rtBar{padding-left:12px}
 .vw-nav{position:absolute;top:50%;transform:translateY(-50%);font-size:34px;color:#fff;padding:20px 12px;opacity:.8}
 .vw-nav:first-child{left:0}.vw-nav:last-child{right:0}
 .vw-cap{padding:10px 18px calc(18px + env(safe-area-inset-bottom));font-size:13.5px;text-align:center;opacity:.85}
-#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,calc(-100% - 20px));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13.5px;transition:.25s;z-index:40;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5}
+#toast{position:fixed;left:50%;top:14px;transform:translate(-50%,calc(-100% - 80px - env(safe-area-inset-top)));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:13.5px;transition:.25s;z-index:40;width:max-content;max-width:calc(100vw - 32px);text-align:center;line-height:1.5}
 #toast.show{transform:translate(-50%,0)}
+#toast:not(.show){visibility:hidden;transition:transform .25s,visibility 0s .25s}
 /* calendar */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .cal .wd{font-size:11px;color:var(--muted);text-align:center;padding-bottom:4px}
@@ -1994,8 +1995,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612282112';
-const APP_NOTE = '「今天」新增課程進度，照課表列出要記的課';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612282124';
+const APP_NOTE = '待同步的修改會自動重送，切回網站就會同步';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -8069,7 +8070,13 @@ applyFonts();
     if (!c) c = await cacheFromShell();
     try { if (c) { D = JSON.parse(c); render(); window.__booted = true; } } catch(e){ D = null; }
     appNewVerNote(); }
-  if (GAS) { try { await flushQueue(); } catch(e) {} window.addEventListener('online', () => { flushQueue().then(n => { if (n) refreshData(false, true); }); }); }
+  if (GAS) { try { await flushQueue(); } catch(e) {}
+    /* 待同步的修改：恢復網路、從別的 App（例如捷徑）切回來、每 20 秒，都再送一次 */
+    const reflush = () => { if (QN > 0 && !FLUSHING) flushQueue().then(n => { if (n) refreshData(false, true); }).catch(()=>{}); };
+    window.addEventListener('online', reflush);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(reflush, 600); });
+    window.addEventListener('pageshow', () => setTimeout(reflush, 600));
+    setInterval(reflush, 20000); }
   try { const r = await callRetry('getAll', [(D && D._ver) || ''], 3); if (!r) throw new Error('伺服器回傳空資料');
     if (r._same && D) { lastFetch = Date.now(); window.__booted = true; appCheck(); return; }
     const had = !!D; D = r; lastFetch = Date.now(); cache(); if (had) renderKeep(); else render(); window.__booted = true; appCheck(); }
