@@ -69,6 +69,10 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 .habit .p{font-size:11.5px;color:var(--muted)}
 .habit.on{background:var(--green-soft);border-color:transparent}
 .seg{display:flex;gap:6px;overflow-x:auto;padding:0 2px 12px;scrollbar-width:none}
+.idea-on{padding:12px 0;border-bottom:2px dotted var(--line)}
+.idea-on:last-child{border-bottom:0}
+.idea-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.idea-cool{min-width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--yellow-soft,#FCEFC9)}
 section.card.dw-card{padding:0;overflow:hidden;container-type:inline-size}
 .dw-g{--dwc:calc((100cqw - 44px) / 3)}
 @container (min-width:640px){.dw-g{--dwc:calc((100cqw - 44px) / 7)}}
@@ -1340,6 +1344,13 @@ const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','�
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
 const SCHEMA = {
+  '靈感':{name:'靈感', label:'想法', fields:[
+    {k:'想法',t:'text',ph:'例如：做一個鉤針杯墊'},
+    {k:'為什麼',t:'text',ph:'想做的原因（可以不寫）'},
+    {k:'做完的樣子',t:'text',ph:'越小越好，例如：鉤完一個杯墊'},
+    {k:'狀態',t:'chips',o:['停車中','進行中','完成','放下'],d:'停車中'},
+    {k:'心得',t:'area',ph:'做完或放下的感想'},
+    {k:'停車日',t:'hidden'},{k:'開始日',t:'hidden'},{k:'最後動作日',t:'hidden'},{k:'結束日',t:'hidden'}]},
   '鉤針作品':{name:'鉤針作品', label:'名稱', fields:[
     {k:'名稱',t:'text',req:1,ph:'例如：小熊吊飾、毛線帽'},
     {k:'狀態',t:'chips',o:['想做','進行中','完成'],d:'進行中'},
@@ -1911,6 +1922,7 @@ const starSvg = on => `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidd
 /* 優先度星星：低 1 顆、中 2 顆、高 3 顆，從右邊開始亮 */
 function priStars(p){ const n = {'低':1,'中':2,'高':3}[p]; if (!n) return ''; return `<span class="pstars" role="img" aria-label="優先度${esc(p)}">${[1,2,3].map(i=>starSvg(i>3-n)).join('')}</span>`; }
 const MORE = [
+  ['靈感停車場','靈感停車場','<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>'],
   ['運動','運動','<circle cx="13.5" cy="4.5" r="1.8"/><path d="M10 21l2.5-6 3 2.5V21M8.5 11.5l3-3.5 3.5 2 2.5-1.5M12.5 8l-1 6.5-4 1.5"/>'],
   ['每月回顧','每月回顧','<rect x="4" y="4.5" width="16" height="16" rx="3"/><path d="M8.5 16.5v-3M12 16.5v-6M15.5 16.5v-4.5"/>'],
   ['旅遊','旅遊','<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
@@ -1969,8 +1981,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612280207';
-const APP_NOTE = '卡住的事項可以直接打勾，代表解決了';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612281708';
+const APP_NOTE = '新增「靈感停車場」（更多 → 第一格）';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2196,7 +2208,7 @@ function render(){
   if(!D) return;
   fixTimes();
   if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
-  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧'].includes(st.more));   // 這些頁面有自己的新增按鈕
+  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場'].includes(st.more));   // 這些頁面有自己的新增按鈕
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -2598,6 +2610,7 @@ function vHome(){
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
     ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
   ${waitingCard(waiting)}
+  ${ideaNudge()}
   ${soon.length?`<section class="card"><div class="card-h"><h2>接下來 7 天</h2></div>${soon.map(([t,src])=>taskRow(t,true,src)).join('')}</section>`:''}
   ${kkCard(true)}
   ${habits.length?`<section class="card"><div class="card-h"><h2>習慣</h2><span class="sub">今天 ${doneH} / ${habits.length}</span></div>
@@ -3100,6 +3113,55 @@ async function uploadCPhotos(id, files){
   if ($('#sheet').classList.contains('show') && CRV === id) crView(id); else render();
 }
 const crQty = r => (num(r['數量']) || 0) + ' ' + (r['單位'] || '');
+/* ---------- 靈感停車場：想法先冷靜 7 天，一次最多做 2 件 ---------- */
+const IDEA_COOL = 7, IDEA_MAX = 2, IDEA_STALE = 4;
+const ideaSt = r => r['狀態'] || '停車中';
+const ideaLeft = r => Math.max(0, IDEA_COOL - diff(TODAY(), r['停車日'] || String(r['建立時間']||'').slice(0,10) || TODAY()));
+const ideaReady = r => ideaSt(r) === '停車中' && ideaLeft(r) === 0;
+const ideaActive = () => (D['靈感']||[]).filter(r => ideaSt(r) === '進行中');
+const ideaIdle = r => diff(TODAY(), r['最後動作日'] || r['開始日'] || TODAY());
+function vIdeas(){
+  const all = D['靈感']||[], act = ideaActive(), full = act.length >= IDEA_MAX;
+  const park = all.filter(r => ideaSt(r) === '停車中').sort((a,b) => ideaLeft(a) - ideaLeft(b) || String(a['停車日']).localeCompare(String(b['停車日'])));
+  const ended = all.filter(r => ['完成','放下'].includes(ideaSt(r))).sort((a,b) => String(b['結束日']).localeCompare(String(a['結束日'])));
+  const actRow = r => { const idle = ideaIdle(r); return `<div class="idea-on">
+      <div class="tap" data-edit="靈感" data-id="${esc(r.ID)}"><div class="t" style="font-weight:700;font-size:16px">${esc(r['想法'])}</div>
+      <div class="m">做完的樣子：<b>${esc(r['做完的樣子']||'—')}</b></div>
+      <div class="small ${idle >= IDEA_STALE ? '' : 'muted'}" style="margin-top:2px;${idle >= IDEA_STALE ? 'color:var(--red)' : ''}">開始第 ${diff(TODAY(), r['開始日']||TODAY()) + 1} 天 · ${idle ? idle + ' 天沒動了' : '今天有動 ✓'}</div></div>
+      <div class="idea-btns"><button type="button" class="btn ${idle ? 'solid' : ''}" data-act="ideatouch" data-id="${esc(r.ID)}">${idle ? '今天動一下' : '✓ 今天有動'}</button><button type="button" class="btn" data-act="ideaend" data-v="完成" data-id="${esc(r.ID)}">完成了 🎉</button><button type="button" class="btn" data-act="ideaend" data-v="放下" data-id="${esc(r.ID)}">放下</button></div></div>`; };
+  const parkRow = r => { const left = ideaLeft(r); return `<div class="row"><div class="main tap" data-edit="靈感" data-id="${esc(r.ID)}"><div class="t">${esc(r['想法'])}</div><div class="m">${left ? `冷靜中，還有 ${left} 天` : '冷靜 7 天了，還想做嗎？'}${r['為什麼'] ? ' · ' + esc(r['為什麼']) : ''}</div></div>
+      ${left ? `<span class="idea-cool">${left}</span>` : full ? '<span class="small muted" style="white-space:nowrap">先結束一件</span>' : `<button type="button" class="btn solid" data-act="ideastart" data-id="${esc(r.ID)}">開始</button>`}</div>`; };
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>靈感停車場</h1></div>
+  <section class="card"><div class="qa"><input id="ideaIn" enterkeyhint="done" autocomplete="off" placeholder="想到什麼，先丟進來就好"><button type="button" class="qa-go" data-act="ideaadd" aria-label="停車">＋</button></div>
+    <div class="small muted" style="line-height:1.7;margin-top:2px">新想法會先冷靜 ${IDEA_COOL} 天，${IDEA_COOL} 天後還想做再開始。一次最多做 ${IDEA_MAX} 件，要開新的就先完成或放下一件，放下也算結束 ✓</div></section>
+  <section class="card"><div class="card-h"><h2>進行中</h2><span class="sub">${act.length} / ${IDEA_MAX}</span></div>
+    ${act.length ? act.map(actRow).join('') : '<div class="empty">現在沒有進行中的事。從下面挑一個冷靜好的想法開始吧。</div>'}</section>
+  <section class="card"><div class="card-h"><h2>停車中</h2><span class="sub">${park.length}</span></div>
+    ${park.length ? park.map(parkRow).join('') : '<div class="empty">還沒有想法在停車。</div>'}</section>
+  ${ended.length ? `<section class="card"><div class="card-h tap" data-act="ideaold"><h2>結束的</h2><span class="sub">完成 ${ended.filter(r=>ideaSt(r)==='完成').length} · 放下 ${ended.filter(r=>ideaSt(r)==='放下').length} ${st.ideaOld ? '▴' : '▾'}</span></div>
+    ${st.ideaOld ? ended.map(r => `<div class="row tap" data-edit="靈感" data-id="${esc(r.ID)}"><div class="main"><div class="t">${ideaSt(r)==='完成' ? '🎉' : '🍃'} ${esc(r['想法'])}</div><div class="m">${esc(md(r['結束日']))} ${ideaSt(r)}${r['心得'] ? ' · ' + esc(r['心得']) : ''}</div></div></div>`).join('') : ''}</section>` : ''}`;
+}
+function ideaStartSheet(id){
+  const r = (D['靈感']||[]).find(x => x.ID === id); if (!r) return;
+  openSheet(`<h2>開始：${esc(r['想法'])}</h2><div class="small muted" style="margin:-4px 0 12px">先想好「做完長什麼樣子」，越小越好，做得到才不會半途而廢。</div>
+    <div class="f"><label>做完的樣子</label><input id="ideaDone" value="${esc(r['做完的樣子']||'')}" placeholder="例如：鉤完一個杯墊，而不是學會鉤針"></div>
+    <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="close">再想想</button><button type="button" class="save" data-act="ideago" data-id="${esc(id)}">開始</button></div>`);
+  setTimeout(() => { const i = $('#ideaDone'); if (i) i.focus(); }, 250);
+}
+function ideaEndSheet(id, how){
+  const r = (D['靈感']||[]).find(x => x.ID === id); if (!r) return;
+  openSheet(`<h2>${how === '完成' ? '完成了 🎉' : '要放下嗎？'}</h2><div class="small muted" style="margin:-4px 0 12px">${esc(r['想法'])}${how === '放下' ? '<br>放下不是失敗，是你決定把力氣留給別的事。' : ''}</div>
+    <div class="f"><label>${how === '完成' ? '一句話心得（可以不寫）' : '為什麼放下（可以不寫）'}</label><input id="ideaNote" placeholder="${how === '完成' ? '例如：比想像中簡單！' : '例如：做了才發現沒那麼喜歡'}"></div>
+    <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="close">取消</button><button type="button" class="save" data-act="ideaendgo" data-v="${how}" data-id="${esc(id)}">${how === '完成' ? '完成' : '放下'}</button></div>`);
+}
+/* 「今天」頁：進行中的事好幾天沒動，輕輕問一下 */
+function ideaNudge(){
+  const st4 = ideaActive().filter(r => ideaIdle(r) >= IDEA_STALE).sort((a,b) => ideaIdle(b) - ideaIdle(a))[0];
+  if (!st4 || localStorage.getItem('ideaSnooze') === st4.ID + TODAY()) return '';
+  return `<section class="card idea-nudge"><div class="card-h"><h2>💡 ${ideaIdle(st4)} 天沒動了</h2><button type="button" class="x" data-act="ideasnooze" data-id="${esc(st4.ID)}" aria-label="今天先不要">×</button></div>
+    <div style="font-weight:700">${esc(st4['想法'])}</div><div class="m small muted">做完的樣子：${esc(st4['做完的樣子']||'—')}</div>
+    <div class="idea-btns" style="margin-top:8px"><button type="button" class="btn solid" data-act="ideatouch" data-id="${esc(st4.ID)}">今天動 5 分鐘</button><button type="button" class="btn" data-act="ideasmall" data-id="${esc(st4.ID)}">改小一點</button><button type="button" class="btn" data-act="ideaend" data-v="放下" data-id="${esc(st4.ID)}">放下</button></div></section>`;
+}
 function vCrochet(){
   loadCPhotos();
   const tab = st.crt || '作品', tbl = (CR_TABS.find(t => t[0] === tab) || CR_TABS[0])[1];
@@ -3214,6 +3276,7 @@ function vReview(){
 }
 
 function vMore(){
+  if (st.more==='靈感停車場') return vIdeas();
   if (st.more==='每月回顧') return vReview();
   if (st.more==='運動') return vExercise();
   if (st.more==='鉤針') return vCrochet();
@@ -3257,6 +3320,7 @@ function vMore(){
     '習慣': (()=>{const h=(D['習慣']||[]).filter(x=>isOn(x['啟用'])); return '今天 '+h.filter(x=>habitStats(x).today).length+' / '+h.length;})(),
     '鉤針': (()=>{ const w = (D['鉤針作品']||[]).filter(r=>(r['狀態']||'進行中')==='進行中').length, d = (D['鉤針作品']||[]).filter(r=>r['狀態']==='完成').length; return w ? w + ' 個作品進行中' : d ? '完成了 ' + d + ' 個作品' : '材料、工具、技巧、作品'; })(),
     '運動': (()=>{ const ws = weekStart(TODAY()), n = (D['運動紀錄']||[]).filter(r=>r['日期']>=ws).length, p = (D['運動方案']||[]).length; return p ? (n ? '這週做了 ' + n + ' 次' : p + ' 套方案') : '伸展、瑜珈，計時帶著做'; })(),
+    '靈感停車場': (()=>{ const a = D['靈感']||[], on = a.filter(r=>r['狀態']==='進行中').length, ok = a.filter(ideaReady).length, wait = a.filter(r=>(r['狀態']||'停車中')==='停車中').length; return on ? on + ' 件進行中' + (ok ? ' · ' + ok + ' 個可以開始' : '') : ok ? ok + ' 個想法可以開始了' : wait ? wait + ' 個想法冷靜中' : '想到什麼先丟這裡'; })(),
     '每月回顧': (()=>{ const mo = +TODAY().slice(5,7); return mo + ' 月的花費、習慣、穿搭'; })()
   };
   return `<div class="page-title"><h1>更多</h1><div style="display:flex;gap:8px"><button class="btn" data-act="search">搜尋</button><button class="btn" data-font="" data-role="title">Aa 字體</button></div></div><div class="tiles">${MORE.map(([k,l,p])=>`<button class="tile" data-more="${k}"><div><div class="ic">${p==='SEAL'?sealIcon(18):icon(p,18)}</div><h3>${l}</h3></div><div class="s">${esc(sub[k])}</div></button>`).join('')}</div>
@@ -7264,6 +7328,15 @@ document.addEventListener('click', e => {
       if (day && day !== TODAY() && day !== addDays(TODAY(),1)) toast('提醒：iPhone 鬧鐘只能設時間，會在接下來的 '+tm.slice(0,5)+' 響', 2600);
       const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
       runAlarm(tm, title); }
+    else if (d.act==='ideaadd') { const i = $('#ideaIn'), v = (i && i.value || '').trim(); if (!v) { toast('先寫下你的想法', 1400); return; } run('saveRow', ['靈感', {'想法': v, '狀態': '停車中', '停車日': TODAY()}], `停好了，${IDEA_COOL} 天後再看看還想不想做`); i.value = ''; }
+    else if (d.act==='ideastart') { if (ideaActive().length >= IDEA_MAX) { toast(`一次最多 ${IDEA_MAX} 件，先完成或放下一件`, 2000); return; } ideaStartSheet(id); }
+    else if (d.act==='ideago') { const v = ($('#ideaDone')||{}).value || ''; if (!v.trim()) { toast('寫一下做完長什麼樣子', 1600); return; } run('saveRow', ['靈感', {ID: id, '狀態': '進行中', '做完的樣子': v.trim(), '開始日': TODAY(), '最後動作日': TODAY()}], '開始了！先做 5 分鐘就好'); closeSheet(); }
+    else if (d.act==='ideatouch') { const r = (D['靈感']||[]).find(x => x.ID === id); if (!r) return; if (r['最後動作日'] === TODAY()) { toast('今天已經有動了 ✓', 1400); return; } run('saveRow', ['靈感', {ID: id, '最後動作日': TODAY()}], '有動就是進步 ✓'); }
+    else if (d.act==='ideaend') { ideaEndSheet(id, d.v); }
+    else if (d.act==='ideaendgo') { const n = (($('#ideaNote')||{}).value || '').trim(); run('saveRow', ['靈感', {ID: id, '狀態': d.v, '結束日': TODAY(), ...(n ? {'心得': n} : {})}], d.v === '完成' ? '太棒了，又完成一件 🎉' : '放下了，力氣留給下一件 🍃'); closeSheet(); }
+    else if (d.act==='ideasmall') { const r = (D['靈感']||[]).find(x => x.ID === id); if (!r) return; ideaStartSheet(id); setTimeout(() => { const b = document.querySelector('[data-act="ideago"]'); if (b) { b.textContent = '改好了'; } const h = document.querySelector('#sheet h2'); if (h) h.textContent = '改小一點：' + r['想法']; }, 0); }
+    else if (d.act==='ideasnooze') { try { localStorage.setItem('ideaSnooze', id + TODAY()); } catch(e){} render(); }
+    else if (d.act==='ideaold') { st.ideaOld = !st.ideaOld; render(); }
     else if (d.act==='dview') { st.dview = d.v; render(); }
     else if (d.act==='dwk') { const T = TODAY(); st.dWeek = d.v==='0' ? weekStart(T) : addDays(st.dWeek || weekStart(T), 7*Number(d.v)); render(); }
     else if (d.act==='dwadd') { openForm('班級日誌', null, {'日期': d.day, '類型': d.ty}); }
