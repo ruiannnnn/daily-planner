@@ -1994,8 +1994,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612281859';
-const APP_NOTE = '考試與作業新增「學期」：會考倒數＋每週規劃';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612282112';
+const APP_NOTE = '「今天」新增課程進度，照課表列出要記的課';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2622,6 +2622,7 @@ function vHome(){
     <div id="qaPrev" class="qa-prev"></div>
     ${(()=>{ const sh = shiftOn(T); return sh && !sh.off ? `<div class="small" style="display:flex;align-items:center;gap:6px;margin:-2px 0 6px;color:#56738A;font-weight:700"><i class="dot" style="background:${SHIFT_COLOR}"></i>今天上班 ${esc(sh.s)}–${esc(sh.e)}</div>` : sh && sh.off ? `<div class="small muted" style="margin:-2px 0 6px">今天放假</div>` : ''; })()}
     ${follow.map(([t,src])=>followRow(t,src)).join('')}${todays.length ? todays.map(([t,src])=>taskRow(t,false,src)).join('') : follow.length ? '' : '<div class="empty">今天沒有待辦，好好休息一下。</div>'}</section>
+  ${lessonCard()}
   ${waitingCard(waiting)}
   ${ideaNudge()}
   ${soon.length?`<section class="card"><div class="card-h"><h2>接下來 7 天</h2></div>${soon.map(([t,src])=>taskRow(t,true,src)).join('')}</section>`:''}
@@ -3836,6 +3837,33 @@ function impRow(r, light){
   const T = TODAY(), n = diff(r['日期'], T), on = r['日期']<=T && (r['結束日']||r['日期'])>=T, c = IMP_COLOR[r['類型']]||IMP_COLOR['其他'];
   const when = on ? '進行中' : n===0 ? '今天' : n>0 ? n+' 天後' : -n+' 天前';
   return `<div class="row tap" data-edit="重要日期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:${light?'#fff':c}"></span><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['類型'], impRange(r)].filter(Boolean).join(' · '))}</div></div>${light?`<span class="small" style="color:#fff;opacity:.9">${when}</span>`:`<span class="tag" style="background:${c}22;color:${c}">${when}</span>`}</div>`;
+}
+/* 「今天」頁：課程進度。固定課表（星期幾 → 班級|科目），國一、國二都記在「社會」 */
+const LESSON_WEEK = { 1:['國三班|國文'], 2:['國三班|社會'], 3:['國二班|社會','國三班|數學'], 4:['國一班|社會','國三班|英文'], 5:['國三班|自然'] };
+function lessonToday(){
+  const T = TODAY(), wd = toD(T).getDay(), all = D['上課紀錄']||[];
+  const key = r => r['班級'] + '|' + (r['班級']==='國三班' ? r['科目'] : '社會');
+  const seen = {}; (LESSON_WEEK[wd]||[]).forEach(k => seen[k] = 1);
+  const done = all.filter(r => r['上課日期'] === T);
+  const keys = [...new Set([...Object.keys(seen), ...done.map(key)])].sort((a,b) => CLASSES.indexOf(a.split('|')[0]) - CLASSES.indexOf(b.split('|')[0]));
+  return keys.map(k => { const [cls, subj] = k.split('|');
+    const today = done.find(r => key(r) === k);
+    const last = all.filter(r => key(r) === k && r['上課日期'] < T).sort((a,b) => a['上課日期'] > b['上課日期'] ? -1 : 1)[0];
+    return {cls, subj, today, last}; });
+}
+function lessonSum(r){ if (!r) return ''; const t = r['班級']==='國三班' ? r['上課內容'] : ['地理','歷史','公民'].map(k => r[k] ? k.slice(0,1) + '：' + String(r[k]).split('\n')[0].replace(/^\d+\.\s*/,'') : '').filter(Boolean).join('　') || r['上課內容'];
+  return String(t||'').split('\n').map(x => x.replace(/^\d+\.\s*/,'')).filter(Boolean).join('・'); }
+function lessonCard(){
+  const L = lessonToday(); if (!L.length) return '';
+  const n = L.filter(x => x.today).length;
+  return `<section class="card"><div class="card-h"><h2>課程進度</h2><span class="sub">${n === L.length ? '都記好了 ✓' : n + ' / ' + L.length}</span></div>
+    ${L.map(({cls, subj, today, last}) => { const lt = lessonSum(last), quiz = last && last['下週小考'] && !/^(無|待定|導師自行安排|導師安排)$/.test(last['下週小考']) ? last['下週小考'] : '';
+      return `<div class="row"><button class="check${today ? ' on' : ''}" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''} aria-label="記錄"></button>
+      <div class="main tap" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''}><div class="t">${esc(cls.replace('班',''))} ${esc(subj)}</div>
+      <div class="m">${today ? '今天：' + esc(lessonSum(today) || '已記錄') : lt ? '上次（' + esc(md(last['上課日期'])) + '）：' + esc(lt) : '還沒有紀錄'}</div>
+      ${!today && quiz ? `<div class="m small" style="color:var(--red)">這次要考：${esc(quiz)}</div>` : ''}</div>
+      ${today ? '' : '<span class="small muted" style="white-space:nowrap">記錄 ›</span>'}</div>`; }).join('')}
+    <div style="text-align:right;margin-top:6px"><button type="button" class="btn" data-act="lsnew" data-cls="" data-subj="">＋ 其他班</button></div></section>`;
 }
 function kkCard(home){
   const T = TODAY(), k = kaikao(); if (!k) return '';
@@ -7378,6 +7406,7 @@ document.addEventListener('click', e => {
       if (day && day !== TODAY() && day !== addDays(TODAY(),1)) toast('提醒：iPhone 鬧鐘只能設時間，會在接下來的 '+tm.slice(0,5)+' 響', 2600);
       const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
       runAlarm(tm, title); }
+    else if (d.act==='lsnew') { if (id) openForm('上課紀錄', id); else openForm('上課紀錄', null, d.cls ? {'班級': d.cls, '科目': d.cls==='國三班' ? d.subj : '社會', '上課日期': TODAY()} : {'上課日期': TODAY()}); }
     else if (d.act==='ideaadd') { const i = $('#ideaIn'), v = (i && i.value || '').trim(); if (!v) { toast('先寫下你的想法', 1400); return; } run('saveRow', ['靈感', {'想法': v, '狀態': '停車中', '停車日': TODAY()}], `停好了，${IDEA_COOL} 天後再看看還想不想做`); i.value = ''; }
     else if (d.act==='ideastart') { if (ideaActive().length >= IDEA_MAX) { toast(`一次最多 ${IDEA_MAX} 件，先完成或放下一件`, 2000); return; } ideaStartSheet(id); }
     else if (d.act==='ideago') { const v = ($('#ideaDone')||{}).value || ''; if (!v.trim()) { toast('寫一下做完長什麼樣子', 1600); return; } run('saveRow', ['靈感', {ID: id, '狀態': '進行中', '做完的樣子': v.trim(), '開始日': TODAY(), '最後動作日': TODAY()}], '開始了！先做 5 分鐘就好'); closeSheet(); }
