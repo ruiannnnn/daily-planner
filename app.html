@@ -73,6 +73,19 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;letter-spacing:.02em}
 .idea-on:last-child{border-bottom:0}
 .idea-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .idea-cool{min-width:30px;height:30px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--yellow-soft,#FCEFC9)}
+section.card.tm-hero{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:var(--yellow-soft,#FCEFC9)}
+.tm-big{padding-right:14px;border-right:2px dotted rgba(62,58,57,.25)}
+.tm-num{font-family:var(--serif);font-size:44px;line-height:1.1}.tm-num span{font-size:16px}
+.tm-w{display:grid;grid-template-columns:46px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-bottom:2px dotted var(--line);cursor:pointer}
+.tm-w:last-child{border-bottom:0}
+.tm-w.past{opacity:.5}
+.tm-w.cur{background:rgba(168,211,230,.22);margin:0 -14px;padding:11px 14px;border-radius:14px}
+.tm-n{text-align:center;line-height:1.1}.tm-n b{display:block;font-family:var(--serif);font-size:22px}.tm-n span{font-size:11px;color:var(--muted)}
+.tm-d{font-weight:700}.tm-now{font-size:11px;border:1.5px solid var(--ink);border-radius:99px;padding:0 6px;margin-left:4px;font-weight:600;background:#fff}
+.tm-f{font-size:14px;margin-top:1px}
+.tm-m{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.tm-pill{font-size:12px;border:1.5px solid var(--ink);border-radius:99px;padding:0 8px;background:#FBE1DB}
+.tm-left{text-align:right;font-size:11px;color:var(--muted);line-height:1.3}.tm-left b{font-size:16px;color:var(--ink)}
 section.card.dw-card{padding:0;overflow:hidden;container-type:inline-size}
 .dw-g{--dwc:calc((100cqw - 44px) / 3)}
 @container (min-width:640px){.dw-g{--dwc:calc((100cqw - 44px) / 7)}}
@@ -1981,8 +1994,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612281708';
-const APP_NOTE = '新增「靈感停車場」（更多 → 第一格）';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612281859';
+const APP_NOTE = '考試與作業新增「學期」：會考倒數＋每週規劃';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -4066,6 +4079,7 @@ function vDiary(){
   const T = TODAY(), m = st.cMonth || T.slice(0,7);
   const sel = st.cDay && st.cDay.slice(0,7)===m ? st.cDay : (T.slice(0,7)===m ? T : m+'-01');
   if ((st.dview || '週表') === '週表') return vDiaryWeek();
+  if (st.dview === '學期') return vDiaryTerm();
   const rows = (D['班級日誌']||[]).filter(r => r['類型'] !== '小標'), by = {};
   rows.forEach(r => (by[r['日期']] = by[r['日期']] || []).push(r));
   const day = (by[sel]||[]).sort((a,b)=>(a['類型']>b['類型']?1:-1));
@@ -4083,7 +4097,7 @@ function vDiary(){
 }
 /* 考試與作業：週表（像紙本進度表，一欄一天） */
 const DLAB_COLOR = '#B5523B';
-function dviewSeg(){ const v = st.dview || '週表'; return `<div class="seg" style="padding:0;margin:0">${['週表','月曆'].map(x=>`<button class="${v===x?'on':''}" data-act="dview" data-v="${x}">${x}</button>`).join('')}</div>`; }
+function dviewSeg(){ const v = st.dview || '週表'; return `<div class="seg" style="padding:0;margin:0">${['週表','月曆','學期'].map(x=>`<button class="${v===x?'on':''}" data-act="dview" data-v="${x}">${x}</button>`).join('')}</div>`; }
 function vDiaryWeek(){
   const T = TODAY(), ws = st.dWeek || weekStart(T), days = [...Array(7)].map((_,i)=>addDays(ws,i));
   const all = D['班級日誌']||[], on = d => all.filter(r => r['日期']===d);
@@ -4101,6 +4115,42 @@ function vDiaryWeek(){
     ${ROWS.map(([k, ty]) => `<div class="dw-k">${k}</div>${days.map(d => cell(d, ty)).join('')}`).join('')}
   </div></div></section>
   <div class="small muted" style="text-align:center;margin-top:-4px">左右滑看整週 · 點空格新增 · 點日期下方加小標（例如 二模、0930-1700）</div>`;
+}
+/* 考試與作業：學期規劃（一週一列，倒數到會考）
+   會考日：「小標」內容有「會考」的那天；沒有就先用預估日 */
+const TERM_EXAM_GUESS = '2027-05-15';   // 116 年會考第一天
+const TERM_MILE = { test: t => { t = String(t||'').trim(); return t.length <= 8 && /會考|模|段考|複習考/.test(t) && !/訂正|檢討|準備|衝刺|補強|講解|發/.test(t); } };
+function vDiaryTerm(){
+  const T = TODAY(), all = D['班級日誌']||[], labs = all.filter(r => r['類型']==='小標');
+  const ex = labs.filter(r => /會考/.test(r['內容']) && r['日期'] >= T).sort((a,b) => a['日期'] > b['日期'] ? 1 : -1)[0];
+  const examDay = ex ? ex['日期'] : TERM_EXAM_GUESS, guess = false;   // 116 年會考 5/15–16（已確認）
+  const left = diff(examDay, T), wsT = weekStart(T), wsE = weekStart(examDay);
+  const W = '日一二三四五六', md = d => (+d.slice(5,7)) + '/' + (+d.slice(8,10));
+  const mdw = d => md(d) + '(' + W[toD(d).getDay()] + ')';
+  const nextMile = labs.filter(r => TERM_MILE.test(r['內容']) && r['日期'] >= T).sort((a,b) => a['日期'] > b['日期'] ? 1 : -1)[0];
+  const first = st.termPast ? weekStart(all.map(r => r['日期']).filter(Boolean).sort()[0] || T) : wsT;
+  const weeks = []; for (let w = first; w <= wsE && weeks.length < 60; w = addDays(w, 7)) weeks.push(w);
+  const total = Math.round(diff(wsE, wsT) / 7) + 1;
+  const row = ws => {
+    const we = addDays(ws, 6), inW = all.filter(r => r['日期'] >= ws && r['日期'] <= we);
+    const miles = inW.filter(r => r['類型']==='小標' && TERM_MILE.test(r['內容'])).sort((a,b) => a['日期'] > b['日期'] ? 1 : -1);
+    const focus = inW.filter(r => r['類型']==='小標' && !TERM_MILE.test(r['內容']) && !/^\d{4}-\d{4}$/.test(r['內容'])).sort((a,b) => a['日期'] > b['日期'] ? 1 : -1).map(r => r['內容']);
+    const nE = inW.filter(r => r['類型']==='考試').length, nH = inW.filter(r => r['類型']==='作業').length;
+    const k = Math.round(diff(wsE, ws) / 7), cur = ws === wsT, past = we < T;
+    const subj = [...new Set(inW.filter(r => r['類型']==='考試' && r['科目']).map(r => r['科目']))];
+    return `<div class="tm-w${cur ? ' cur' : ''}${past ? ' past' : ''}" data-act="termweek" data-v="${ws}">
+      <div class="tm-n">${k ? `<b>${k}</b><span>週前</span>` : '<b>會考</b><span>這週</span>'}</div>
+      <div class="tm-b"><div class="tm-d">${md(ws)} – ${md(we)}${cur ? ' <span class="tm-now">本週</span>' : ''}</div>
+        ${focus.length ? `<div class="tm-f">${focus.map(esc).join('・')}</div>` : ''}
+        ${miles.length ? `<div class="tm-m">${miles.map(r => `<span class="tm-pill">${esc(mdw(r['日期']))} ${esc(r['內容'])}</span>`).join('')}</div>` : ''}
+        <div class="m small muted">${nE || nH ? [nE && `考試 ${nE}${subj.length ? '（' + subj.slice(0,4).map(esc).join('、') + (subj.length > 4 ? '…' : '') + '）' : ''}`, nH && `作業 ${nH}`].filter(Boolean).join(' · ') : '還沒有排'}</div></div>
+      <div class="tm-left">${past ? '' : `倒數<br><b>${Math.max(0, diff(examDay, ws > T ? ws : T))}</b> 天`}</div></div>`; };
+  return `<div class="card-h" style="padding:0 4px"><h2>國三 考試與作業</h2>${dviewSeg()}</div>
+  <section class="card tm-hero"><div class="tm-big"><div class="small">會考倒數</div><div class="tm-num">${Math.max(0,left)}<span> 天</span></div><div class="small">${mdw(examDay)}${guess ? '（預估，可改）' : ''} · 剩 ${Math.max(0,total)} 週</div></div>
+    <div class="tm-next">${nextMile ? `<div class="small muted">下一個大考</div><div style="font-weight:700;font-size:16px">${esc(nextMile['內容'])}</div><div class="small">${mdw(nextMile['日期'])} · ${diff(nextMile['日期'], T) ? diff(nextMile['日期'], T) + ' 天後' : '今天'}</div>` : '<div class="small muted">在週表的日期下面加上「二模」「段考」這類小標，就會出現在這裡</div>'}</div></section>
+  <section class="card" style="padding:6px 14px">${weeks.map(row).join('')}</section>
+  <div class="small muted" style="text-align:center;line-height:1.7">點一週可以打開那週的週表<br>每週重點：在週表那週的日期下面加「小標」${guess ? '<br>會考日期：在會考那天加一個「會考」小標就會改成正確日期' : ''}</div>
+  <div style="text-align:center;margin-top:8px"><button class="btn" data-act="termpast">${st.termPast ? '收起過去的週' : '顯示過去的週'}</button></div>`;
 }
 function dwScrollToday(){ const sc = document.getElementById('dwScroll'); if (!sc) return; const t = sc.querySelector('.dw-h.today'); sc.scrollLeft = t ? Math.max(0, t.offsetLeft - 44) : 0; }
 /* 各科考過的考試 */
@@ -7337,6 +7387,8 @@ document.addEventListener('click', e => {
     else if (d.act==='ideasmall') { const r = (D['靈感']||[]).find(x => x.ID === id); if (!r) return; ideaStartSheet(id); setTimeout(() => { const b = document.querySelector('[data-act="ideago"]'); if (b) { b.textContent = '改好了'; } const h = document.querySelector('#sheet h2'); if (h) h.textContent = '改小一點：' + r['想法']; }, 0); }
     else if (d.act==='ideasnooze') { try { localStorage.setItem('ideaSnooze', id + TODAY()); } catch(e){} render(); }
     else if (d.act==='ideaold') { st.ideaOld = !st.ideaOld; render(); }
+    else if (d.act==='termweek') { st.dview = '週表'; st.dWeek = d.v; render(); window.scrollTo(0,0); }
+    else if (d.act==='termpast') { st.termPast = !st.termPast; render(); }
     else if (d.act==='dview') { st.dview = d.v; render(); }
     else if (d.act==='dwk') { const T = TODAY(); st.dWeek = d.v==='0' ? weekStart(T) : addDays(st.dWeek || weekStart(T), 7*Number(d.v)); render(); }
     else if (d.act==='dwadd') { openForm('班級日誌', null, {'日期': d.day, '類型': d.ty}); }
