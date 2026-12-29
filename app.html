@@ -276,6 +276,9 @@ textarea.jedit{width:100%;min-height:36vh;font-size:16px;line-height:1.7;border:
 .wex{font-size:12.5px;color:var(--muted);font-style:italic;font-family:Georgia,serif;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .whit{background:#FFF4D9;border:1px solid #EBD9A6;border-radius:12px;padding:9px 12px;margin:-4px 0 12px;font-size:13.5px;line-height:1.5}
 .wsim{margin:-6px 0 12px;display:flex;flex-wrap:wrap;gap:4px 10px;line-height:1.5}.wsim b{font-family:Georgia,serif}
+.sl-sec{font-family:var(--serif);font-size:13px;color:var(--muted);margin:12px 0 2px}.sl-act{font-family:var(--serif);font-weight:700;font-size:15px;margin:14px 0 2px}.sl-note{font-size:12.5px;color:var(--muted);padding:2px 0}
+.sl-row{display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 0;text-align:left;font-size:15px}.sl-row .n{width:22px;flex:none;color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
+.sl-parts{flex:1;min-width:0;line-height:1.55}.sl-song{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left}.sl-cnt{font-size:11.5px;color:#C4685A;margin-left:3px;white-space:nowrap}.sl-ex{font-size:12px;color:var(--muted);margin-left:4px}
 .wentry{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px}
 .wlc{flex-wrap:nowrap;overflow-x:auto}.wlc button{flex:none}
 body #rtBar{left:max(14px,calc(50% - 242px));transform:none;max-width:calc(100vw - 100px)}
@@ -1576,7 +1579,8 @@ const SCHEMA = {
     {k:'票價',t:'money'},
     {k:'購票處',t:'suggest',from:['追星紀錄'],extra:['拓元','KKTIX','添翼','年代','寬宏','ibon','OPENTIX','Accupass','FamiTicket'],ph:'例如：添翼'},
     {k:'評分',t:'chips',o:[1,2,3,4,5]},
-    {k:'筆記',lab:'心得／備註',t:'area',big:1,ph:'歌單、安可曲、心得…'}]},
+    {k:'歌單',lab:'歌單（一行一首，可以整份貼上）',t:'area',big:1,ph:'01. 還是會\n02. 女孩\n— 安可 —\n03. 慢慢等\n\n多位歌手的音樂節，在每位歌手的歌前面加一行「✨ 歌手名字」'},
+    {k:'筆記',lab:'心得／備註',t:'area',big:1,ph:'嘉賓、心得…'}]},
   '班級日誌':{name:'考試／作業', label:'內容', fields:[
     {k:'日期',t:'date',d:()=>TODAY()},
     {k:'類型',t:'chips',o:['考試','作業','其他','小標'],d:'考試',dot:t=>DIARY_COLOR[t]||'#C98C8C'},
@@ -1998,8 +2002,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612291606';
-const APP_NOTE = '考試與作業週表的「＋」和「＋小標」可以點了';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612291947';
+const APP_NOTE = '演出紀錄可以記歌單，韋基百科會統計每首歌現場聽過幾次';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -5666,10 +5670,82 @@ function viewShow(id){
   openSheet(`${cover&&cover['縮圖']?`<div class="sbig" data-act="sph" data-id="${esc(cover.ID)}"><img src="${esc(cover['縮圖'])}" alt=""></div>`:''}
     <h2 style="margin:4px 0 2px">${esc(r['活動名稱'])}</h2>${r['評分']?`<div style="margin-bottom:6px">${nailStars(r['評分'])}</div>`:''}
     ${info.map(([k,v])=>`<div class="lrow"><span class="lk">${k}</span><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join('')}
+    ${setlistHtml(r)}
     <div class="small muted" style="margin:14px 0 6px">海報與現場照片${ps.length?'（第一張是封面）':''}</div>
     <div class="pgrid" id="sphGrid" style="border-radius:10px">${ps.map(p=>`<div class="ph" data-act="sph" data-id="${esc(p.ID)}">${p['縮圖']?`<img src="${esc(p['縮圖'])}" alt="">`:''}</div>`).join('')}
       <label class="addph" for="photoInput" data-act="s-addph" data-id="${esc(id)}"><span style="font-size:22px;line-height:1">＋</span>${ps.length?'再加照片':'加海報'}</label></div>
     <div class="actions"><button type="button" class="save" data-edit="追星紀錄" data-id="${esc(id)}">編輯</button></div>`);
+}
+/* ---------- 演出歌單：把貼上的文字拆成段落、歌手、歌曲 ---------- */
+const songKey = t => String(t||'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '') || String(t||'').trim();
+const slArtist = a => String(a||'').includes(WEI) ? WEI : String(a||'').trim();
+const SL_SEC = /安可|encore|opening|開場|vcr|節目|talking|the end|感謝名單|點歌|^ep\.?\s*\d|^act\b/i;
+function slSongs(text, artist){
+  let t = text, by = '';
+  const m = t.match(/^(.*\S)\s+[-–—]\s+([^-–—]+)$/); if (m) { t = m[1]; by = m[2].trim(); }
+  return t.split(/(?<!\d)\s*[+＋]\s*|\s*[+＋]\s*(?!\d)/).map(x => x.trim()).filter(Boolean).map(x => {
+    const ex = []; let k;
+    if ((k = x.match(/^(.+?)\s*[（(]?((?:ft|feat)\.?\s+[^（()）]+|(?:ft|feat)\.[^（()）]+)[)）]?$/i))) { x = k[1]; ex.push(k[2].trim()); }
+    while ((k = x.match(/^(.+?)\s*[（(]([^（()）]*)[)）]$/))) { x = k[1]; ex.unshift(k[2].trim()); }
+    if (by && slArtist(by) !== slArtist(artist)) ex.push(by);
+    return {t:x, ex:ex.filter(Boolean).join(' · '), artist:slArtist(by || artist)};
+  });
+}
+function parseSetlist(r){
+  const lines = String(r['歌單']||'').split(/\r?\n/).map(x => x.trim()).filter(Boolean), ps = showPerfs(r);
+  const numRe = /^(\d{1,3})\s*[.．、)]\s*(?=\S)/, numbered = lines.filter(x => numRe.test(x)).length >= 3;
+  let act = ps.length === 1 ? ps[0] : '', n = 0; const out = [];
+  lines.forEach(line => {
+    const nm = line.match(numRe);
+    if (!nm) {
+      const star = line.match(/^[✨⭐🌟★]\uFE0F?\s*(.+?)\s*[✨⭐🌟★]?\uFE0F?$/u), dash = line.match(/^[-–—]+\s*(.+?)\s*[-–—]+$/);
+      if (star && !SL_SEC.test(star[1])) { act = star[1].replace(/\s*[（(][^（()）]*[)）]$/, ''); out.push({k:'act', t:star[1]}); return; }
+      const sec = star ? star[1] : dash ? dash[1] : (line.match(/^[（(](.+)[)）]$/)||[])[1] || (/^ep\.?\s*\d+$/i.test(line) ? line : '');
+      if (sec) { if (!/^the end$/i.test(sec)) out.push({k:'sec', t:sec}); return; }
+      if (numbered || /^[#*＊🔹🔸]/u.test(line) || /^(嘉賓|同台|開始|結束|演出時間)\s*[｜|：:]/.test(line)) { out.push({k:'note', t:line}); return; }
+    }
+    const songs = slSongs(nm ? line.slice(nm[0].length) : line, act);
+    if (songs.length) { n = nm ? Number(nm[1]) : n + 1; out.push({k:'song', n, songs}); }
+  });
+  return out;
+}
+const slCount = r => parseSetlist(r).filter(x => x.k === 'song').length;
+/* 某位歌手的歌各在哪幾場聽過（只算已經看過的場次；同一場唱兩次算一次） */
+function heardSongs(artist){
+  const T = TODAY(), map = {};
+  (D['追星紀錄']||[]).filter(r => r['歌單'] && r['日期'] && r['日期'] <= T).forEach(r => parseSetlist(r).forEach(x => { if (x.k !== 'song') return;
+    x.songs.forEach(s => { if (!s.artist || s.artist !== artist) return; const k = songKey(s.t), o = map[k] = map[k] || {k, t:s.t, shows:[]};
+      const hit = o.shows.find(y => y.r.ID === r.ID); if (!hit) o.shows.push({r, ex:s.ex}); }); }));
+  Object.values(map).forEach(o => o.shows.sort((a,b) => String(b.r['日期']).localeCompare(String(a.r['日期']))));
+  return map;
+}
+function setlistHtml(r){
+  const list = parseSetlist(r); if (!list.length) return '';
+  const memo = {}, cnt = s => { if (!s.artist) return 0; const m = memo[s.artist] = memo[s.artist] || heardSongs(s.artist); return (m[songKey(s.t)]||{shows:[]}).shows.length; };
+  return `<div class="card-h" style="margin:16px 0 2px"><h2 style="font-size:16px">歌單</h2><span class="sub">${list.filter(x=>x.k==='song').length} 首</span></div>` + list.map(x => {
+    if (x.k !== 'song') return `<div class="sl-${x.k}">${esc(x.t)}</div>`;
+    return `<div class="sl-row"><span class="n">${x.n}</span><div class="sl-parts">${x.songs.map(s => { const c = cnt(s), inner = `${esc(s.t)}${c > 1 ? `<span class="sl-cnt">聽過 ${c} 次</span>` : ''}`;
+      return (s.artist ? `<button type="button" class="sl-song" data-act="slsong" data-a="${esc(s.artist)}" data-v="${esc(songKey(s.t))}" data-from="${esc(r.ID)}">${inner}</button>` : inner) + (s.ex ? `<span class="sl-ex">${esc(s.ex)}</span>` : ''); }).join(' <span class="muted">＋</span> ')}</div></div>`; }).join('');
+}
+function songSheet(artist, key, from){
+  const o = heardSongs(artist)[key], work = artist === WEI ? (D['韋基作品']||[]).find(w => songKey(w['作品名稱']) === key) : null;
+  const title = o ? o.t : work ? work['作品名稱'] : ''; if (!title) return toast('這場結束後才會開始計算', 1800);
+  openSheet(`<div class="small muted">${esc(artist)}</div><h2 style="margin:2px 0 4px">${esc(title)}</h2>
+    <div class="small muted" style="margin-bottom:10px">現場聽過 ${o ? o.shows.length : 0} 次${work && work['所屬專輯'] ? ' · 收錄在《' + esc(work['所屬專輯']) + '》' : ''}</div>
+    ${o ? o.shows.map(({r, ex}) => `<div class="row tap" data-act="sview" data-id="${esc(r.ID)}"><div class="datebox"><b>${toD(r['日期']).getDate()}</b><span>${toD(r['日期']).getMonth()+1}月</span></div><div class="main"><div class="t">${esc(r['活動名稱'])}</div><div class="m">${esc([String(r['日期']).slice(0,4), r['地點'], ex].filter(Boolean).join(' · '))}</div></div></div>`).join('') : ''}
+    <div class="actions">${from ? `<button type="button" class="save" data-act="sview" data-id="${esc(from)}">回到這場演出</button>` : `<button type="button" class="save" data-act="slall">回到全部歌曲</button>`}</div>`);
+  $('#sheet').scrollTop = 0;
+}
+function heardSheet(){
+  const list = Object.values(heardSongs(WEI)).sort((a,b) => b.shows.length - a.shows.length || a.t.localeCompare(b.t, 'zh-Hant'));
+  openSheet(`<h2 style="margin-bottom:4px">現場聽過的歌</h2><div class="small muted" style="margin-bottom:8px">${WEI} · ${list.length} 首，依聽過的次數排列</div>
+    ${list.map(o => `<div class="row tap" data-act="slsong" data-a="${WEI}" data-v="${esc(o.k)}"><div class="main"><div class="t">${esc(o.t)}</div><div class="m">最近：${esc(nice(o.shows[0].r['日期']))} ${esc(o.shows[0].r['活動名稱'])}</div></div><span class="amt">${o.shows.length} 次</span></div>`).join('') || '<div class="empty">還沒有歌單。到演出紀錄編輯一場演出，把歌單貼上就會開始計算。</div>'}`);
+  $('#sheet').scrollTop = 0;
+}
+function heardEntry(){
+  const list = Object.values(heardSongs(WEI)); if (!list.length) return '';
+  const shows = new Set(list.flatMap(o => o.shows.map(x => x.r.ID))).size;
+  return `<button class="card tap wentry" data-act="slall"><span style="font-size:22px">🎤</span><div style="flex:1;text-align:left"><b>現場聽過的歌</b><div class="small muted">${list.length} 首 · 來自 ${shows} 場有歌單的演出</div></div><span class="muted">›</span></button>`;
 }
 function showPhotoSheet(pid){
   const p = (SPH||[]).find(x=>x.ID===pid); if (!p) return; const rid = p['紀錄ID'];
@@ -6392,11 +6468,12 @@ function wikiEventRow(r){
   return `<div class="row"><div class="datebox tap" data-wev="${esc(r.ID)}" style="${up?'background:'+tagColor('小陳の行程')+';color:#fff;border-color:transparent':''}">${d?`<b>${d.getDate()}</b><span>${d.getMonth()+1}月</span>`:'<span>未定</span>'}</div>
     <div class="main tap" data-wev="${esc(r.ID)}"><div class="t">${esc(r['名稱'])}${photoCount(r.ID)}</div><div class="m">${esc([r['類型'], r['地點'], up&&r['日期']?rel(diff(r['日期'],TODAY())):(r['時間']||'')].filter(Boolean).join(' · '))}</div>${j?`<div style="margin-top:3px">${j}</div>`:''}</div>${act}</div>`;
 }
-function wikiWorkRow(r){
+function wikiWorkRow(r, heard){
+  const hk = songKey(r['作品名稱']), h = heard && heard[hk];
   const meta = [normWT(r['類型']), r['合作對象'] ? (r['類型']==='合唱／合作'?'與 ':r['類型']==='幫他人製作'||r['類型']==='詞曲創作（給他人）'?'給 ':'')+r['合作對象'] : '', r['所屬專輯']?'《'+r['所屬專輯']+'》':''].filter(Boolean).join(' · ');
   return `<div class="row"><div class="main tap" data-edit="韋基作品" data-id="${esc(r.ID)}"><div class="t">${esc(r['作品名稱'])}</div><div class="m">${esc(meta)}</div>${r['備註']?`<div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(String(r['備註']).replace(/^（\d{4} 年）/,''))}</div>`:''}
     ${r['擔任']?`<div style="margin-top:3px;display:flex;gap:4px;flex-wrap:wrap">${String(r['擔任']).split('、').filter(Boolean).map(x=>`<span class="tag" style="background:${tagColor('小陳の行程')}1f;color:${tagColor('小陳の行程')}">${esc(x)}</span>`).join('')}</div>`:''}</div>
-    ${r['連結']?`<a class="btn" href="${esc(r['連結'])}" target="_blank" rel="noopener">聽 ↗</a>`:''}</div>`;
+    ${h?`<button class="btn" data-act="slsong" data-a="${WEI}" data-v="${esc(hk)}">🎤 ${h.shows.length} 次</button>`:''}${r['連結']?`<a class="btn" href="${esc(r['連結'])}" target="_blank" rel="noopener">聽 ↗</a>`:''}</div>`;
 }
 
 function seedFooter(){
@@ -6489,14 +6566,16 @@ function vWiki(){
       ${Object.keys(years).sort().reverse().map(k=>`<div class="group-h"><span>${k} 年</span><span>${years[k].length} 場</span></div><section class="card">${years[k].map(wikiEventRow).join('')}</section>`).join('')}
       `}${!list.length?'<section class="card"><div class="empty">還沒有行程，按右下角 + 新增。</div></section>':''}`;
   }
+  const heard = heardSongs(WEI);
   const all = D['韋基作品']||[], types = WORK_TYPES.filter(t=>all.some(r=>normWT(r['類型'])===t));
   if (st.wkf!=='全部' && !types.includes(st.wkf)) st.wkf='全部';
   const list = all.filter(r=>st.wkf==='全部'||normWT(r['類型'])===st.wkf).sort((a,b)=>sortKey(b,'發行日期').localeCompare(sortKey(a,'發行日期')));
   const years = {}; list.forEach(r => { const y=yearOf(r,'發行日期')||'未填日期'; (years[y]=years[y]||[]).push(r); });
   const own = all.filter(r=>normWT(r['類型'])==='個人專輯／單曲').length, collab = all.filter(r=>r['類型']==='合唱／合作').length, forOthers = all.filter(r=>r['類型']==='幫他人製作'||r['類型']==='詞曲創作（給他人）').length;
   return head + `<section class="card"><div class="stats"><div><div class="l">個人作品</div><div class="v">${own}</div></div><div><div class="l">合唱／合作</div><div class="v">${collab}</div></div><div><div class="l">幫他人</div><div class="v">${forOthers}</div></div></div></section>
+    ${heardEntry()}
     ${types.length>1?`<div class="seg">${['全部',...types].map(x=>`<button class="${st.wkf===x?'on':''}" data-wkf="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
-    ${Object.keys(years).sort((a,b)=>b.localeCompare(a)).map(k=>`<div class="group-h"><span>${k}${/^\d+$/.test(k)?' 年':''}</span><span>${years[k].length}</span></div><section class="card">${years[k].map(wikiWorkRow).join('')}</section>`).join('')}
+    ${Object.keys(years).sort((a,b)=>b.localeCompare(a)).map(k=>`<div class="group-h"><span>${k}${/^\d+$/.test(k)?' 年':''}</span><span>${years[k].length}</span></div><section class="card">${years[k].map(r=>wikiWorkRow(r, heard)).join('')}</section>`).join('')}
     ${!list.length?'<section class="card"><div class="empty">還沒有作品，按右下角 + 新增。</div></section>':''}` + seedFooter();
 }
 
@@ -6506,7 +6585,7 @@ function starRow(r){
   return `<div class="row tap" data-act="sview" data-id="${esc(r.ID)}">
     ${p&&p['縮圖'] ? `<div class="sposter"><img src="${esc(p['縮圖'])}" alt="" loading="lazy"><span>${d?(d.getMonth()+1)+'/'+d.getDate():'未定'}</span></div>` : `<div class="datebox" style="${up?'background:'+tagColor('追星')+';color:#fff':''}">${d?`<b>${d.getDate()}</b><span>${d.getMonth()+1}月</span>`:'<span>未定</span>'}</div>`}
     <div class="main"><div class="t">${esc(r['活動名稱'])}</div><div class="m">${esc([r['演出者'], r['地點'], up&&r['日期']?rel(diff(r['日期'],TODAY())):''].filter(Boolean).join(' · '))}</div>
-    ${r['座位']||r['評分']?`<div class="m">${r['座位']?'💺 '+esc(r['座位']):''}${r['評分']?' '+nailStars(r['評分']):''}</div>`:''}
+    ${r['座位']||r['評分']||r['歌單']?`<div class="m">${[r['座位']?'💺 '+esc(r['座位']):'', r['歌單']?'🎵 '+slCount(r)+' 首':'', r['評分']?nailStars(r['評分']):''].filter(Boolean).join(' ')}</div>`:''}
     ${r['筆記']?`<div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(String(r['筆記']).replace(/\n/g,' '))}</div>`:''}</div></div>`;
 }
 const showPerfs = r => String(r['演出者']||'').split(/\s*[\/／、，,]\s*/).map(x=>x.trim()).filter(Boolean);
@@ -7671,6 +7750,8 @@ document.addEventListener('click', e => {
       toast('已加入 '+n+' '+(r['單位']||'個')+' ✓', 1400); if (st.tab==='more' && st.more==='購物清單') render(); else viewStorage(id); }
     else if (d.act==='nview') viewNail(id);
     else if (d.act==='sview') viewShow(id);
+    else if (d.act==='slsong') songSheet(d.a, d.v, d.from);
+    else if (d.act==='slall') heardSheet();
     else if (d.act==='s-addph') { SUP = id; NUP = null; WUP = null; TUP = null; UPLOAD_EVENT = null; if (el.tagName !== 'LABEL') $('#photoInput').click(); }
     else if (d.act==='sph') showPhotoSheet(id);
     else if (d.act==='sphdel') { const p=(SPH||[]).find(x=>x.ID===id); if (!p) return; const rid=p['紀錄ID']; toast('刪除中…'); call('deletePhoto', id, '演出照片').then(()=>{ SPH=SPH.filter(x=>x.ID!==id); toast('已刪除 ✓',1000); viewShow(rid); }).catch(e=>toast('刪除失敗：'+(e.message||e),3500)); }
