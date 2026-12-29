@@ -600,6 +600,7 @@ details.units summary::-webkit-details-marker{display:none}
 .ntags button.on{background:var(--coral)}
 #editor{position:fixed;inset:0;background:var(--card);z-index:25;display:flex;flex-direction:column;transform:translateX(100%);transition:transform .25s ease}
 #editor.show{transform:none}
+#noteSide{display:none}
 .ed-top{display:flex;align-items:center;gap:4px;padding:calc(10px + env(safe-area-inset-top)) 12px 4px;width:100%;max-width:680px;margin:0 auto}
 .ed-top button{color:var(--amber);padding:6px 8px;font-size:16px;display:flex;align-items:center;gap:2px}
 .ed-top .sp{flex:1}
@@ -936,6 +937,24 @@ body.nofab .fab{display:none}
   #toast{left:calc(50% + 108px)}
   /* 單篇筆記：版面跟其他頁一樣寬 */
   .ed-top,.ed-meta,#noteTitle,#noteText{max-width:1120px}
+  /* 單篇筆記：左邊的筆記清單 */
+  #editor{padding-left:300px}
+  #edBar{left:300px}
+  #noteSide{display:flex;flex-direction:column;position:absolute;left:0;top:0;bottom:0;width:300px;background:var(--bg);border-right:var(--inkb);padding:18px 14px 0}
+  .ns-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px}
+  .ns-head b{font-family:var(--serif);font-weight:400;font-size:20px;background:linear-gradient(transparent 62%,var(--aqua) 62%,var(--aqua) 92%,transparent 92%)}
+  .ns-head button{border:var(--inkm);background:var(--coral);color:#3E3A39;border-radius:99px;padding:3px 12px;font-size:13px}
+  #noteSide .search{flex:none}
+  #nsFolders{flex:none;flex-wrap:wrap;overflow:visible;padding-bottom:10px}
+  #nsFolders button{padding:2px 10px;font-size:12.5px}
+  #nsList{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:0 4px 24px 0}
+  .ns-item{display:block;width:100%;text-align:left;border:2px solid transparent;border-radius:14px;padding:8px 10px;margin-bottom:4px;background:none;color:var(--ink);font-size:14.5px}
+  .ns-item:hover{background:var(--line)}
+  .ns-item.on{background:var(--yellow);border-color:#3E3A39}
+  .ns-item .t,.ns-item .m{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ns-item .m{font-size:12.5px;color:var(--muted)}
+  .ns-item.on .m{color:var(--ink)}
+  .ns-item .m b{font-weight:500;color:var(--ink);margin-right:6px}
   /* 滑鼠：可以點的東西給手指標 */
   .tap,[data-act],[data-edit],button{cursor:pointer}
 }
@@ -963,6 +982,12 @@ setTimeout(function(){ if(!window.__booted) window.__bootErr('等候超過 25 �
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet"></div>
 <div id="editor">
+  <aside id="noteSide" aria-label="其他筆記">
+    <div class="ns-head"><b>筆記</b><button data-act="note-new">＋ 新筆記</button></div>
+    <div class="search"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="nsSearch" type="search" placeholder="搜尋筆記"></div>
+    <div class="seg" id="nsFolders"></div>
+    <div id="nsList"></div>
+  </aside>
   <div class="ed-top"><button data-act="note-close">‹ 筆記</button><span class="sp"></span>
     <button data-act="note-pin" id="pinBtn" aria-label="釘選"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg></button>
     <button data-act="note-del" aria-label="刪除"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button>
@@ -2222,7 +2247,7 @@ function navMove(id, dir){ const list = navOrdered(), i = list.findIndex(x=>x.id
     const list = navOrdered(), from = list.findIndex(x=>x.id===dragId), to = list.findIndex(x=>x.id===it.dataset.navid); if (from < 0 || to < 0 || from === to) return;
     const [m] = list.splice(from, 1); list.splice(to, 0, m); navSave(list); dragId = null; render(); });
   document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.navitem').forEach(x=>x.classList.remove('dragging','over')); });
-  let wasDesk = null; window.addEventListener('resize', () => { const d = isDesk(); if (wasDesk !== null && d !== wasDesk && D) render(); wasDesk = d; });
+  let wasDesk = null; window.addEventListener('resize', () => { const d = isDesk(); if (wasDesk !== null && d !== wasDesk && D) { render(); paintNoteSide(); } wasDesk = d; });
 })();
 /* 試算表偶爾會把 06:45 存成 6:45，排序會跑掉：統一補成兩位數 */
 function fixTimes(){ if (!D) return; for (const t in D) { const rows = D[t]; if (!Array.isArray(rows)) continue;
@@ -6778,16 +6803,17 @@ function noteText(s){
   walk(box); return t.replace(/\n{3,}/g, '\n\n').trim();
 }
 function notePreview(n){ const lines = noteText(n['內容']).split('\n').map(x=>x.trim()).filter(Boolean); return lines[0]===n['標題'] ? lines.slice(1).join(' ') : lines.join(' '); }
-function notesList(){
+function notesList(side){
   const q = st.nq.trim().toLowerCase(), T = TODAY();
   const list = (D['筆記']||[]).filter(n => (st.nfolder==='全部' || (n['資料夾']||'備忘')===st.nfolder) && (!q || (String(n['標題'])+'\n'+noteText(n['內容'])).toLowerCase().includes(q)))
     .sort((a,b)=> String(b['更新時間']).localeCompare(String(a['更新時間'])));
+  if (!list.length && side) return `<div class="empty">${q?'找不到相符的筆記。':'這裡還沒有筆記。'}</div>`;
   if (!list.length) return `<section class="card"><div class="empty">${q?'找不到相符的筆記。':'還沒有筆記，按右下角 + 開始記錄。'}</div></section>`;
   const groups = [['釘選',n=>isOn(n['釘選'])],['今天',n=>diff(T,String(n['更新時間']).slice(0,10))===0],['過去 7 天',n=>diff(T,String(n['更新時間']).slice(0,10))<7],['過去 30 天',n=>diff(T,String(n['更新時間']).slice(0,10))<30],['更早',()=>true]];
   const used = new Set();
   return groups.map(([g,fn]) => {
     const l = list.filter(n => !used.has(n.ID) && fn(n)); l.forEach(n=>used.add(n.ID));
-    return l.length ? `<div class="group-h"><span>${g}</span></div>${l.map(n=>{ const f = n['資料夾']||'備忘'; return `<div class="note-card" data-note="${esc(n.ID)}"><div class="t">${esc(n['標題']||'新筆記')}</div><div class="m"><b>${esc(noteWhen(n['更新時間']))}</b>${esc(notePreview(n)||'沒有其他文字')}</div>${st.nfolder==='全部'?`<div style="margin-top:6px"><span class="tag ntag-${esc(f)}">${esc(f)}</span></div>`:''}</div>`; }).join('')}` : '';
+    return l.length ? `<div class="group-h"><span>${g}</span></div>${l.map(n=>{ const f = n['資料夾']||'備忘'; if (side) return `<button class="ns-item${NOTE&&NOTE.ID===n.ID?' on':''}" data-note="${esc(n.ID)}"><span class="t">${esc(n['標題']||'新筆記')}</span><span class="m"><b>${esc(noteWhen(n['更新時間']))}</b>${esc(notePreview(n).slice(0,60)||'沒有其他文字')}</span></button>`; return `<div class="note-card" data-note="${esc(n.ID)}"><div class="t">${esc(n['標題']||'新筆記')}</div><div class="m"><b>${esc(noteWhen(n['更新時間']))}</b>${esc(notePreview(n)||'沒有其他文字')}</div>${st.nfolder==='全部'?`<div style="margin-top:6px"><span class="tag ntag-${esc(f)}">${esc(f)}</span></div>`:''}</div>`; }).join('')}` : '';
   }).join('');
 }
 const NOTE_FIXED = ['個人','工作','海獅會','備忘'];
@@ -6802,6 +6828,22 @@ function vNotes(){
   <div id="notes-list">${notesList()}</div>`;
 }
 let NOTE = null, noteTimer = null;
+/* 電腦版：單篇筆記左邊的清單，跟筆記頁共用搜尋字和標籤 */
+function paintNoteSide(reveal){
+  if (!NOTE || !isDesk()) return;
+  const s = $('#nsSearch'); if (s !== document.activeElement) s.value = st.nq;
+  $('#nsFolders').innerHTML = ['全部',...noteFolders()].map(f=>`<button class="${st.nfolder===f?'on':''}" data-nfolder="${esc(f)}">${esc(f)}</button>`).join('');
+  $('#nsList').innerHTML = notesList(true);
+  if (reveal) { const on = $('#nsList .on'); if (on) on.scrollIntoView({block:'nearest'}); }
+}
+/* 從左邊清單換到另一篇：先存好現在這篇 */
+function jumpNote(id){
+  if (NOTE && id && NOTE.ID === id) return;
+  if (NOTE && $('#noteText').querySelector('img[data-up]')) return toast('圖片還在上傳，好了再切換筆記', 2000);
+  if (NOTE) saveNote(true);
+  $('#noteTitle').blur(); $('#noteText').blur();
+  openNote(id);
+}
 function openNote(id){
   const rec = id ? (D['筆記']||[]).find(n=>n.ID===id) : null;
   NOTE = { ID: rec ? rec.ID : 'N'+Date.now().toString(36), isNew: !rec, pin: rec ? isOn(rec['釘選']) : false };
@@ -6814,6 +6856,7 @@ function openNote(id){
   $('#pinBtn').classList.toggle('on', NOTE.pin);
   NOTE.sig = noteSig();
   $('#editor').classList.add('show'); $('#fmtPanel').classList.remove('show'); NOTE_RANGE = null;
+  $('#noteText').scrollTop = 0; paintNoteSide(true);
   if (!rec) setTimeout(()=>$('#noteTitle').focus(), 280);
 }
 const noteSig = () => [$('#noteTitle').value, $('#noteText').innerHTML, $('#noteFolder').value, NOTE.pin].join('\u0001');
@@ -6827,7 +6870,14 @@ function saveNote(final){
   const o = { ID: NOTE.ID, '標題': title || plain.trim().split('\n')[0].slice(0,40), '內容': text, '資料夾': $('#noteFolder').value.trim() || '備忘', '釘選': NOTE.pin, '更新時間': nowStr() };
   if (NOTE.isNew) { o['建立時間'] = o['更新時間']; NOTE.isNew = false; }
   if (final) return run('saveRow',['筆記', o],'儲存筆記…');
-  call('saveRow','筆記', o).then(d => { D = d; cache(); if (st.tab==='notes') { const l=$('#notes-list'); if (l) l.innerHTML = notesList(); } $('#noteWhen').textContent = '已自動儲存 '+o['更新時間'].slice(11); }).catch(()=>{ NOTE.sig=''; });
+  /* 自動儲存也排進同一個佇列：畫面上的資料先更新，換到別篇再換回來才不會看到舊內容 */
+  const job = { apply: () => upLocal('筆記', o) }, drop = () => { PENDING = PENDING.filter(p => p!==job); };
+  WGEN++; job.apply(); PENDING.push(job);
+  const sent = QUEUE.then(() => call('saveRow','筆記', o)); QUEUE = sent.catch(()=>{});
+  sent.then(() => { drop(); PENDING.forEach(p => p.apply()); WGEN++; cache(); if (st.tab==='notes') { const l=$('#notes-list'); if (l) l.innerHTML = notesList(); } paintNoteSide(); if (NOTE && NOTE.ID===o.ID) $('#noteWhen').textContent = '已自動儲存 '+o['更新時間'].slice(11); })
+    .catch(() => { drop(); if (NOTE && NOTE.ID===o.ID) { NOTE.sig=''; return; }
+      /* 已經換到別篇：這篇如果沒有更新的版本，就再存一次 */
+      const cur = (D['筆記']||[]).find(n=>n.ID===o.ID); if (cur && cur['內容']===o['內容'] && cur['標題']===o['標題']) run('saveRow',['筆記', o],'儲存筆記…'); });
 }
 function closeNote(){ saveNote(true); $('#editor').classList.remove('show'); $('#noteTitle').blur(); $('#noteText').blur(); NOTE = null; render(); }
 
@@ -7295,7 +7345,7 @@ document.addEventListener('click', e => {
   if (d.calmode) { st.calMode=d.calmode; if (d.calmode==='時間軸') { st.tlDay = st.calDay || TODAY(); TL_SCROLL = true; } render(); return; }
   if (d.wseg) { st.wseg=d.wseg; st.wclass='全部'; render(); return; }
   if (d.wclass) { st.wclass=d.wclass; render(); return; }
-  if (d.nfolder) { st.nfolder=d.nfolder; render(); return; }
+  if (d.nfolder) { st.nfolder=d.nfolder; render(); paintNoteSide(); return; }
   if (d.ntag) { if (NOTE) { $('#noteFolder').value = d.ntag; paintNoteTags(); clearTimeout(noteTimer); noteTimer=setTimeout(()=>saveNote(false), 600); } return; }
   if (d.sfilter) { st.sfilter=d.sfilter; render(); return; }
   if (d.cview) { st.cview=d.cview; render(); return; }
@@ -7337,7 +7387,7 @@ document.addEventListener('click', e => {
   if (d.addshow) { openForm('韋基行程', null, {'類型':'演唱會','所屬巡演':d.addshow}); return; }
   if (d.wstar) { const r=(D['韋基行程']||[]).find(x=>x.ID===d.wstar); openForm('追星紀錄', null, {'活動名稱':r['名稱'],'演出者':WEI,'日期':r['日期'],'時間':r['時間'],'地點':r['地點'],'筆記':''}); return; }
   if (d.font!==undefined) { if (!el.closest('#sheet') || el.closest('.big-seg')) openFontSheet(d.role); else setFont(d.role, d.font); return; }
-  if (d.note) { openNote(d.note); return; }
+  if (d.note) { if (NOTE) jumpNote(d.note); else openNote(d.note); return; }
   if (d.addunit) { openForm('授課進度', null, {'班級':d.cls,'科目':d.sub}); return; }
   if (d.bulk) { openBulk(d.cls, d.sub); return; }
   if (d.more!==undefined) { st.more=d.more||null; render(); scrollTo(0,0); return; }
@@ -7714,6 +7764,7 @@ document.addEventListener('click', e => {
     else if (d.act==='vw-next') { VW.i = (VW.i + 1) % VW.list.length; showViewer(); }
     else if (d.act==='vw-del') { const p = VW.list[VW.i], V = VW; $('#viewer').classList.remove('show'); (p['來源']==='雲端資料夾' ? ask('從網頁移除這張照片？', '只會從網頁上拿掉，你雲端資料夾裡的原檔不會動，之後同步也不會再挑到這張。', '移除') : ask('刪除這張照片？', '雲端硬碟裡的原圖也會移到垃圾桶（30 天內可救回）。', '刪除')).then(async ok => { if (!ok) { V.after(p); $('#viewer').classList.add('show'); return; } toast('刪除中…'); try { await call('deletePhoto', p.ID, V.table); V.onDelete(p); toast('已刪除', 1200); render(); V.after(p); } catch(e){ toast('刪除失敗：'+(e.message||e), 3000); } }); }
     else if (d.act==='note-close') closeNote();
+    else if (d.act==='note-new') jumpNote(null);
     else if (d.act==='note-pin'){ NOTE.pin=!NOTE.pin; $('#pinBtn').classList.toggle('on',NOTE.pin); }
     else if (d.act==='note-del'){ const id2=NOTE.ID, isNew=NOTE.isNew; ask('刪除這則筆記？','刪除後無法復原。','刪除').then(ok=>{ if(!ok) return; NOTE=null; $('#editor').classList.remove('show'); if(!isNew) run('deleteRow',['筆記',id2],'刪除中…'); else render(); }); }
     else if (d.act==='acct') viewAcct(d.v);
@@ -7854,6 +7905,7 @@ document.addEventListener('input', e => {
   if (e.target.closest('#form') && (e.target.name==='外幣金額' || e.target.name==='匯率')) fxCalc();
   if (e.target.id==='sq') { SEARCH_Q = e.target.value; clearTimeout(window.__sqT); window.__sqT = setTimeout(()=>doSearch(SEARCH_Q), 120); }
   if (e.target.closest('#form') && e.target.name==='地點') { const f=$('#form'); ['地址','城市','緯度','經度'].forEach(k=>{ if (f[k]) f[k].value=''; }); const r=$('#placeRes'); if (r) r.innerHTML=''; placeLink(); }
+  if (e.target.id==='nsSearch') { st.nq=e.target.value; $('#nsList').innerHTML=notesList(true); }
   if (e.target.id==='noteSearch') { st.nq=e.target.value; $('#notes-list').innerHTML=notesList(); }
   if (e.target.id==='wardSearch') { st.wq=e.target.value; $('#ward-list').innerHTML=wardList(); }
   if (e.target.id==='postSearch') { st.pq=e.target.value; $('#posts-list').innerHTML=postsList(); }
