@@ -102,6 +102,7 @@ section.card.dw-card{padding:0;overflow:hidden;container-type:inline-size}
 .dw-c.today{background:rgba(246,220,220,.25)}
 .dw-i{padding:2px 0;word-break:break-word}
 .dw-i+.dw-i{border-top:1px dashed var(--line);margin-top:3px;padding-top:4px}
+.wk-ask{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px dashed var(--line)}.wk-ck{display:flex;align-items:center;gap:7px;padding-top:11px;font-size:14px;white-space:nowrap}.wk-ck input{transform:scale(1.25);accent-color:var(--coral)}
 .cls-warn{border:var(--inkm);border-radius:14px;background:#FFF3C4;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}
 .dw-i.cls{border-left:3px solid var(--aqua);padding-left:6px}.cls-dot{display:inline-block;width:3px;height:12px;background:var(--aqua);margin-right:6px;vertical-align:-1px}
 .dw-plus{display:block;text-align:center;color:var(--muted);opacity:.35;padding-top:14px}
@@ -2031,8 +2032,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612292027';
-const APP_NOTE = '電腦版點開筆記時，左邊可以看到其他筆記，點一下就能換篇';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612292109';
+const APP_NOTE = '考試與作業可以跟班級進度表同步，加作業和小考前會先比對並讓你確認';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -3874,8 +3875,8 @@ const WK_KIND = [['h','作業','課後作業'], ['q','考試','下週小考']];
 const wkText = v => { const t = String(v||'').trim(); return WK_NONE.test(t) ? '' : t; };
 const wkRow = (id, x) => (D['班級日誌']||[]).find(r => r.ID === id + x);
 const wkLinked = r => WK_KIND.map(([x]) => wkRow(r.ID, x)).filter(Boolean);
-/* 編輯舊紀錄：已經連著週表，或原本還沒寫作業和小考，才預設打開（避免跟以前手動輸入的重複） */
-const wkSyncOn = r => r['班級'] !== '國三班' || wkLinked(r).length > 0 || !WK_KIND.some(([,,k]) => wkText(r[k]));
+/* 編輯舊紀錄：已經連著週表，原本還沒寫作業和小考，或那天已經有同一項，才預設打開（避免跟以前手動輸入的重複） */
+const wkSyncOn = r => r['班級'] !== '國三班' || wkLinked(r).length > 0 || !WK_KIND.some(([,,k]) => wkText(r[k])) || WK_KIND.some(([,type,k]) => clsSplit(wkText(r[k])).some(v => wkBest(v, type, wkDateOf(r), r['科目']).lv === 2));
 const wkDateOf = r => (wkLinked(r)[0]||{})['日期'] || nextLesson('國三班', r['科目'], r['上課日期'] || TODAY());
 /* 表單換科目或上課日期時，跟著改預設日期；自己改過就不動 */
 function wkFormDate(){
@@ -3885,26 +3886,114 @@ function wkFormDate(){
   const sj = f.querySelector('[data-chips="科目"] .on');
   i.value = nextLesson('國三班', sj ? sj.dataset.v : '', f.querySelector('[name="上課日期"]').value || TODAY());
 }
-function wkSync(o, old, day){
+/* ----- 比對是不是同一項：進度表寫「歷(B5)講L5」，上課紀錄可能寫「B5講義 L5」 -----
+   回傳 2＝高度相同、1＝有點像、0＝不同 */
+const WK_SUBJ = [['國文',/^國/], ['英文',/^英/], ['數學',/^數/], ['自然',/^(理化|理|生物|生|地科|自然|自)/], ['社會',/^(地理|地|歷史|歷|公民|公|社會|社)/]];
+const wkBare = t => String(t||'').replace(/^\d{4}-\d{4}\s*/, '').trim();
+const wkSubj = t => { const x = WK_SUBJ.find(([,re]) => re.test(wkBare(t).replace(/^訂正/, ''))); return x ? x[0] : ''; };
+const wkBranch = t => { const m = wkBare(t).replace(/^訂正/, '').match(/^(地科|地|歷|公|理|生)/); return m ? m[1] : ''; };
+const wkNorm = t => wkBare(t).normalize('NFKC').toUpperCase().replace(/講義/g,'講').replace(/填充/g,'填').replace(/單字/g,'單').replace(/考卷/g,'卷').replace(/考古題/g,'考古').replace(/(二段|三段|一段)複習|段考/g, m => m.slice(0,2)).replace(/[\s()\[\].,、。:;~]/g,'');
+const wkNums = t => { const x = wkBare(t).normalize('NFKC').toUpperCase().replace(/B\d(?:\s*-\s*B?\d)?/g,' ').replace(/共\s*\d+\s*題/g,' ').replace(/[~～–]/g,'-'); return [...new Set(x.match(/\d+(?:-\d+)*/g)||[])]; };
+const wkKind = t => { const n = wkNorm(t); return (/訂正/.test(n) ? '訂' : '') + ((n.match(/題本|考古|講|卷|填|單/)||[''])[0]); };
+function wkAlike(a, b, subj){
+  const sb = wkSubj(b), sa = wkSubj(a) || subj, ba = wkBranch(a), bb = wkBranch(b);
+  if (sb && sa && sb !== sa) return 0;
+  if (ba && bb && ba !== bb) return 0;
+  const da = (String(a).match(/[一二三]段/)||[''])[0], db = (String(b).match(/[一二三]段/)||[''])[0]; if (da && db && da !== db) return 0;
+  const na = wkNorm(a), nb = wkNorm(b); if (!na || !nb) return 0; if (na === nb) return 2;
+  const bi = x => { const m = {}; for (let k = 0; k < x.length - 1; k++) m[x.slice(k,k+2)] = (m[x.slice(k,k+2)]||0) + 1; return m; };
+  const A = bi(na), B = bi(nb); let hit = 0; Object.keys(A).forEach(k => hit += Math.min(A[k], B[k]||0));
+  const dice = 2 * hit / Math.max(1, na.length + nb.length - 2);
+  const ua = wkNums(a), ub = wkNums(b), shared = ua.filter(x => ub.includes(x)).length, sameNum = ua.length > 0 && ua.length === ub.length && shared === ua.length;
+  const ka = wkKind(a), kb = wkKind(b), numClash = (ua.length || ub.length) && !shared, kindClash = ka && kb && ka !== kb;
+  if (!numClash && !kindClash && ((sameNum && ka && ka === kb && sb) || (dice >= .6 && (sameNum || (!ua.length && !ub.length))))) return 2;
+  return (!numClash && (shared || dice >= .35) && !(kindClash && ka[0] !== kb[0] && (ka[0]==='訂' || kb[0]==='訂'))) ? 1 : 0;
+}
+/* 這天同一類裡最像的一項 */
+function wkBest(t, type, day, subj, skip){
+  let best = {lv:0, r:null};
+  diaryAll().forEach(r => { if (r['日期'] !== day || r['類型'] !== type || r.ID === skip) return;
+    const a = r._src ? r['內容'] : (r['科目']||'') + ' ' + r['內容'], own = !r._src && r['科目'] && WK_SUBJ.some(([n]) => n === r['科目']) && r['科目'] !== subj;
+    const lv = own ? 0 : Math.max(wkAlike(t, r['內容'], subj), wkAlike(t, a, subj)); if (lv > best.lv) best = {lv, r}; });
+  return best;
+}
+async function wkSync(o, old, day){
   const linked = old ? wkLinked(old) : [], day0 = linked.length ? linked[0]['日期'] : '';
   day = day || nextLesson('國三班', o['科目'], o['上課日期'] || TODAY());
-  let n = 0, gone = 0;
+  let n = 0, gone = 0; const todo = [];
   WK_KIND.forEach(([x, type, k]) => {
     const t = wkText(o[k]), was = old ? wkText(old[k]) : '', row = wkRow(o.ID, x);
-    if (row) {
+    if (row) {   /* 之前加在網站的那一筆：直接跟著改 */
       if (!t) { if (was) { run('deleteRow', ['班級日誌', row.ID]); gone++; } return; }
       const p = {};
       if (t !== was) p['內容'] = t;
       if (day !== day0) p['日期'] = day;
       if (o['科目'] !== old['科目']) p['科目'] = o['科目'];
       if (Object.keys(p).length) { run('saveRow', ['班級日誌', Object.assign({ID:row.ID}, p)]); n++; }
-    } else if (t && (!linked.length || t !== was)) {
-      if ((D['班級日誌']||[]).some(r => r['日期']===day && r['類型']===type && String(r['內容']||'').trim()===t)) return;
-      run('saveRow', ['班級日誌', {ID:o.ID + x, '日期':day, '類型':type, '科目':o['科目'], '內容':t, '考卷連結':'', '備註':''}]); n++;
-    }
+    } else if (t && (!linked.length || t !== was)) todo.push({x, type, t, same: t === was});
   });
   if (n) toast('已存，' + niceW(day) + ' 的週表也更新了 ✓', 2200);
   else if (gone) toast('已存，週表上的也拿掉了 ✓', 2200);
+  if (!todo.length) return;
+  /* 先拿最新的進度表再比對；拿不到就用上次的 */
+  if (!OFFLINE && Date.now() - ((CLS||{}).at||0) > 30000) { toast('已存，比對進度表中…', 6000);
+    try { const x = await Promise.race([call('getClassSheet'), new Promise((_, no) => setTimeout(() => no(new Error('太久')), 8000))]); CLS_AT = Date.now(); clsSet(x); } catch(e) {} }
+  wkPlan(o, day, todo);
+}
+let WK_ASK = null;
+function wkPlan(o, day, todo){
+  const items = [], dup = [];
+  todo.forEach(({x, type, t, same}) => clsSplit(t).forEach(v => { if (WK_NONE.test(v)) return;
+    const b = wkBest(v, type, day, o['科目'], o.ID + x);
+    if (b.lv === 2) { if (!same) dup.push(v); } else items.push({x, type, v, near: b.lv ? b.r['內容'] : ''}); }));
+  if (!items.length) { toast(dup.length ? '已存。' + md(day) + ' 已經有「' + dup.join('」「') + '」，沒有重複加' : '已存 ✓', dup.length ? 3500 : 1400); return; }
+  const open = () => $('#sheet').classList.contains('show') || $('#editor').classList.contains('show');
+  const show = k => { if (open()) { if (k < 40) setTimeout(() => show(k+1), 1500); return; } $('#toast').classList.remove('show'); WK_ASK = {o, day, items, dup}; wkAskSheet(); };
+  show(0);
+}
+/* 寫進進度表的樣子：前面補科目，跟進度表的寫法一致 */
+const wkLine = (v, subj) => (wkSubj(v) ? '' : String(subj||'').slice(0,1) + ' ') + v;
+function wkAskSheet(msg){
+  const {o, day, items, dup} = WK_ASK, toCls = items.some(i => clsCell(day, i.type));
+  openSheet(`<h2>加到 ${esc(niceW(day))}？</h2><div class="small muted" style="margin:-4px 0 10px;line-height:1.6">來自國三 ${esc(o['科目'])}的上課紀錄。不要加的取消勾選，文字也可以直接改</div>
+    ${msg ? `<div class="cls-warn">${esc(msg)}</div>` : ''}
+    ${items.map((i,n) => `<div class="wk-ask"><label class="wk-ck"><input type="checkbox" data-wk="${n}" ${i.near ? '' : 'checked'}><b style="color:${DIARY_COLOR[i.type]}">${i.type}</b></label>
+      <div style="flex:1;min-width:0"><div class="f" style="margin:0"><textarea data-wkt="${n}" rows="${Math.min(4, String(i.v).split('\n').length)}" style="min-height:0">${esc(toCls ? wkLine(i.v, o['科目']) : i.v)}</textarea></div>${i.near ? `<div class="small" style="margin-top:4px;color:var(--red)">這天已經有類似的：${esc(i.near)}</div>` : ''}</div></div>`).join('')}
+    ${dup.length ? `<div class="small muted" style="margin-top:4px">已經有、不會重複加：${dup.map(esc).join('、')}</div>` : ''}
+    <div class="actions"><button type="button" class="del" data-act="wkno">都不加</button><button type="button" class="save" data-act="${toCls ? 'wkcls' : 'wkown'}">${toCls ? '寫進進度表' : '加進週表'}</button></div>
+    ${toCls ? '<div style="text-align:center;margin-top:12px"><button type="button" class="btn" data-act="wkown">只加在網站</button></div>' : ''}`);
+}
+function wkPicked(){ return WK_ASK.items.map((i,n) => ({...i, on: $(`[data-wk="${n}"]`).checked, v: $(`[data-wkt="${n}"]`).value.trim()})).filter(i => i.on && i.v); }
+function wkOwn(list){
+  const {o, day} = WK_ASK;
+  WK_KIND.forEach(([x, type]) => { const l = list.filter(i => i.x === x).map(i => i.v); if (!l.length) return;
+    run('saveRow', ['班級日誌', {ID:o.ID + x, '日期':day, '類型':type, '科目':o['科目'], '內容':l.length > 1 ? l.map((v,k) => (k+1) + '.' + v).join('\n') : l[0], '考卷連結':'', '備註':''}]); });
+}
+/* 接在那一格原本內容的後面：原本有編號就接著編 */
+function wkAppend(raw, vs){
+  let t = String(raw||'').replace(/\r\n?/g,'\n').trim(); const nums = (t.match(/^\d{1,2}(?=\.(?!\d))/gm)||[]).map(Number);
+  let k = nums.length ? Math.max(...nums) : 0; const numbered = !t || nums.length > 0;
+  vs.forEach(v => { t += (t ? '\n' : '') + (numbered ? (++k) + '.' : '') + v; }); return t;
+}
+async function wkToCls(btn){
+  const list = wkPicked(), A = WK_ASK; if (btn.disabled) return; if (!list.length) return toast('沒有勾選要加的項目', 1500);
+  if (OFFLINE || !navigator.onLine) return toast('沒有網路，進度表要連線才能改', 2500);
+  btn.disabled = true; btn.textContent = '寫入進度表中…';
+  const still = () => WK_ASK === A && document.body.contains(btn) && $('#sheet').classList.contains('show');
+  let left = list, msg = '';
+  for (const [, type] of WK_KIND) {
+    const mine = list.filter(i => i.type === type); if (!mine.length) continue;
+    const c = clsCell(A.day, type); if (!c) { wkOwn(mine); left = left.filter(i => i.type !== type); continue; }
+    try {
+      const res = await call('setClassCell', {url:clsNow().url, row:c.r, col:c.c, headRow:c.h, head:c.head, label:c.label, old:c.raw, text:wkAppend(c.raw, mine.map(i => i.v))});
+      clsSet(res);
+      if (res.err) msg = '沒有存成功：' + res.err; else if (res.conflict) msg = '進度表剛剛被改過，還沒有存，已重新比對。確認後再按一次'; else left = left.filter(i => i.type !== type);
+    } catch(e) { msg = '沒有存成功：' + String(e.message||e).replace(/^Error:\s*/,'').slice(0,60); }
+    if (msg) break;
+  }
+  if (!left.length) { if (still()) closeSheet(); render(); toast('已寫進進度表 ' + md(A.day) + ' ✓', 2000); return; }
+  if (!still()) { toast(msg, 4000); return; }
+  A.items = left.map(i => { const b = wkBest(i.v, i.type, A.day, A.o['科目']); return {x:i.x, type:i.type, v:i.v, near: b.lv ? b.r['內容'] : ''}; }); wkAskSheet(msg);
 }
 /* 「今天」頁：課程進度 */
 function lessonToday(){
@@ -7669,6 +7758,9 @@ document.addEventListener('click', e => {
       const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
       runAlarm(tm, title); }
     else if (d.act==='clsview') clsView(id);
+    else if (d.act==='wkno') { closeSheet(); toast('沒有加進週表', 1200); }
+    else if (d.act==='wkown') { const l = wkPicked(); if (!l.length) return toast('沒有勾選要加的項目', 1500); closeSheet(); wkOwn(l); toast('已加進 ' + md(WK_ASK.day) + ' 的週表 ✓', 1800); }
+    else if (d.act==='wkcls') wkToCls(el);
     else if (d.act==='clscell') clsSaveCell(el);
     else if (d.act==='clsown') openForm('班級日誌', null, {'日期': d.day, '類型': d.ty});
     else if (d.act==='clsset') clsSetSheet();
