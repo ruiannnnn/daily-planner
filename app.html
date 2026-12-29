@@ -841,6 +841,8 @@ body.nofab .fab{display:none}
 .chips button.on{background:var(--coral);border-color:#3E3A39;color:#3E3A39}
 .actions .save{background:var(--coral);color:#3E3A39;border:var(--inkm)}
 .actions .del{border:var(--inkm)}
+.lw-r{display:grid;grid-template-columns:38px repeat(7,1fr);gap:5px;align-items:center;margin-bottom:6px}.lw-h{font-size:12px;line-height:1.35;text-align:center;color:var(--muted)}.lw-h b{color:var(--ink);font-size:13px}.lw-d{font-weight:700;font-size:14px}
+.lw-r button{padding:0;height:40px;border-radius:12px;display:grid;place-items:center}.lw-r button.on::after{content:'✓';font-weight:700}
 .search input{border:var(--inkm);border-radius:16px}
 .datebox{border:var(--inkm);background:var(--yellow)}
 #toast{background:#3E3A39;color:#FFFCF6;border-radius:99px}
@@ -1333,7 +1335,7 @@ const JOIN_COLOR = {'想去':'amber','已購票':'','已參加':''};
 const SUBJ_BY = {'國一班':['地理','歷史','公民'], '國二班':['地理','歷史','公民'], '國三班':['國文','社會','數學','英文','自然']};
 const SOC = ['地理','歷史','公民'];
 const socText = (r, k) => r[k] || (r['科目']===k ? r['上課內容'] : '');
-const WEEKDAY_SUBJ = d => { const w = toD(d).getDay(); return w>=1 && w<=5 ? SUBJ_BY['國三班'][w-1] : SUBJ_BY['國三班'][0]; };
+const WEEKDAY_SUBJ = d => lessonOn(d, '國三班')[0] || SUBJ_BY['國三班'][0];
 const lessonSubj = () => st.lc!=='國三班' ? '' : (st.ls==='總覽' || !SUBJ_BY['國三班'].includes(st.ls)) ? WEEKDAY_SUBJ(TODAY()) : st.ls;
 const DIARY_COLOR = {'考試':'#B5523B','作業':'#B9842C','其他':'#9A946A'};
 const ACCOUNTS = ['現金','信用卡','銀行','電子支付'];
@@ -1592,6 +1594,8 @@ const SCHEMA = {
     {k:'公民',t:'area',ph:'這堂課公民上到哪裡？',showIf:['班級','國一班|國二班'],fb2:r=>r['科目']==='公民'?r['上課內容']:''},
     {k:'課後作業',t:'area'},
     {k:'下週小考',t:'text',ph:'範圍或題型'},
+    {k:'__週表',lab:'作業、小考加進「考試與作業」週表',t:'bool',d:true,showIf:['班級','國三班'],fb2:r=>wkSyncOn(r)},
+    {k:'__週表日',lab:'加到哪一天（預設是下一堂同科的課）',t:'date',showIf:['班級','國三班'],fb2:r=>wkDateOf(r)},
     {k:'備註',t:'area'}]},
   '韋基行程':{name:'韋禮安行程', label:'名稱', fields:[
     {k:'名稱',t:'text',req:1,ph:'例如：某某音樂節、某品牌活動'},
@@ -1994,8 +1998,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612290207';
-const APP_NOTE = '跟 Claude 聊可以固定打開同一個專案，也會帶上備註和課程進度';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612291417';
+const APP_NOTE = '國三的作業、小考會自動加進週表，固定課表也可以自己編輯了';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -3808,12 +3812,72 @@ function impRow(r){
   const when = on ? '進行中' : n===0 ? '今天' : n>0 ? n+' 天後' : -n+' 天前';
   return `<div class="row tap" data-edit="重要日期" data-id="${esc(r.ID)}"><span class="ev-bar" style="background:${c}"></span><div class="main"><div class="t">${esc(r['名稱'])}</div><div class="m">${esc([r['類型'], impRange(r)].filter(Boolean).join(' · '))}</div></div><span class="tag" style="background:${c}22;color:${c}">${when}</span></div>`;
 }
-/* 「今天」頁：課程進度。固定課表（星期幾 → 班級|科目），國一、國二都記在「社會」 */
-const LESSON_WEEK = { 1:['國三班|國文'], 2:['國三班|社會'], 3:['國二班|社會','國三班|數學'], 4:['國一班|社會','國三班|英文'], 5:['國三班|自然'] };
+/* 固定課表（星期幾 → 班級|科目），國一、國二都記在「社會」。
+   存在「班表」：類型＝課程，一個星期幾一列，名稱例如「國二班 社會、國三班 數學」；還沒編輯過就用預設 */
+const LESSON_DEFAULT = { 1:['國三班|國文'], 2:['國三班|社會'], 3:['國二班|社會','國三班|數學'], 4:['國一班|社會','國三班|英文'], 5:['國三班|自然'] };
+const LESSON_ALL = CLASSES.flatMap(c => (c==='國三班' ? SUBJ_BY[c] : ['社會']).map(x => c + '|' + x));
+function lessonWeek(){
+  const rows = (D['班表']||[]).filter(r => r['類型']==='課程');
+  if (!rows.length) return LESSON_DEFAULT;
+  const out = {};
+  rows.forEach(r => { const w = '日一二三四五六'.indexOf(String(r['星期']||'').trim()); if (w < 0 || !r['星期']) return;
+    out[w] = String(r['名稱']||'').split('、').map(x => x.trim().replace(/\s+/, '|')).filter(x => LESSON_ALL.includes(x)); });
+  return out;
+}
+const lessonOn = (d, cls) => (lessonWeek()[toD(d).getDay()]||[]).filter(k => k.split('|')[0]===cls).map(k => k.split('|')[1]);
+/* 這一科在 from 之後的下一堂課；課表上沒有這科就算一週後 */
+function nextLesson(cls, subj, from){ for (let i = 1; i <= 7; i++) { const d = addDays(from, i); if (lessonOn(d, cls).includes(subj)) return d; } return addDays(from, 7); }
+function lessonWeekSheet(){
+  const L = lessonWeek();
+  openSheet(`<h2>固定課表</h2><div class="small muted" style="margin:-4px 0 10px;line-height:1.6">點一下選取，再點一下取消。今天頁的「課程進度」和作業、小考的預設日期都會照這份課表</div>
+    <div id="lwForm"><div class="lw-r lw-h"><span></span>${LESSON_ALL.map(k => `<span>${esc(k.split('|')[0].replace('班',''))}<br><b>${esc(k.split('|')[1])}</b></span>`).join('')}</div>
+      ${[1,2,3,4,5,6,0].map(w => { const n = '日一二三四五六'[w]; return `<div class="chips lw-r" data-chips="lw${w}" data-multi="1"><span class="lw-d">週${n}</span>${LESSON_ALL.map(k => `<button type="button" data-v="${k}" class="${(L[w]||[]).includes(k)?'on':''}" aria-label="週${n} ${esc(k.replace('|',' '))}"></button>`).join('')}</div>`; }).join('')}</div>
+    <div class="actions"><button type="button" class="save" data-act="lwsave">儲存</button></div>`);
+}
+/* ---------- 國三上課紀錄的作業、小考 → 考試與作業 ----------
+   週表那一筆的 ID ＝ 上課紀錄 ID ＋ h（作業）／q（小考），之後改上課紀錄時就找得到同一筆 */
+const WK_NONE = /^(無|沒有|待定|導師自行安排|導師安排)$/;
+const WK_KIND = [['h','作業','課後作業'], ['q','考試','下週小考']];
+const wkText = v => { const t = String(v||'').trim(); return WK_NONE.test(t) ? '' : t; };
+const wkRow = (id, x) => (D['班級日誌']||[]).find(r => r.ID === id + x);
+const wkLinked = r => WK_KIND.map(([x]) => wkRow(r.ID, x)).filter(Boolean);
+/* 編輯舊紀錄：已經連著週表，或原本還沒寫作業和小考，才預設打開（避免跟以前手動輸入的重複） */
+const wkSyncOn = r => r['班級'] !== '國三班' || wkLinked(r).length > 0 || !WK_KIND.some(([,,k]) => wkText(r[k]));
+const wkDateOf = r => (wkLinked(r)[0]||{})['日期'] || nextLesson('國三班', r['科目'], r['上課日期'] || TODAY());
+/* 表單換科目或上課日期時，跟著改預設日期；自己改過就不動 */
+function wkFormDate(){
+  const f = $('#form'); if (!f || f.dataset.name !== '上課紀錄') return;
+  const i = f.querySelector('[name="__週表日"]'); if (!i || i.dataset.own) return;
+  if (f.dataset.id && wkLinked({ID:f.dataset.id}).length) return;
+  const sj = f.querySelector('[data-chips="科目"] .on');
+  i.value = nextLesson('國三班', sj ? sj.dataset.v : '', f.querySelector('[name="上課日期"]').value || TODAY());
+}
+function wkSync(o, old, day){
+  const linked = old ? wkLinked(old) : [], day0 = linked.length ? linked[0]['日期'] : '';
+  day = day || nextLesson('國三班', o['科目'], o['上課日期'] || TODAY());
+  let n = 0, gone = 0;
+  WK_KIND.forEach(([x, type, k]) => {
+    const t = wkText(o[k]), was = old ? wkText(old[k]) : '', row = wkRow(o.ID, x);
+    if (row) {
+      if (!t) { if (was) { run('deleteRow', ['班級日誌', row.ID]); gone++; } return; }
+      const p = {};
+      if (t !== was) p['內容'] = t;
+      if (day !== day0) p['日期'] = day;
+      if (o['科目'] !== old['科目']) p['科目'] = o['科目'];
+      if (Object.keys(p).length) { run('saveRow', ['班級日誌', Object.assign({ID:row.ID}, p)]); n++; }
+    } else if (t && (!linked.length || t !== was)) {
+      if ((D['班級日誌']||[]).some(r => r['日期']===day && r['類型']===type && String(r['內容']||'').trim()===t)) return;
+      run('saveRow', ['班級日誌', {ID:o.ID + x, '日期':day, '類型':type, '科目':o['科目'], '內容':t, '考卷連結':'', '備註':''}]); n++;
+    }
+  });
+  if (n) toast('已存，' + niceW(day) + ' 的週表也更新了 ✓', 2200);
+  else if (gone) toast('已存，週表上的也拿掉了 ✓', 2200);
+}
+/* 「今天」頁：課程進度 */
 function lessonToday(){
   const T = TODAY(), wd = toD(T).getDay(), all = D['上課紀錄']||[];
   const key = r => r['班級'] + '|' + (r['班級']==='國三班' ? r['科目'] : '社會');
-  const seen = {}; (LESSON_WEEK[wd]||[]).forEach(k => seen[k] = 1);
+  const seen = {}; (lessonWeek()[wd]||[]).forEach(k => seen[k] = 1);
   const done = all.filter(r => r['上課日期'] === T);
   const keys = [...new Set([...Object.keys(seen), ...done.map(key)])].sort((a,b) => CLASSES.indexOf(a.split('|')[0]) - CLASSES.indexOf(b.split('|')[0]));
   return keys.map(k => { const [cls, subj] = k.split('|');
@@ -3826,13 +3890,13 @@ function lessonSum(r){ if (!r) return ''; const t = r['班級']==='國三班' ? 
 function lessonCard(){
   const L = lessonToday(); if (!L.length) return '';
   const n = L.filter(x => x.today).length;
-  return foldCard('lesson', '課程進度', {sub: n === L.length ? '都記好了 ✓' : n + ' / ' + L.length}, `${L.map(({cls, subj, today, last}) => { const lt = lessonSum(last), quiz = last && last['下週小考'] && !/^(無|待定|導師自行安排|導師安排)$/.test(last['下週小考']) ? last['下週小考'] : '';
+  return foldCard('lesson', '課程進度', {sub: n === L.length ? '都記好了 ✓' : n + ' / ' + L.length}, `${L.map(({cls, subj, today, last}) => { const lt = lessonSum(last), quiz = last && last['下週小考'] && !WK_NONE.test(last['下週小考']) ? last['下週小考'] : '';
       return `<div class="row"><button class="check${today ? ' on' : ''}" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''} aria-label="記錄"></button>
       <div class="main tap" data-act="lsnew" data-cls="${cls}" data-subj="${subj}" ${today ? `data-id="${esc(today.ID)}"` : ''}><div class="t">${esc(cls.replace('班',''))} ${esc(subj)}</div>
       <div class="m">${today ? '今天：' + esc(lessonSum(today) || '已記錄') : lt ? '上次（' + esc(md(last['上課日期'])) + '）：' + esc(lt) : '還沒有紀錄'}</div>
       ${!today && quiz ? `<div class="m small" style="color:var(--red)">這次要考：${esc(quiz)}</div>` : ''}</div>
       ${today ? '' : '<span class="small muted" style="white-space:nowrap">記錄 ›</span>'}</div>`; }).join('')}
-    <div style="text-align:right;margin-top:6px"><button type="button" class="btn" data-act="lsnew" data-cls="" data-subj="">＋ 其他班</button></div>`);
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px"><button type="button" class="btn" data-act="lwedit">編輯課表</button><button type="button" class="btn" data-act="lsnew" data-cls="" data-subj="">＋ 其他班</button></div>`);
 }
 function kkCard(){
   const T = TODAY(), k = kaikao(); if (!k) return '';
@@ -4168,16 +4232,16 @@ function vLessons(){
   if (c!=='國三班') return vSocial(c);
   const of = s2 => recs.filter(r=>r['班級']===c && r['科目']===s2).sort((a,b)=>String(b['上課日期']).localeCompare(String(a['上課日期'])));
   const fld = (r,k) => r[k] ? `<div class="lrow"><span class="lk">${k}</span><div>${esc(r[k])}</div></div>` : '';
-  const WK = ['週一','週二','週三','週四','週五'];
+  const LW = lessonWeek(), wkOf = x => { const l = [1,2,3,4,5,6,0].filter(w => (LW[w]||[]).includes('國三班|' + x)).map(w => '日一二三四五六'[w]); return l.length ? '週' + l.join('、') : ''; };
   const head = `<div class="seg" style="padding-bottom:6px">${CLASSES.map(x=>`<button class="${c===x?'on':''}" data-lc="${x}">${x}${x==='國三班'?' <span class="muted" style="font-size:11px">導師</span>':''}</button>`).join('')}</div>
   <div class="seg">${tabs.map(x=>{const n=x==='總覽'?0:of(x).length; return `<button class="${sj===x?'on':''}" data-ls="${x}">${x}${n?`<span class="muted" style="margin-left:4px;font-size:12px">${n}</span>`:''}</button>`;}).join('')}</div>`;
 
   if (sj==='總覽') {
-    const todaySub = toD(T).getDay()>=1 && toD(T).getDay()<=5 ? WEEKDAY_SUBJ(T) : null;
-    return head + `<div class="small muted" style="padding:0 4px 10px">國三五科進度一覽 · 點科目看完整紀錄</div>` + subs.map((x,i) => {
+    const todaySub = lessonOn(T, '國三班');
+    return head + `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 10px"><span class="small muted">國三五科進度一覽 · 點科目看完整紀錄</span><button type="button" class="btn" data-act="lwedit">編輯課表</button></div>` + subs.map(x => {
       const l = of(x), last = l[0], hw = l.find(r=>r['課後作業']), quiz = l.find(r=>r['下週小考']);
       const age = last ? diff(T, last['上課日期']) : null;
-      return `<section class="card"><div class="card-h"><h2 class="tap" data-ls="${x}">${x} <span class="muted small" style="font-family:var(--sans);font-weight:400">${WK[i]}</span>${x===todaySub?' <span class="tag">今天</span>':''}</h2>
+      return `<section class="card"><div class="card-h"><h2 class="tap" data-ls="${x}">${x} <span class="muted small" style="font-family:var(--sans);font-weight:400">${wkOf(x)}</span>${todaySub.includes(x)?' <span class="tag">今天</span>':''}</h2>
         <span class="sub">${l.length?'第 '+l.length+' 堂':''}${age!==null&&age>7?' <span class="tag red">'+age+' 天未更新</span>':''}</span></div>
         ${last ? `<div class="tap" data-ls="${x}">${fld({'上到':String(last['上課內容']).split('\n')[0]+'（'+nice(last['上課日期'])+'）'},'上到')}${hw?fld({'作業':hw['課後作業']+(hw!==last?'（'+nice(hw['上課日期'])+'）':'')},'作業'):''}${quiz?fld({'小考':quiz['下週小考']+'（'+nice(quiz['上課日期'])+' 公布）'},'小考'):''}</div>`
           : '<div class="empty">還沒有紀錄</div>'}
@@ -7037,7 +7101,7 @@ function openForm(name, id, preset, after){
   const kidHtml = isTask && rec && !rec['父ID'] ? kidsBox(name, rec.ID) : '';
   openSheet(`<h2>${rec?'編輯':'新增'}${sc.name}</h2>${parLink}${bkBtn}${kidHtml}<form id="form" novalidate data-name="${name}" data-id="${esc(rec?rec[key]:'')}">${fields}
     <div class="actions">${rec?'<button type="button" class="del" data-act="delete">刪除</button>':''}<button class="save" type="submit">儲存</button></div></form>`);
-  fillCats(); fillSubj(); applyVis();
+  fillCats(); fillSubj(); applyVis(); wkFormDate();
   const first = $('#form input:not([readonly])'); if (first && !rec && first.type!=='date') setTimeout(()=>first.focus(), 260);
 }
 function visWrap(f, html){
@@ -7141,7 +7205,7 @@ document.addEventListener('click', e => {
   const d = el.dataset;
   if (el.matches('.chips button') && el.dataset.act && !el.parentNode.dataset.chips) { /* 有自己動作的標籤按鈕（例如加衣服的分類），交給下面的動作處理 */ }
   else if (el.matches('.chips button') && el.parentNode.dataset.multi) { el.classList.toggle('on'); return; }
-  else if (el.matches('.chips button')) { el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); if (el.parentNode.dataset.chips==='收支') fillCats(); if (el.parentNode.dataset.chips==='班級') fillSubj(); if (el.parentNode.dataset.acct) { const i=el.closest('.f').querySelector('input'); if(i) i.value=''; } applyVis(); return; }
+  else if (el.matches('.chips button')) { el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); if (el.parentNode.dataset.chips==='收支') fillCats(); if (el.parentNode.dataset.chips==='班級') fillSubj(); if (/^(班級|科目)$/.test(el.parentNode.dataset.chips)) wkFormDate(); if (el.parentNode.dataset.acct) { const i=el.closest('.f').querySelector('input'); if(i) i.value=''; } applyVis(); return; }
   if (d.tab) { st.tab=d.tab; st.more=null; render(); scrollTo(0,0); return; }
   if (d.go) { st.tab=d.go; if (d.seg) st.wseg=d.seg; render(); scrollTo(0,0); return; }
   if (d.calm) { const m=(st.calMonth||TODAY().slice(0,7)).split('-').map(Number); const dt=new Date(m[0], m[1]-1+Number(d.calm), 1); st.calMonth=dt.getFullYear()+'-'+pad(dt.getMonth()+1); st.calDay=null; render(); return; }
@@ -7373,6 +7437,9 @@ document.addEventListener('click', e => {
       if (day && day !== TODAY() && day !== addDays(TODAY(),1)) toast('提醒：iPhone 鬧鐘只能設時間，會在接下來的 '+tm.slice(0,5)+' 響', 2600);
       const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
       runAlarm(tm, title); }
+    else if (d.act==='lwedit') lessonWeekSheet();
+    else if (d.act==='lwsave') { const rows = [1,2,3,4,5,6,0].map(w => ({ID:'KC' + (w||7), '類型':'課程', '星期':'日一二三四五六'[w], '名稱':[...document.querySelectorAll('#lwForm [data-chips="lw' + w + '"] .on')].map(b => b.dataset.v.replace('|',' ')).join('、')}));
+      closeSheet(); run('saveRows', ['班表', rows]); toast('課表已更新 ✓', 1400); }
     else if (d.act==='lsnew') { if (id) openForm('上課紀錄', id); else openForm('上課紀錄', null, d.cls ? {'班級': d.cls, '科目': d.cls==='國三班' ? d.subj : '社會', '上課日期': TODAY()} : {'上課日期': TODAY()}); }
     else if (d.act==='ideaadd') { const i = $('#ideaIn'), v = (i && i.value || '').trim(); if (!v) { toast('先寫下你的想法', 1400); return; } run('saveRow', ['靈感', {'想法': v, '狀態': '停車中', '停車日': TODAY()}], `停好了，${IDEA_COOL} 天後再看看還想不想做`); i.value = ''; }
     else if (d.act==='ideastart') { if (ideaActive().length >= IDEA_MAX) { toast(`一次最多 ${IDEA_MAX} 件，先完成或放下一件`, 2000); return; } ideaStartSheet(id); }
@@ -7690,12 +7757,16 @@ document.addEventListener('submit', e => {
   const extra = {}; Object.keys(o).forEach(k => { if (k.startsWith('__')) { extra[k] = o[k]; delete o[k]; } });
   if (e.target.dataset.name==='待辦行程' && o['分類']==='旅遊') { taskToTrip(o, cb); return; }
   if (e.target.dataset.name==='待辦行程' && /班級事務|行政庶務/.test(extra.__towork||'')) { taskToWork(o, extra.__towork, cb); return; }
+  const isLesson = e.target.dataset.name==='上課紀錄', oldLesson = isLesson && o.ID ? Object.assign({}, (D['上課紀錄']||[]).find(x=>x.ID===o.ID)) : null;
+  if (isLesson && !o.ID) o.ID = newId();
   run('saveRow',[tblOf(e.target.dataset.name), o]).then(()=>{ if (cb) cb(); });
+  if (isLesson && o['班級']==='國三班' && extra['__週表']) wkSync(o, oldLesson, extra['__週表日']);
   if (e.target.dataset.name==='美甲' && !e.target.dataset.id) nailExpense(Object.assign({}, o, extra));
   if (e.target.dataset.name==='追星紀錄' && !e.target.dataset.id) quickExpense(extra, o['票價'], '票券 · '+(o['活動名稱']||''), /娛樂|演出|追星|休閒/);
 });
 document.addEventListener('keydown', e => { if ((e.target.id==='laterNew' || e.target.id==='pjNew') && e.key==='Enter' && !e.isComposing) { e.preventDefault(); const b=document.querySelector(e.target.id==='laterNew'?'[data-act="later-add"]':'[data-act="padd"]'); if (b) b.click(); } if (e.target.id==='tcNew' && e.key==='Enter') { e.preventDefault(); const b=document.querySelector('[data-tcadd]'); if (b) b.click(); } if (e.target.id==='placeQ' && e.key==='Enter') { e.preventDefault(); const b=document.querySelector('[data-placesearch]'); if (b) b.click(); } });
-document.addEventListener('change', e => { if (e.target.closest('#form') && e.target.tagName==='SELECT') applyVis(); });
+document.addEventListener('change', e => { if (e.target.closest('#form') && e.target.tagName==='SELECT') applyVis();
+  if (e.target.closest('#form') && e.target.name==='__週表日') e.target.dataset.own = '1'; else if (e.target.closest('#form') && e.target.name==='上課日期') wkFormDate(); });
 document.addEventListener('input', e => {
   if (e.target.closest('#form') && (e.target.name==='外幣金額' || e.target.name==='匯率')) fxCalc();
   if (e.target.id==='sq') { SEARCH_Q = e.target.value; clearTimeout(window.__sqT); window.__sqT = setTimeout(()=>doSearch(SEARCH_Q), 120); }
