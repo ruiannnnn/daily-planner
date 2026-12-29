@@ -102,6 +102,8 @@ section.card.dw-card{padding:0;overflow:hidden;container-type:inline-size}
 .dw-c.today{background:rgba(246,220,220,.25)}
 .dw-i{padding:2px 0;word-break:break-word}
 .dw-i+.dw-i{border-top:1px dashed var(--line);margin-top:3px;padding-top:4px}
+.cls-warn{border:var(--inkm);border-radius:14px;background:#FFF3C4;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.6}
+.dw-i.cls{border-left:3px solid var(--aqua);padding-left:6px}.cls-dot{display:inline-block;width:3px;height:12px;background:var(--aqua);margin-right:6px;vertical-align:-1px}
 .dw-plus{display:block;text-align:center;color:var(--muted);opacity:.35;padding-top:14px}
 .dw-link{font-size:11.5px;color:var(--muted)}
 .seg button{border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:13.5px;white-space:nowrap;background:var(--card)}
@@ -2184,7 +2186,7 @@ function renderKeep(){ if ($('#sheet').classList.contains('show') || $('#editor'
 function syncDot(){ const b=document.querySelector('.refresh'); if (b) b.classList.toggle('syncing', PENDING.length>0); }
 /* 本機快取：iPhone 主畫面版的網站在框架裡，自己的儲存空間常被清掉，所以另外存一份在外殼頁面 */
 let cacheTimer = null;
-function cache(){ if(!GAS && !OFFLINE) return; clearTimeout(cacheTimer); cacheTimer = setTimeout(() => { let j = ''; try { j = JSON.stringify(D); } catch(e) { return; }
+function cache(){ if(!GAS && !OFFLINE) return; if (CLS && D) D._cls = CLS; clearTimeout(cacheTimer); cacheTimer = setTimeout(() => { let j = ''; try { j = JSON.stringify(D); } catch(e) { return; }
   try{ localStorage.setItem('lifeapp', j); }catch(e){}
   try{ if (window.top !== window) window.top.postMessage({dp:'save', data:j}, '*'); }catch(e){} }, 800); }
 function cacheFromShell(){ return new Promise(res => { if (window.top === window) return res(null); let done = false;
@@ -4139,6 +4141,7 @@ function vWork(){
   if (seg==='授課進度') return head + vLessons();
   if (seg==='班級事務') {
     const sub = `<div class="seg">${['待辦事項','考試與作業','重要日期','出缺勤'].map(x=>`<button class="${st.cview===x?'on':''}" data-cview="${x}">${x}</button>`).join('')}</div>`;
+    if (st.cview==='考試與作業') clsFetch();
     if (st.cview==='考試與作業') return head + sub + vDiary();
     if (st.cview==='重要日期') return head + sub + vImportant();
     if (st.cview==='出缺勤') return head + sub + vAttend();
@@ -4157,11 +4160,108 @@ function workList(cat){
       || `<section class="card"><div class="empty">${cat}都處理完了。</div></section>`)
     + (done.length?`<details><summary class="group-h" style="cursor:pointer;list-style:none">已完成（最近 ${done.length} 筆）▾</summary><section class="card">${done.map(t=>taskRow(t,true,'工作事項')).join('')}</section></details>`:'');
 }
+/* ---------- 班級進度表（另一份 Google 試算表）：兩邊都能改 ----------
+   後端 getClassSheet 回傳整個分頁的文字，在這裡拆成一筆一筆；連結只存在後端。
+   修改時一次改一整格（setClassCell），後端先確認那格還是網站看到的內容才寫入，被別人改過就不寫 */
+let CLS = null, CLS_AT = 0, CLS_BUSY = false;
+const clsNow = () => CLS || (D && D._cls) || null;
+function clsFetch(force){
+  if (OFFLINE || CLS_BUSY || (!force && Date.now() - CLS_AT < 60000)) return;
+  CLS_BUSY = true; CLS_AT = Date.now();
+  call('getClassSheet').then(x => clsSet(x)).catch(() => {}).then(() => { CLS_BUSY = false; });   /* Code.gs 還沒更新時安靜略過 */
+}
+function clsSet(x){
+  if (!x) return; const old = clsNow();
+  if (x.err && old && old.rows) x = Object.assign({}, old, {err:x.err});
+  const same = old && JSON.stringify([old.rows, old.err, old.tab, old.canEdit]) === JSON.stringify([x.rows, x.err, x.tab, x.canEdit]);
+  CLS = Object.assign({}, x, {at: x.err ? (old||{}).at : Date.now()}); if (D) D._cls = CLS; cache();
+  if (!same && st.tab==='work') renderKeep();
+}
+/* 一格裡的多個項目：「1.」「2.」或「1630-1700」開頭算新的一項，其他行接在上一項後面 */
+function clsSplit(t){
+  const out = [];
+  String(t||'').split(/\r?\n/).map(x => x.trim()).filter(Boolean).forEach(x => {
+    if (!out.length || /^\d{1,2}\.(?!\d)/.test(x) || /^\d{4}-/.test(x)) out.push(x.replace(/^\d{1,2}\.(?!\d)\s*/, '')); else out[out.length-1] += '\n' + x; });
+  return out.filter(x => x && !/^x$/i.test(x));
+}
+let CLS_MEMO = null;
+function clsRows(){
+  const c = clsNow(); if (!c || !c.rows) return [];
+  if (CLS_MEMO && CLS_MEMO.src === c.rows && CLS_MEMO.day === TODAY()) return CLS_MEMO.out;
+  const T = TODAY(), out = [], cells = {}; let days = [], hr = -1;
+  const dateOf2 = t => { const m = String(t||'').trim().match(/^(\d{1,2})\/(\d{1,2})\s*(?:[(（].[)）])?\s*([\s\S]*)$/); if (!m) return null;
+    const y = +T.slice(0,4), md = '-' + m[1].padStart(2,'0') + '-' + m[2].padStart(2,'0');   /* 沒寫年份：取離今天最近的那年 */
+    const d = [y-1, y, y+1].map(v => v + md).sort((a,b) => Math.abs(diff(a,T)) - Math.abs(diff(b,T)))[0];
+    return {d, note: m[3].replace(/\s+/g,' ').trim()}; };
+  c.rows.forEach((row, ri) => {
+    const k = String(row[0]||'').replace(/\s/g,'');
+    if (k === '日期') { hr = ri; days = row.map((x,i) => i ? dateOf2(x) : null); days.forEach((x,i) => { if (!x) return; cells[x.d + '|小標'] = {r:ri, c:i, h:ri}; if (x.note) out.push({'日期':x.d, '類型':'小標', '內容':x.note, _k:'小標'}); }); return; }
+    const type = {'課前考':'考試', '考試':'考試', '作業':'作業', '每日數':'每日數'}[k]; if (!type) return;
+    row.forEach((x,i) => { if (!i || !days[i]) return; cells[days[i].d + '|' + type] = {r:ri, c:i, h:hr};
+      clsSplit(x).forEach(t => out.push({'日期':days[i].d, '類型': /^\D{0,4}(連假|放假|颱風假|休)$/.test(t) ? '小標' : type, '內容':t, _k:type})); });
+  });
+  out.forEach((x,i) => { x.ID = 'cls' + i; x._src = 1; });
+  CLS_MEMO = {src:c.rows, day:T, out, cells}; return out;
+}
+const diaryAll = () => (D['班級日誌']||[]).concat(clsRows());
+const dTap = r => r._src ? `data-act="clsview" data-id="${esc(r.ID)}"` : `data-edit="班級日誌" data-id="${esc(r.ID)}"`;
+/* 這一天的這一列在進度表的哪一格；進度表沒有這天、或還沒連上就回傳 null（改用網站自己的表單） */
+function clsCell(day, type){
+  clsRows(); const c = clsNow(), x = CLS_MEMO && c && c.rows && CLS_MEMO.src === c.rows ? CLS_MEMO.cells[day + '|' + type] : null;
+  if (!x || !c.canEdit) return null;
+  return Object.assign({day, type, raw:String(c.rows[x.r][x.c]||''), head:String(c.rows[x.h][x.c]||''), label:String(c.rows[x.r][0]||'')}, x);
+}
+const clsHead = t => { const m = String(t).match(/^(\s*\d{1,2}\/\d{1,2}\s*(?:[(（].[)）])?)(\s*)([\s\S]*)$/); return m ? {pre:m[1], gap:m[2], note:m[3].trim()} : {pre:t, gap:'', note:''}; };
+let CLS_ED = null;
+function clsEdit(day, type, mine){
+  const x = clsCell(day, type), c = clsNow(); if (!x) return false; CLS_ED = x;
+  const v0 = type==='小標' ? clsHead(x.raw).note : x.raw.replace(/\r\n?/g,'\n').trim();
+  openSheet(`<h2>${esc(niceW(day))} ${esc(type)}</h2><div class="small muted" style="margin:-4px 0 10px;line-height:1.6">${type==='小標' ? '日期旁邊的字，例如：三段、考前加課' : '這一格的全部內容，一行一項'}。儲存後會寫進進度表「${esc(c.tab||'')}」</div>
+    ${mine != null ? `<div class="cls-warn"><b>進度表剛剛被改過，還沒有存</b><br>現在的內容：<div style="white-space:pre-wrap">${esc(v0) || '（空白）'}</div>下面是你剛打的，確認後再按一次儲存</div>` : ''}
+    <div class="f">${type==='小標' ? `<input id="clsText" value="${esc(mine != null ? mine : v0)}" placeholder="可空白">` : `<textarea id="clsText" style="min-height:150px" placeholder="例如：&#10;1.歷(B5)填L6&#10;2.國週考">${esc(mine != null ? mine : v0)}</textarea>`}</div>
+    <div class="actions"><button type="button" class="save" data-act="clscell">儲存</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px">${type==='每日數' ? '' : `<button type="button" class="btn" data-act="clsown" data-day="${day}" data-ty="${esc(type)}">只加在網站（可放考卷連結）</button>`}<a class="btn" href="${esc(c.url||'')}" target="_blank" rel="noopener">打開進度表 ↗</a></div>`);
+  return true;
+}
+function clsSaveCell(btn){
+  const x = CLS_ED, el = $('#clsText'); if (!x || !el || btn.disabled) return;
+  const mine = el.value.trim(), h = clsHead(x.raw), old = x.type==='小標' ? h.note : x.raw.replace(/\r\n?/g,'\n').trim();
+  if (mine === old) { closeSheet(); return; }
+  const text = x.type==='小標' ? h.pre + (mine ? (h.note ? h.gap : ' ') + mine : '') : mine;
+  btn.disabled = true; btn.textContent = '寫入進度表中…';
+  const back = m => { btn.disabled = false; btn.textContent = '儲存'; toast(m, 3500); };
+  if (OFFLINE || !navigator.onLine) return back('沒有網路，進度表要連線才能改');
+  call('setClassCell', {url:clsNow().url, row:x.r, col:x.c, headRow:x.h, head:x.head, label:x.label, old:x.raw, text}).then(res => {
+    const open = CLS_ED === x && $('#clsText') === el && $('#sheet').classList.contains('show');
+    clsSet(res);
+    if (res.err) return back('沒有存成功：' + res.err);
+    if (res.conflict) { if (!open || !clsEdit(x.day, x.type, mine)) { closeSheet(); toast('進度表的格子剛被移動或改過，這次沒有存，請再改一次', 4000); } return; }
+    if (open) closeSheet(); render(); toast('已寫進進度表 ✓', 1600);
+  }).catch(e => back('沒有存成功：' + String(e.message||e).replace(/^Error:\s*/,'').slice(0,60)));
+}
+function clsView(id){
+  const r = clsRows().find(x => x.ID === id), c = clsNow(); if (!r) return;
+  if (clsEdit(r['日期'], r._k)) return;
+  openSheet(`<h2>${esc(niceW(r['日期']))} ${esc(r['類型'])}</h2><div style="white-space:pre-wrap;line-height:1.7">${esc(r['內容'])}</div>
+    <div class="small muted" style="margin-top:10px">來自進度表「${esc(c.tab||'')}」，目前沒有編輯權限，要到進度表修改</div>
+    <div class="actions"><a class="save" style="flex:1;text-align:center;padding:12px;border-radius:14px;font-weight:500;text-decoration:none" href="${esc(c.url||'')}" target="_blank" rel="noopener">打開進度表 ↗</a></div>`);
+}
+function clsBar(){
+  const c = clsNow(); if (!c) return '';
+  const hm = c.at ? new Date(c.at).toTimeString().slice(0,5) : '';
+  return `<div class="small muted" style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px"><span>${c.err ? '進度表讀不到：' + esc(c.err) : '<i class="cls-dot"></i>來自進度表「' + esc(c.tab||'') + '」' + (hm ? ' · ' + hm + ' 更新' : '')}</span><button type="button" class="btn" data-act="clsset">換分頁</button></div>`;
+}
+function clsSetSheet(){
+  const c = clsNow() || {};
+  openSheet(`<h2>同步的進度表</h2><div class="small muted" style="margin:-4px 0 10px;line-height:1.6">換到新的分頁時（例如下一次段考），在進度表點那個分頁，再把整段網址貼到這裡</div>
+    <div class="f"><label>進度表網址</label><input id="clsUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(c.url||'')}" placeholder="https:\/\/docs.google.com/spreadsheets/…"></div>
+    <div class="actions"><button type="button" class="save" data-act="clssave">儲存</button></div>`);
+}
 function diaryRow(r, showDate){
   const c = DIARY_COLOR[r['類型']] || DIARY_COLOR['其他'];
   const first = String(r['內容']||'').split('\n')[0];
   return `<div class="row"><span class="ev-bar" style="background:${c}"></span>
-    <div class="main tap" data-edit="班級日誌" data-id="${esc(r.ID)}"><div class="t">${r['科目']?`<span style="color:${c}">${esc(r['科目'])}</span> `:''}${esc(first)}</div>
+    <div class="main tap" ${dTap(r)}><div class="t">${r['科目']?`<span style="color:${c}">${esc(r['科目'])}</span> `:''}${esc(first)}</div>
     <div class="m">${esc([showDate?niceW(r['日期']):'', r['類型'], r['備註']].filter(Boolean).join(' · '))}</div></div>
     ${r['考卷連結']?`<a class="btn" href="${esc(r['考卷連結'])}" target="_blank" rel="noopener">考卷 ↗</a>`:''}</div>`;
 }
@@ -4170,7 +4270,7 @@ function vDiary(){
   const sel = st.cDay && st.cDay.slice(0,7)===m ? st.cDay : (T.slice(0,7)===m ? T : m+'-01');
   if ((st.dview || '週表') === '週表') return vDiaryWeek();
   if (st.dview === '學期') return vDiaryTerm();
-  const rows = (D['班級日誌']||[]).filter(r => r['類型'] !== '小標'), by = {};
+  const rows = diaryAll().filter(r => r['類型'] !== '小標' && r['類型'] !== '每日數'), by = {};
   rows.forEach(r => (by[r['日期']] = by[r['日期']] || []).push(r));
   const day = (by[sel]||[]).sort((a,b)=>(a['類型']>b['類型']?1:-1));
   const soon = rows.filter(r=>r['類型']==='考試' && r['日期']>T && r['日期']<=addDays(T,7)).sort((a,b)=>a['日期']>b['日期']?1:-1);
@@ -4190,28 +4290,28 @@ const DLAB_COLOR = '#B5523B';
 function dviewSeg(){ const v = st.dview || '週表'; return `<div class="seg" style="padding:0;margin:0">${['週表','月曆','學期'].map(x=>`<button class="${v===x?'on':''}" data-act="dview" data-v="${x}">${x}</button>`).join('')}</div>`; }
 function vDiaryWeek(){
   const T = TODAY(), ws = st.dWeek || weekStart(T), days = [...Array(7)].map((_,i)=>addDays(ws,i));
-  const all = D['班級日誌']||[], on = d => all.filter(r => r['日期']===d);
-  const lab = d => on(d).find(r => r['類型']==='小標');
+  const all = diaryAll(), on = d => all.filter(r => r['日期']===d);
+  const lab = d => on(d).filter(r => r['類型']==='小標');
   const W = '日一二三四五六';
   const md = d => (+d.slice(5,7)) + '/' + (+d.slice(8,10)) + '(' + W[toD(d).getDay()] + ')';
-  const cell = (d, ty) => { const l = on(d).filter(r => ty==='考試' ? r['類型']==='考試' : ty==='作業' ? r['類型']==='作業' : r['類型']==='其他');
-    return `<div class="dw-c${d===T?' today':''}" data-act="dwadd" data-day="${d}" data-ty="${ty}">${l.map(r => `<div class="dw-i tap" data-edit="班級日誌" data-id="${esc(r.ID)}">${r['科目']?`<b style="color:${DIARY_COLOR[r['類型']]||DIARY_COLOR['其他']}">${esc(r['科目'])}</b> `:''}${esc(r['內容']).replace(/\n/g,'<br>')}${r['考卷連結']?` <a href="${esc(r['考卷連結'])}" target="_blank" rel="noopener" class="dw-link">考卷↗</a>`:''}</div>`).join('') || '<span class="dw-plus">＋</span>'}</div>`; };
-  const ROWS = [['考試','考試'],['作業','作業'],['其他','其他']].filter(([k]) => k!=='其他' || days.some(d => on(d).some(r => r['類型']==='其他')));
+  const cell = (d, ty) => { const l = on(d).filter(r => r['類型']===ty);
+    return `<div class="dw-c${d===T?' today':''}" ${ty==='每日數' && !clsCell(d, ty) ? '' : `data-act="dwadd" data-day="${d}" data-ty="${ty}"`}>${l.map(r => `<div class="dw-i tap${r._src?' cls':''}" ${dTap(r)}>${r['科目']?`<b style="color:${DIARY_COLOR[r['類型']]||DIARY_COLOR['其他']}">${esc(r['科目'])}</b> `:''}${esc(r['內容']).replace(/\n/g,'<br>')}${r['考卷連結']?` <a href="${esc(r['考卷連結'])}" target="_blank" rel="noopener" class="dw-link">考卷↗</a>`:''}</div>`).join('') || (ty==='每日數' && !clsCell(d, ty) ? '' : '<span class="dw-plus">＋</span>')}</div>`; };
+  const ROWS = [['考試','考試'],['作業','作業'],['其他','其他'],['每日數','每日數']].filter(([k]) => k==='考試' || k==='作業' || days.some(d => (k==='每日數' && clsCell(d, k)) || on(d).some(r => r['類型']===k)));
   const end = addDays(ws, 6);
   return `<div class="card-h" style="padding:0 4px"><h2>國三 考試與作業</h2>${dviewSeg()}</div>
   <div class="card-h" style="padding:0 4px"><button class="btn" data-act="dwk" data-v="0" style="${ws===weekStart(T)?'visibility:hidden':''}">回本週</button><div class="month-nav"><button data-act="dwk" data-v="-1">‹</button><span style="min-width:110px;text-align:center;font-family:var(--serif);font-weight:700">${md(ws).replace(/\(.\)/,'')} – ${md(end).replace(/\(.\)/,'')}</span><button data-act="dwk" data-v="1">›</button></div></div>
   <section class="card dw-card"><div class="dw" id="dwScroll"><div class="dw-g" style="grid-template-columns:44px repeat(7, var(--dwc))">
-    <div class="dw-h dw-k">日期</div>${days.map(d => { const l = lab(d); return `<div class="dw-h${d===T?' today':''}" data-act="dwlab" data-day="${d}"><div>${md(d)}</div>${l ? `<div class="dw-lab tap" data-edit="班級日誌" data-id="${esc(l.ID)}">${esc(l['內容'])}</div>` : '<div class="dw-lab dw-lab0">＋小標</div>'}</div>`; }).join('')}
+    <div class="dw-h dw-k">日期</div>${days.map(d => { const l = lab(d); return `<div class="dw-h${d===T?' today':''}" data-act="dwlab" data-day="${d}"><div>${md(d)}</div>${l.length ? l.map(x => `<div class="dw-lab tap" ${dTap(x)}>${esc(x['內容'])}</div>`).join('') : '<div class="dw-lab dw-lab0">＋小標</div>'}</div>`; }).join('')}
     ${ROWS.map(([k, ty]) => `<div class="dw-k">${k}</div>${days.map(d => cell(d, ty)).join('')}`).join('')}
   </div></div></section>
-  <div class="small muted" style="text-align:center;margin-top:-4px">左右滑看整週 · 點空格新增 · 點日期下方加小標（例如 二模、0930-1700）</div>`;
+  ${clsBar()}<div class="small muted" style="text-align:center;margin-top:-4px">左右滑看整週 · 點空格新增 · 點日期下方加小標（例如 二模、0930-1700）</div>`;
 }
 /* 考試與作業：學期規劃（一週一列，倒數到會考）
    會考日：「小標」內容有「會考」的那天；沒有就先用預估日 */
 const TERM_EXAM_GUESS = '2027-05-15';   // 116 年會考第一天
-const TERM_MILE = { test: t => { t = String(t||'').trim(); return t.length <= 8 && /會考|模|段考|複習考/.test(t) && !/訂正|檢討|準備|衝刺|補強|講解|發/.test(t); } };
+const TERM_MILE = { test: t => { t = String(t||'').trim(); return t.length <= 8 && /會考|模|段考|[一二三]段|複習考/.test(t) && !/訂正|檢討|準備|衝刺|補強|講解|發/.test(t); } };
 function vDiaryTerm(){
-  const T = TODAY(), all = D['班級日誌']||[], labs = all.filter(r => r['類型']==='小標');
+  const T = TODAY(), all = diaryAll(), labs = all.filter(r => r['類型']==='小標');
   const ex = labs.filter(r => /會考/.test(r['內容']) && r['日期'] >= T).sort((a,b) => a['日期'] > b['日期'] ? 1 : -1)[0];
   const examDay = ex ? ex['日期'] : TERM_EXAM_GUESS, guess = false;   // 116 年會考 5/15–16（已確認）
   const left = diff(examDay, T), wsT = weekStart(T), wsE = weekStart(examDay);
@@ -7414,7 +7514,7 @@ document.addEventListener('click', e => {
     else if (d.act==='unit'){ const u=(D['授課進度']||[]).find(x=>x.ID===id); const on=!isOn(u['完成']); el.classList.toggle('on',on); run('saveRow',['授課進度',{ID:id,'完成':on,'實際日期':on?TODAY():''}], on?'單元完成！':'改回未完成…'); }
     else if (d.act==='qty' && lotsOf(id).length){ if (Number(d.delta) > 0) lotAddSheet(id); else { const ls = lotsOf(id).filter(lotLive); const l = ls.find(x=>x['狀態']==='使用中') || ls[0]; if (!l) return toast('已經沒有庫存了', 1400); if (oneShot(id)) lotUse(l.ID); else lotFinish(l.ID); } }
     else if (d.act==='qty'){ const r=(D['收納']||[]).find(x=>x.ID===id); const n=Math.max(0, num(r['數量'])+Number(d.delta)); if (n===num(r['數量'])) return; run('adjustQty',[id, Number(d.delta)], '數量 '+n); }
-    else if (d.act==='refresh') refreshData(true);
+    else if (d.act==='refresh') { refreshData(true); if (st.tab==='work') clsFetch(true); }
     else if (d.act==='wtab') { st.wd=d.v; render(); }
     else if (d.act==='wcat') { st.wcat=d.v; st.wcol='全部'; render(); }
     else if (d.act==='wcol') { st.wcol=d.v; render(); }
@@ -7568,6 +7668,12 @@ document.addEventListener('click', e => {
       if (day && day !== TODAY() && day !== addDays(TODAY(),1)) toast('提醒：iPhone 鬧鐘只能設時間，會在接下來的 '+tm.slice(0,5)+' 響', 2600);
       const hid = fm.querySelector('[name="鬧鐘"]'); if (hid) hid.value = '已設';
       runAlarm(tm, title); }
+    else if (d.act==='clsview') clsView(id);
+    else if (d.act==='clscell') clsSaveCell(el);
+    else if (d.act==='clsown') openForm('班級日誌', null, {'日期': d.day, '類型': d.ty});
+    else if (d.act==='clsset') clsSetSheet();
+    else if (d.act==='clssave') { const u = $('#clsUrl').value.trim(); if (!u) return toast('請貼上進度表網址', 1500); toast('讀取進度表中…');
+      call('setClassSheet', u).then(x => { closeSheet(); CLS = null; D._cls = null; clsSet(x); toast(x.err ? '讀不到：' + x.err : '已換成「' + x.tab + '」 ✓', 2200); }).catch(e => toast('沒有換成功：' + String(e.message||e).replace(/^Error:\s*/,''), 3500)); }
     else if (d.act==='lwedit') lessonWeekSheet();
     else if (d.act==='lwsave') { const rows = [1,2,3,4,5,6,0].map(w => ({ID:'KC' + (w||7), '類型':'課程', '星期':'日一二三四五六'[w], '名稱':[...document.querySelectorAll('#lwForm [data-chips="lw' + w + '"] .on')].map(b => b.dataset.v.replace('|',' ')).join('、')}));
       closeSheet(); run('saveRows', ['班表', rows]); toast('課表已更新 ✓', 1400); }
@@ -7585,8 +7691,8 @@ document.addEventListener('click', e => {
     else if (d.act==='termpast') { st.termPast = !st.termPast; render(); }
     else if (d.act==='dview') { st.dview = d.v; render(); }
     else if (d.act==='dwk') { const T = TODAY(); st.dWeek = d.v==='0' ? weekStart(T) : addDays(st.dWeek || weekStart(T), 7*Number(d.v)); render(); }
-    else if (d.act==='dwadd') { openForm('班級日誌', null, {'日期': d.day, '類型': d.ty}); }
-    else if (d.act==='dwlab') { openForm('班級日誌', null, {'日期': d.day, '類型': '小標'}); }
+    else if (d.act==='dwadd') { if (clsEdit(d.day, d.ty)) return; openForm('班級日誌', null, {'日期': d.day, '類型': d.ty}); }
+    else if (d.act==='dwlab') { if (clsEdit(d.day, '小標')) return; openForm('班級日誌', null, {'日期': d.day, '類型': '小標'}); }
     else if (d.act==='alarmlater') { const fm = $('#form'), hid = fm && fm.querySelector('[name="鬧鐘"]'); if (!hid) return; const on = hid.value !== '待設'; hid.value = on ? '待設' : ''; el.classList.toggle('on', on); el.textContent = on ? '✓ 之後用手機設鬧鐘' : '⏰ 之後用手機設鬧鐘';
       if (on && !/^\d{1,2}:\d{2}/.test((fm.querySelector('[name="時間"]')||{}).value || '')) toast('記得填「開始時間」，鬧鐘才知道幾點響', 2200); }
     else if (d.act==='alarmset') { const t = (D[d.src]||[]).find(x=>x.ID===id); if (!t) return; run('saveRow', [d.src, {ID:id, '鬧鐘':'已設'}]); runAlarm(t['時間'], t['標題']); render(); }
