@@ -2411,6 +2411,44 @@ document.addEventListener('keydown', e => { const el = e.target; if (!el || el.t
 }, true);
 document.addEventListener('focusin', e => { if (e.target && e.target.type==='date' && Date.now()-DK.t > 2500) DK.buf=''; });
 document.addEventListener('focusout', e => { if (e.target && e.target.type==='date') DK.t = 0; });
+/* 時間欄位：注音輸入法開著時瀏覽器收不到數字，由這裡接手（英文輸入時維持瀏覽器原本的打法）
+   1630、930 → 整個時間（24 小時制）；只打一兩碼 → 改游標所在的「時」或「分」；A／P → 上午／下午 */
+const TK = {el:null, buf:'', t:0, seg:'hour', base:''};
+const tkParts = v => { const [h, m] = (v||'16:59').split(':').map(Number); return new Intl.DateTimeFormat(undefined, {hour:'2-digit', minute:'2-digit'}).formatToParts(new Date(2026, 0, 1, h, m)); };
+const TK_SEG = ['dayPeriod','hour','minute'];
+function tkHit(el, x){   // 點在哪一格：量文字寬度，取中心最近的那一格
+  const cs = getComputedStyle(el), g = document.createElement('canvas').getContext('2d'); g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  let w = el.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), best = 'hour', bd = 1e9;
+  tkParts(el.value).forEach(p => { const pw = g.measureText(p.value).width, d = Math.abs(x - w - pw/2); w += pw; if (TK_SEG.includes(p.type) && d < bd) { bd = d; best = p.type; } });
+  return best;
+}
+function tkSet(el, h, m){
+  const v = String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0'); if (el.value === v) return;
+  el.value = v; el.dispatchEvent(new Event('input', {bubbles:true})); el.dispatchEvent(new Event('change', {bubbles:true}));
+}
+function tkApply(el, buf){
+  const b = TK.base ? TK.base.split(':').map(Number) : null, n = Number(buf);
+  if (buf.length >= 3) { const h = Number(buf.slice(0,-2)), m = Number(buf.slice(-2)); if (h < 24 && m < 60) tkSet(el, h, m); else if (buf.length === 4) { if (b) tkSet(el, b[0], b[1]); else el.value = ''; } return; }
+  if (TK.seg === 'minute') { if (b && n < 60) tkSet(el, b[0], n); return; }
+  if (n < 24) tkSet(el, b && b[0] >= 12 && n >= 1 && n < 12 ? n + 12 : n, b ? b[1] : 0);
+}
+document.addEventListener('keydown', e => { const el = e.target; if (!el || el.tagName!=='INPUT' || el.type!=='time' || el.readOnly || el.disabled || e.ctrlKey || e.metaKey || e.altKey) return;
+  const c = e.code||'';
+  if (c==='ArrowLeft' || c==='ArrowRight' || c==='Tab') { TK.buf = ''; if (c!=='Tab') { const o = tkParts(el.value).map(p=>p.type).filter(t=>TK_SEG.includes(t)); TK.seg = o[Math.max(0, Math.min(o.length-1, o.indexOf(TK.seg) + (c==='ArrowLeft' ? -1 : 1)))]; } return; }
+  if (/^(Backspace|Delete|Escape|ArrowUp|ArrowDown)$/.test(c)) { TK.buf = ''; return; }
+  if (e.keyCode !== 229 && /^[\x20-\x7e]$/.test(e.key)) { TK.buf = ''; return; }   // 英文輸入：交給瀏覽器
+  const dg = c.match(/^(?:Digit|Numpad)(\d)$/), ap = c==='KeyA' ? 0 : c==='KeyP' ? 12 : -1;
+  if (!dg && ap < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  if (ap >= 0) { TK.buf = ''; if (el.value) { const [h, m] = el.value.split(':').map(Number); tkSet(el, h % 12 + ap, m); } return; }
+  if (TK.el !== el || Date.now()-TK.t > 2500 || TK.buf.length >= 4) TK.buf = '';
+  if (!TK.buf) TK.base = el.value;
+  TK.el = el; TK.t = Date.now(); TK.buf += dg[1];
+  tkApply(el, TK.buf);
+}, true);
+document.addEventListener('pointerdown', e => { const el = e.target; if (el && el.tagName==='INPUT' && el.type==='time') { TK.el = el; TK.buf = ''; TK.seg = tkHit(el, e.clientX); } }, true);
+document.addEventListener('focusin', e => { const el = e.target; if (el && el.tagName==='INPUT' && el.type==='time' && TK.el !== el) { TK.el = el; TK.buf = ''; TK.seg = (tkParts(el.value).find(p=>TK_SEG.includes(p.type))||{}).type || 'hour'; } });
+document.addEventListener('focusout', e => { if (e.target && e.target.type==='time') { TK.el = null; TK.buf = ''; } });
 document.addEventListener('keydown', e => { if (e.target && e.target.id==='kidT' && e.key==='Enter' && !e.isComposing) { e.preventDefault(); const b = $('[data-act="kidadd"]'); if (b) kidAdd(b.dataset.src, b.dataset.id); } });
 /* 勾完最後一個步驟 → 問要不要整件事也完成 */
 function kidAfterDone(src, kid){
