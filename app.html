@@ -2006,7 +2006,8 @@ const MORE = [
   ['物品證件','物品證件','<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'],
   ['帳號清單','帳號清單','<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M14.5 8.5l2 2"/>'],
   ['紀錄區','紀錄區','<path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/>'],
-  ['預算分類','預算設定','<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 5.5"/>']
+  ['預算分類','預算設定','<circle cx="12" cy="12" r="8"/><path d="M12 4v8l5.5 5.5"/>'],
+  ['最近刪除','最近刪除','<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/><path d="M10 11v5M14 11v5"/>']
 ];
 
 /* ================= 狀態與工具 ================= */
@@ -2065,6 +2066,8 @@ const qShift = () => CAM_OK ? qPost({dp:'qshift'}) : qLocal(q => q.shift());
 let QL = [], QLOCK = Promise.resolve();
 const Q_TRY = 3;   // 自動試幾次還失敗，就列出來讓使用者自己決定
 const Q_KEEP = ['saveRow','saveRows','deleteRow','reopenTask','finishMedia','deleteProject','deleteTrip'];   // 重送一次結果也一樣的動作
+/* 打卡、打勾、改數量：新版後台認得重複的動作，才可以自動重送 */
+const qKeep = fn => Q_KEEP.includes(fn) || (num(D && D._api) >= 2 && ['completeTask','toggleCheckIn','adjustQty'].includes(fn));
 const qStuck = () => QL.filter(q => (q.it.bad||0) >= Q_TRY);
 const withQ = f => { const p = QLOCK.then(f); QLOCK = p.catch(()=>{}); return p; };
 function qAdd(fn, args, err, apply){ const it = {fn, args, t:Date.now() + Math.random()}; if (err) { it.bad = 1; it.err = err; } QL.push({it, apply}); QN = QL.length; qPush(it); offBar(); }
@@ -2139,6 +2142,10 @@ function runUndo(ops, text, again){
   ops = ops.map(([fn, args]) => { const tabs = undoTabs(fn, args), was = tabs.map(t => D[t]||[]), apply = optimistic(fn, args); apply();
     tabs.forEach((t, i) => { const k = keyOf(t); was[i].forEach((r, at) => { if ((D[t]||[]).indexOf(r) < 0) back.push({t, at, r, id:String(r[k])}); }); });
     return {fn, args, apply}; });
+  /* 一起刪的放同一批，回收桶裡只會看到一項，復原也是整批回來 */
+  const top = back.find(x => x.t === undoTabs(ops[0].fn, ops[0].args)[0] && !x.r['父ID']) || back[0];
+  const opt = {b:'D' + newId(), n: top ? cut(titleOf(top.t, top.r), 40) : ''};
+  ops.forEach(o => { if (o.fn === 'deleteRow') o.args = [o.args[0], o.args[1], opt]; else if (/^delete/.test(o.fn)) o.args = [o.args[0], opt]; });
   WGEN++; UNDO = {ops, back, again, timer:setTimeout(() => commitUndo(), UNDO_MS)};
   let b = $('#undoBar'); if (!b) { b = document.createElement('div'); b.id = 'undoBar'; b.setAttribute('role','status'); document.body.appendChild(b); }
   b.innerHTML = `<span>${esc(text)}</span><button type="button" data-act="undo">復原</button>`;
@@ -2216,7 +2223,7 @@ function optimistic(fn, args){
   if (fn==='finishMedia') return () => upLocal('觀影閱讀', {ID:a, '狀態':'已完成', '完成日':TODAY()});
   if (fn==='adjustQty') { const r=(D['收納']||[]).find(x=>x.ID===a); if (!r) return null; const target=Math.max(0, num(r['數量'])+Number(b)); return () => upLocal('收納', {ID:a, '數量':target}); }
   if (fn==='toggleCheckIn') { const day=b||TODAY(), hit=(D['打卡紀錄']||[]).find(l=>l['習慣']===a && l['日期']===day);
-    return hit ? () => { D['打卡紀錄']=(D['打卡紀錄']||[]).filter(l=>!(l['習慣']===a && l['日期']===day)); } : () => { if (!(D['打卡紀錄']||[]).some(l=>l['習慣']===a && l['日期']===day)) upLocal('打卡紀錄', {ID:'tmp-'+a+day, '日期':day, '習慣':a}); }; }
+    return (typeof args[2]==='boolean' ? !args[2] : hit) ? () => { D['打卡紀錄']=(D['打卡紀錄']||[]).filter(l=>!(l['習慣']===a && l['日期']===day)); } : () => { if (!(D['打卡紀錄']||[]).some(l=>l['習慣']===a && l['日期']===day)) upLocal('打卡紀錄', {ID:'tmp-'+a+day, '日期':day, '習慣':a}); }; }
   return null;
 }
 let QUEUE = Promise.resolve();
@@ -2275,6 +2282,9 @@ async function refreshData(manual, force){
 }
 function run(fn, args, msg, quiet){
   if (UNDO && UNDO.ops.some(o => o.args[0] === args[0] && String(o.fn === 'saveRow' ? o.args[1].ID : o.args[1]) === String(fn === 'saveRow' ? args[1].ID : args[1]))) commitUndo();
+  /* 打卡說清楚「要打卡還是取消」、改數量帶一個代號：同一個動作重送也不會算兩次 */
+  if (fn === 'toggleCheckIn') { const day = args[1] || TODAY(); args = [args[0], day, !(D['打卡紀錄']||[]).some(l => l['習慣']===args[0] && l['日期']===day)]; }
+  if (fn === 'adjustQty') args = [args[0], args[1], newId()];
   const apply = optimistic(fn, args);
   const job = apply ? { apply } : null;
   WGEN++;
@@ -2286,7 +2296,7 @@ function run(fn, args, msg, quiet){
       /* 網路斷了：改的內容留著，排進待同步，等有網路再送 */
       if (job && GAS && Q_FNS.includes(fn) && netErr(e)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args, '', job.apply); cache(); syncDot(); toast('沒有網路，先存在手機，恢復後會自動同步', 2600); return; }
       /* 伺服器出錯：打好的內容留著，過幾秒自動再試 */
-      if (job && GAS && Q_KEEP.includes(fn)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args, String(e.message||e), job.apply); cache(); syncDot(); toast('剛剛沒有存成功，內容先留著，會自動再試', 3000); setTimeout(() => flushQueue().catch(()=>{}), 4000); return; }
+      if (job && GAS && qKeep(fn)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args, String(e.message||e), job.apply); cache(); syncDot(); toast('剛剛沒有存成功，內容先留著，會自動再試', 3000); setTimeout(() => flushQueue().catch(()=>{}), 4000); return; }
       if (job) PENDING = PENDING.filter(p => p!==job);
       if (OFFLINE) { toast(String(e.message||e).replace(/^Error:\s*/,''), 2600); syncDot(); return; }
       toast('同步失敗：'+(e.message||e)+'，已重新讀取', 4000); syncDot(); return refreshData(false, true); }
@@ -2384,7 +2394,8 @@ function render(){
   RENDER_WAIT = false;
   fixTimes();
   if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
-  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場'].includes(st.more));   // 這些頁面有自己的新增按鈕
+  if (st.tab!=='more' || st.more!=='最近刪除') TRASH = null;   // 每次進回收桶都重新讀
+  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場','最近刪除'].includes(st.more));   // 這些頁面有自己的新增按鈕
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -3462,6 +3473,7 @@ function vReview(){
 
 function vMore(){
   if (st.more==='靈感停車場') return vIdeas();
+  if (st.more==='最近刪除') return vTrash();
   if (st.more==='每月回顧') return vReview();
   if (st.more==='運動') return vExercise();
   if (st.more==='鉤針') return vCrochet();
@@ -3484,6 +3496,7 @@ function vMore(){
   const T = TODAY();
   const sub = {
     '健康紀錄': (()=>{const r=(D['健康紀錄']||[]).slice().sort((a,b)=>a['日期']>b['日期']?1:-1).pop(); return r?`最近 ${num(r['體重'])||'—'} kg · 睡 ${num(r['睡眠小時'])||'—'} h`:'記錄體重與睡眠';})(),
+    '最近刪除': '刪錯的，24 小時內可以救回來',
     '訂閱帳單': '每月固定 '+money(monthlyFixed()),
     '物品證件': (()=>{const n=(D['物品證件']||[]).filter(i=>i['到期日']&&diff(i['到期日'],T)<=30).length; return n? n+' 項 30 天內到期':'證件、保固、耗材';})(),
     '紀錄區': (()=>{const a=(D['觀影閱讀']||[]).filter(i=>i['狀態']==='進行中'); const b=a.filter(i=>normRT(i['類型'])==='書籍').length; return (a.length-b)+' 部在看 · '+b+' 本在讀';})(),
@@ -3520,6 +3533,31 @@ function spark(vals){
   const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   const last=pts[pts.length-1];
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="var(--green)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="var(--green)"/></svg>`;
+}
+
+/* ---------- 最近刪除（回收桶）：資料在後台，保留 24 小時 ---------- */
+let TRASH = null;
+function loadTrash(){ const me = TRASH = {load:true}; commitUndo();
+  const show = x => { if (TRASH !== me) return; TRASH = x; if (st.tab==='more' && st.more==='最近刪除') renderKeep(); };
+  QUEUE.then(() => call('getTrash')).then(r => show(r || {list:[]})).catch(e => { const m = String(e && e.message || e).replace(/^Error:\s*/, ''); show({err: /未知的動作/.test(m) ? '要先更新 Code.gs，才能使用回收桶。' : netErr(e) ? '現在連不上，等有網路再打開看看。' : '讀取失敗：' + m}); }); }
+function vTrash(){
+  if (!TRASH) setTimeout(() => { if (!TRASH && st.more==='最近刪除') loadTrash(); }, 0);
+  const T = TRASH || {load:true}, hr = T.hours || 24;
+  const left = at => { const h = Math.floor(hr - (Date.now() - at) / 36e5); return h >= 1 ? '還剩 ' + h + ' 小時' : '不到 1 小時'; };
+  const when = at => { const t = new Date(at), d = ymd(t); return (d === TODAY() ? '今天' : d === addDays(TODAY(), -1) ? '昨天' : nice(d)) + ' ' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + ' 刪除'; };
+  const rows = (T.list||[]).map(x => `<div class="row"><div class="main"><div class="t">${esc(x.n)}</div><div class="m">${esc((MORE.find(m=>m[0]===x.t)||[])[1] || x.t)}${x.count > 1 ? ' · 共 ' + x.count + ' 筆' : ''}</div><div class="m">${when(x.at)} · ${left(x.at)}</div></div><button type="button" class="btn" data-act="trback" data-id="${esc(x.b)}">復原</button></div>`).join('');
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>最近刪除</h1>${T.list && T.list.length ? `<span class="muted small">${T.list.length} 項</span>` : ''}</div>
+    <section class="card">${rows || `<div class="empty">${T.load ? '讀取中…' : T.err ? esc(T.err) : '這裡是空的，最近沒有刪除東西。'}</div>`}</section>
+    <div class="small muted" style="text-align:center;line-height:1.6">刪除後保留 ${hr} 小時，照片也會一起回來。<br>超過時間就會真的刪掉。</div>`;
+}
+async function trashBack(b, el){
+  if (el.disabled) return; const x = ((TRASH||{}).list||[]).find(i => i.b === b); el.disabled = true; el.textContent = '復原中…';
+  try { WGEN++; await call('restoreTrash', b); WGEN++; delete D._restored;
+    /* 照片要重新讀，才會一起出現 */
+    PHOTOS = WALL = TPHOTOS = WPH = OPH = JPH = NPH = SPH = CPH = XPH = PMEDIA = NIMG = null;
+    if (TRASH && TRASH.list) TRASH.list = TRASH.list.filter(i => i.b !== b);
+    cache(); render(); toast('已復原' + (x ? '「' + cut(x.n, 12) + '」' : '') + ' ✓', 1800);
+  } catch(e) { TRASH = null; render(); toast(netErr(e) ? '現在連不上，等一下再試' : '沒有復原成功：' + String(e.message||e).replace(/^Error:\s*/, ''), 3000); }
 }
 
 function vList(name){
@@ -4087,7 +4125,7 @@ async function wkSync(o, old, day){
   WK_KIND.forEach(([x, type, k]) => {
     const t = wkText(o[k]), was = old ? wkText(old[k]) : '', row = wkRow(o.ID, x);
     if (row) {   /* 之前加在網站的那一筆：直接跟著改 */
-      if (!t) { if (was) { run('deleteRow', ['班級日誌', row.ID]); gone++; } return; }
+      if (!t) { if (was) { run('deleteRow', ['班級日誌', row.ID, {q:1}]); gone++; } return; }
       const p = {};
       if (t !== was) p['內容'] = t;
       if (day !== day0) p['日期'] = day;
@@ -7249,7 +7287,7 @@ function saveNote(final){
   if (!NOTE) return;
   clearTimeout(noteTimer);
   const title = $('#noteTitle').value.trim(), html = cleanNote($('#noteText').innerHTML), plain = noteText(html), text = plain.trim() ? html : '';
-  if (!title && !plain.trim()) { if (final && !NOTE.isNew) run('deleteRow',['筆記', NOTE.ID],'刪除空白筆記…'); return; }
+  if (!title && !plain.trim()) { if (final && !NOTE.isNew) run('deleteRow',['筆記', NOTE.ID, {q:1}],'刪除空白筆記…'); return; }
   if (noteSig() === NOTE.sig) return;
   NOTE.sig = noteSig();
   const o = { ID: NOTE.ID, '標題': title || plain.trim().split('\n')[0].slice(0,40), '內容': text, '資料夾': $('#noteFolder').value.trim() || '備忘', '釘選': NOTE.pin, '更新時間': nowStr() };
@@ -7544,7 +7582,7 @@ async function importWeiSeed(){
     for (const t of Object.keys(WEI_SEED)) D = await call('importRows', t, WEI_SEED[t], SEED_KEYS[t]);
     // 修正：2024 高雄巨蛋為「如果可以，我想和你明天再見」的安可場
     const oldK = (D['韋基巡演']||[]).find(r=>r['巡演名稱']==='2024 高雄巨蛋演唱會');
-    if (oldK) D = await call('deleteRow', '韋基巡演', oldK.ID);
+    if (oldK) D = await call('deleteRow', '韋基巡演', oldK.ID, {q:1});
     const mt = (D['韋基巡演']||[]).find(r=>r['巡演名稱']==='如果可以，我想和你明天再見');
     const fixed = WEI_SEED['韋基巡演'].find(r=>r['巡演名稱']==='如果可以，我想和你明天再見');
     if (mt && !String(mt['城市']).includes('高雄')) D = await call('saveRow', '韋基巡演', {ID: mt.ID, '城市': fixed['城市'], '備註': fixed['備註']});
@@ -7655,7 +7693,7 @@ function taskToWork(o, cls, cb){
   run('saveRow', ['工作事項', w], '存到工作頁…').then(() => { if (cb) cb(); });
   if (old) { const kids = kidsOf('待辦行程', old.ID);
     if (kids.length) run('saveRows', ['工作事項', kids.map(k => ({'標題':k['標題'], '類別':cls, '截止日':k['日期']||'', '時間':k['時間']||'', '優先度':k['優先度']||'中', '狀態':k['狀態']||'未開始', '父ID':w.ID, '備註':k['備註']||''}))]);
-    kids.forEach(k => run('deleteRow', ['待辦行程', k.ID])); run('deleteRow', ['待辦行程', old.ID]); }
+    kids.forEach(k => run('deleteRow', ['待辦行程', k.ID, {q:1}])); run('deleteRow', ['待辦行程', old.ID, {q:1}]); }
   toast((old ? '已移到' : '已存到') + '工作頁「' + cls + '」✓', 1600);
 }
 function taskToTrip(o, cb){
@@ -7664,7 +7702,7 @@ function taskToTrip(o, cb){
   const memo = [o['時間'] ? '時間：' + o['時間'] + (o['結束時間'] ? '–' + o['結束時間'] : '') : '', o['備註']].filter(Boolean).join('\n');
   const t = {ID:newId(), '名稱':o['標題'], '範圍':'國內', '目的地':o['地點']||'', '出發日':a, '回程日':z, '同行者':o['同行者']||'', '幣別':'TWD', '備註':memo};
   run('saveRow', ['旅遊', t], '存到旅遊區…').then(() => { if (cb) cb(); });
-  if (old) run('deleteRow', ['待辦行程', old.ID]);
+  if (old) run('deleteRow', ['待辦行程', old.ID, {q:1}]);
   toast('已存到旅遊區 ✈ 點月曆上的旅行可以補航班、行程', 2200);
 }
 function readForm(form){
@@ -7941,7 +7979,7 @@ document.addEventListener('click', e => {
     else if (d.act==='wnewwear') { openOutfit(null); OB.wearToday = true; toast('挑好衣服後按儲存，會一起記在今天', 2400); }
     else if (d.act==='wunday') { const T=TODAY(); const w = wears().find(x=>x['日期']===T && (d.kind==='o' ? x['穿搭ID']===id : (!x['穿搭ID'] && x['衣物']===id))) || (d.kind==='c' ? wears().find(x=>x['日期']===T && wearIds(x).includes(id)) : null); if (!w) return;
       if (d.kind==='c' && w['穿搭ID']) return toast('這件是跟著「'+((outfits().find(o=>o.ID===w['穿搭ID'])||{})['名稱']||'穿搭')+'」記的，請到那套穿搭取消', 3000);
-      run('deleteRow',['穿著紀錄', w.ID]); refreshWardSheet(d.kind, id); }
+      run('deleteRow',['穿著紀錄', w.ID, {q:1}]); refreshWardSheet(d.kind, id); }
     else if (d.act==='dsub') { st.dsub = d.v; render(); }
     else if (d.act==='wcday') wearDayView(d.v);
     else if (d.act==='wlogday') { if (d.v > TODAY()) return toast('不能記未來的日期', 1500); wearPick(d.v); }
@@ -8176,7 +8214,8 @@ document.addEventListener('click', e => {
     else if (d.act==='ppdel') { const p = shiftPeriods().find(x=>x.key===d.k); if (!p) return; ask('刪除「'+p.name+'」？','這段期間會回到固定班表。','刪除').then(ok => { if (!ok) return; runUndo(['平日','假日'].filter(k => p[k].id).map(k => ['deleteRow', ['班表', p[k].id]]), '已刪除「' + cut(p.name, 12) + '」'); }); }
     else if (d.act==='shiftday') shiftDaySheet(d.d);
     else if (d.act==='shiftoff') { const x = shiftEx(d.d); run('saveRow',['班表', Object.assign(x?{ID:x.ID}:{}, {'類型':'例外','日期':d.d,'上班':false,'開始':'','結束':'','備註':''})]); toast(nice(d.d)+' 設為放假', 1300); }
-    else if (d.act==='shiftreset') { const x = shiftEx(d.d); closeSheet(); if (x) run('deleteRow',['班表', x.ID]); }
+    else if (d.act==='trback') trashBack(d.id, el);
+    else if (d.act==='shiftreset') { const x = shiftEx(d.d); closeSheet(); if (x) run('deleteRow',['班表', x.ID, {q:1}]); }
     else if (d.act==='shiftsave') { const s0 = $('#shS').value, e0 = $('#shE').value; if (!s0 || !e0) return toast('請填上班和下班時間', 1500); const x = shiftEx(d.d);
       closeSheet(); run('saveRow',['班表', Object.assign(x?{ID:x.ID}:{}, {'類型':'例外','日期':d.d,'上班':true,'開始':s0,'結束':e0,'備註':$('#shN').value.trim()})]); }
     else if (d.act==='shiftsetsave') { const R = shiftRules(), from = $('#shFrom').value || TODAY();
@@ -8574,13 +8613,17 @@ const Local = (() => {
   let seq = 100;
   function upsert(name,o){ const k=KEY[name]||'ID'; db[name]=db[name]||[]; const r=db[name].find(x=>String(x[k])===String(o[k])); if(r) Object.assign(r,o); else { if(k==='ID'&&!o.ID) o.ID='N'+(seq++); db[name].push(Object.assign({},o)); } }
   const get = (name,id) => db[name].find(x=>String(x[KEY[name]||'ID'])===String(id));
+  const trash = [], bin = (o, l) => { if (!o || o.q) return; const rows = l.flatMap(([n,k,id]) => (db[n]||[]).filter(x=>String(x[k])===String(id)).map(x=>[n,Object.assign({},x)])); if (!rows.length) return;
+    const t = trash.find(x=>x.b===o.b); if (t) t.rows.push(...rows); else trash.push({b:o.b, at:Date.now(), n:o.n, rows}); };
   return {
     getAll: snap,
     saveRow(n,o){ upsert(n,o); return snap(); },
-    deleteRow(n,id){ db[n]=db[n].filter(x=>String(x[KEY[n]||'ID'])!==String(id)); return snap(); },
+    getTrash(){ return {hours:24, list:trash.slice().sort((a,b)=>b.at-a.at).map(x=>({b:x.b, at:x.at, n:x.n, t:x.rows[0][0], count:x.rows.length}))}; },
+    restoreTrash(b){ const i=trash.findIndex(x=>x.b===b); if (i<0) throw new Error('這筆已經不在回收桶裡了'); trash[i].rows.forEach(([n,r])=>upsert(n,r)); trash.splice(i,1); return snap(); },
+    deleteRow(n,id,o){ bin(o,[[n,KEY[n]||'ID',id]]); db[n]=db[n].filter(x=>String(x[KEY[n]||'ID'])!==String(id)); return snap(); },
     saveRows(n,list){ list.forEach(o=>upsert(n,o)); return snap(); },
-    deleteProject(id){ db['專案']=db['專案'].filter(x=>x.ID!==id); ['專案步驟','專案名單'].forEach(t=>db[t]=db[t].filter(x=>x['專案ID']!==id)); return snap(); },
-    deleteTrip(id){ db['旅遊']=db['旅遊'].filter(x=>x.ID!==id); db['旅遊行程']=db['旅遊行程'].filter(x=>x['旅遊ID']!==id); db['旅遊清單']=db['旅遊清單'].filter(x=>x['旅遊ID']!==id); return snap(); },
+    deleteProject(id,o){ bin(o,[['專案','ID',id],['專案步驟','專案ID',id],['專案名單','專案ID',id]]); db['專案']=db['專案'].filter(x=>x.ID!==id); ['專案步驟','專案名單'].forEach(t=>db[t]=db[t].filter(x=>x['專案ID']!==id)); return snap(); },
+    deleteTrip(id,o){ bin(o,[['旅遊','ID',id],['旅遊行程','旅遊ID',id],['旅遊清單','旅遊ID',id]]); db['旅遊']=db['旅遊'].filter(x=>x.ID!==id); db['旅遊行程']=db['旅遊行程'].filter(x=>x['旅遊ID']!==id); db['旅遊清單']=db['旅遊清單'].filter(x=>x['旅遊ID']!==id); return snap(); },
     getFxRate(c){ const R={'JPY':0.2135,'KRW':0.0231,'USD':32.15,'EUR':34.8,'HKD':4.12,'CNY':4.43,'THB':0.93,'SGD':24.1,'MYR':7.2,'VND':0.00127,'GBP':40.9,'AUD':21.0,'CAD':23.3}; return {rate:R[c]||1, date:T}; },
     getPhotos(t){ return t==='穿搭照片' ? ophotos.slice() : t==='筆記照片' ? nimgs.slice() : t==='演出照片' ? sphotos.slice() : t==='美甲照片' ? nphotos.slice() : t==='衣櫃照片' ? wphotos.slice() : t==='旅遊照片' ? tphotos.slice() : t==='貼文媒體' ? pmedia.slice() : photos.slice(); },
     uploadMedia(pid, full, thumb, name){ const p={ID:'PM'+(seq++),'貼文ID':pid,'檔案ID':'','縮圖':thumb,'類型':'圖片','檔名':name,'上傳時間':new Date().toISOString()}; pmedia.push(p); return p; },
