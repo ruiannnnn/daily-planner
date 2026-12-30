@@ -204,6 +204,10 @@ svg.spark{width:100%;height:70px;display:block}
 .mhide-btn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;border:var(--inkm,1px solid var(--line));background:var(--card);color:var(--ink);margin-left:auto;margin-right:8px;flex:none}
 #offBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;background:#8C8475;color:#FFFCF6;font-size:12.5px;padding:4px 12px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.15);white-space:nowrap;pointer-events:none}
 #offBar.ok{background:#6E9A7A}
+#dataBar{position:fixed;left:14px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:30;max-width:calc(100vw - 112px);background:#F6D27A;color:#3E3A39;border:3px solid #3E3A39;font-size:13px;line-height:1.4;padding:5px 13px;border-radius:99px;pointer-events:none}
+#dataBar.ok{background:#B9DAA5}
+#dataBar.bad{background:#F2A497;pointer-events:auto;cursor:pointer}
+@media (min-width:900px){#dataBar{left:24px;bottom:24px}}
 body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
@@ -2137,34 +2141,63 @@ function optimistic(fn, args){
 }
 let QUEUE = Promise.resolve();
 let lastFetch = 0, refreshing = false, WGEN = 0;
-let refreshAt = 0, refreshWant = false;
+let refreshWant = false, refreshId = 0;
+/* 畫面上是上次存的資料時，左下角說明是什麼時候的，更新好就消失 */
+let dataBarT = null, failN = 0, failT = null;
+/* 連不上時自動再試：5、15、30 秒，之後每分鐘一次；切到背景時先停，切回來會馬上更新 */
+function retryLater(){ clearTimeout(failT); failN++; failT = setTimeout(() => { if (!document.hidden) refreshData(false, true); }, [5000, 15000, 30000][failN-1] || 60000); }
+/* 一直連不上，再點一次提示：請外殼重新載入整個網站，換一條新的連線（先把資料存好） */
+function reopenApp(){ cacheNow(); toast('重新連線中…', 3000); setTimeout(() => qPost({dp:'goonline'}), 200); }
+function dataBar(kind){ clearTimeout(dataBarT); let b = $('#dataBar');
+  if (!kind) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'dataBar'; b.onclick = () => { if (!b.classList.contains('bad')) return; if (failN >= 2 && !PENDING.length && window.top !== window) reopenApp(); else refreshData(true); }; document.body.appendChild(b); }
+  b.className = kind === 'load' ? '' : kind;
+  const seen = Number(D && D._seen) || 0, t = new Date(seen), p2 = n => String(n).padStart(2,'0');
+  const day = seen ? ymd(t) : '', when = !seen ? '上次' : (day === TODAY() ? '' : day === addDays(TODAY(), -1) ? '昨天 ' : (t.getMonth()+1) + '/' + t.getDate() + ' ') + p2(t.getHours()) + ':' + p2(t.getMinutes());
+  b.textContent = kind === 'ok' ? '已更新到最新 ✓' : kind === 'bad' ? '連不上，這是' + (seen ? ' ' : '') + when + (seen ? ' ' : '') + '的資料' + (failN >= 2 ? '，點這裡重新連線' : '，點這裡再試') : when + (seen ? ' ' : '') + '的資料，更新中…';
+  if (kind === 'ok') dataBarT = setTimeout(() => dataBar(), 1800); }
+const dataSeen = () => { lastFetch = Date.now(); failN = 0; clearTimeout(failT); if (D) D._seen = lastFetch; };
+/* 手機切到背景時，進行中的連線可能會斷掉又不回報：超過時間就當作失敗，讓它重試 */
+const inTime = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('伺服器沒有回應')), ms))]);
+async function fetchAll(have, tries){
+  for (let i = 0; ; i++) {
+    try { return await inTime(callRetry('getAll', [have], 1), 30000); }
+    catch(e) { if (/密碼不正確/.test(String(e && e.message || e))) { KEYP = null; try { localStorage.removeItem('dpKey'); } catch(_){} }
+      if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); }
+  }
+}
 async function refreshData(manual, force){
   if (OFFLINE) { if (manual) toast('離線中，恢復網路後會自動更新', 2000); return; }
-  /* 上一次更新卡住超過 25 秒：當作已經失敗，允許重新整理 */
-  if (refreshing && Date.now() - refreshAt > 25000) refreshing = false;
+  clearTimeout(failT);
   if (refreshing) { if (manual) { refreshWant = true; toast('正在更新中，好了會再幫你更新一次', 1800); } return; }
   if (PENDING.length && !force) {
-    if (manual) { toast('還有 ' + PENDING.length + ' 筆修改正在儲存，存好後馬上更新', 2200); QUEUE.then(() => setTimeout(() => refreshData(true, true), 300)); }
+    if (manual) toast('還有 ' + PENDING.length + ' 筆修改正在儲存，存好後馬上更新', 2200);
+    QUEUE.then(() => setTimeout(() => refreshData(manual, true), 300));
     return;
   }
-  refreshing = true; refreshAt = Date.now();
+  refreshing = true;
+  const id = ++refreshId;   /* 只採用最後一次更新的結果，晚到的舊結果不要蓋回來 */
   const btn = document.querySelector('.refresh'); if (btn) btn.classList.add('spin');
-  if (manual) toast('從試算表更新中…');
+  if (manual) { dataBar(); toast('從試算表更新中…'); }
+  else if (Date.now() - (Number(D && D._seen) || 0) > 60000) dataBar('load');
   const gen = WGEN;
-  try { const r = await callRetry('getAll', manual ? [] : [(D && D._ver) || ''], 2);
-    if (r && r._same) { lastFetch = Date.now(); if (manual) toast('已經是最新的 ✓', 1200); return; }
-    /* 讀取期間若有新的修改，這份資料已經過時：丟掉，避免把剛做的動作蓋回去 */
-    if (r && (gen !== WGEN || PENDING.length)) { lastFetch = 0; if (manual) { toast('剛有新的修改，存好後再更新一次', 1800); QUEUE.then(() => setTimeout(() => refreshData(true, true), 300)); } return; }
-    if (r) { D = r; lastFetch = Date.now(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; render(); } if (manual) toast('已更新 ✓', 1200); }
-  catch(e){ if (manual) toast('更新失敗：'+(e.message||e), 3500); }
-  finally { refreshing = false; const b = document.querySelector('.refresh'); if (b) b.classList.remove('spin');
-    if (refreshWant) { refreshWant = false; setTimeout(() => refreshData(true), 200); } }
+  try { const r = await fetchAll(manual ? 'manual' : (D && D._ver) || 'none', 2);
+    if (id !== refreshId) return;
+    if (!r) throw new Error('伺服器回傳空資料');
+    /* 讀取期間若有新的修改，這份資料已經過時：丟掉，存好後一定要再讀一次 */
+    if (gen !== WGEN || PENDING.length) { lastFetch = 0; if (manual) toast('剛有新的修改，存好後再更新一次', 1800); QUEUE.then(() => setTimeout(() => refreshData(manual, true), 300)); return; }
+    if (r._same) { dataSeen(); cache(); if (manual) toast('已經是最新的 ✓', 1200); }
+    else { D = r; dataSeen(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; if (manual) render(); else renderKeep(); if (manual) toast('已更新 ✓', 1200); }
+    if ($('#dataBar')) dataBar('ok'); }
+  catch(e){ if (id !== refreshId) return; if (manual) toast('更新失敗：'+(e.message||e), 3500); retryLater(); dataBar('bad'); }
+  finally { if (id === refreshId) { refreshing = false; const b = document.querySelector('.refresh'); if (b) b.classList.remove('spin');
+    if (refreshWant) { refreshWant = false; setTimeout(() => refreshData(true), 200); } } }
 }
 function run(fn, args, msg){
   const apply = optimistic(fn, args);
   const job = apply ? { apply } : null;
   WGEN++;
-  if (job) { job.apply(); PENDING.push(job); render(); syncDot(); }
+  if (job) { job.apply(); PENDING.push(job); render(); syncDot(); cache(); }
   else toast(msg||'儲存中…');
   const done = QUEUE.then(async () => {
     try { await call(fn, ...args); }
@@ -2176,20 +2209,28 @@ function run(fn, args, msg){
       toast('同步失敗：'+(e.message||e)+'，已重新讀取', 4000); syncDot(); return refreshData(false, true); }
     if (job) PENDING = PENDING.filter(p => p!==job);
     if (job) PENDING.forEach(p => p.apply());
-    WGEN++; lastFetch = Date.now(); cache(); syncDot();
+    WGEN++; cache(); syncDot();
     if (!PENDING.length) { renderKeep(); if (!job) toast('已儲存 ✓', 1000); }
   });
   QUEUE = done.catch(()=>{});
   return job ? Promise.resolve() : done;
 }
 /* 背景同步時重畫，但不打斷正在打字或開著的表單 */
-function renderKeep(){ if ($('#sheet').classList.contains('show') || $('#editor').classList.contains('show')) return; render(); }
+let RENDER_WAIT = false;   // 表單開著時先不重畫，關掉後補畫
+function renderKeep(){ if ($('#sheet').classList.contains('show') || $('#editor').classList.contains('show')) { RENDER_WAIT = true; return; } render(); }
 function syncDot(){ const b=document.querySelector('.refresh'); if (b) b.classList.toggle('syncing', PENDING.length>0); }
 /* 本機快取：iPhone 主畫面版的網站在框架裡，自己的儲存空間常被清掉，所以另外存一份在外殼頁面 */
 let cacheTimer = null;
-function cache(){ if(!GAS && !OFFLINE) return; if (CLS && D) D._cls = CLS; clearTimeout(cacheTimer); cacheTimer = setTimeout(() => { let j = ''; try { j = JSON.stringify(D); } catch(e) { return; }
-  try{ localStorage.setItem('lifeapp', j); }catch(e){}
-  try{ if (window.top !== window) window.top.postMessage({dp:'save', data:j}, '*'); }catch(e){} }, 800); }
+function cache(){ if(!GAS && !OFFLINE) return; if (CLS && D) D._cls = CLS; clearTimeout(cacheTimer); cacheTimer = setTimeout(cacheNow, 800); }
+/* 記下存檔時間 _at，打開時用比較新的那一份；還有修改沒存完時不記版本，下次打開一定會重新讀試算表 */
+function cacheNow(){ clearTimeout(cacheTimer); cacheTimer = null; if (!D) return; let j = '';
+  try { D._at = Date.now(); j = JSON.stringify(PENDING.length ? Object.assign({}, D, {_ver:''}) : D); } catch(e) { return; }
+  try{ localStorage.setItem('lifeapp', j); }catch(e){ try { localStorage.removeItem('lifeapp'); } catch(_){} }
+  try{ if (window.top !== window) window.top.postMessage({dp:'save', data:j}, '*'); }catch(e){} }
+/* 關掉或切走網站時，還沒寫進手機的馬上寫 */
+const cacheFlush = () => { if (cacheTimer) cacheNow(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) cacheFlush(); });
+window.addEventListener('pagehide', cacheFlush);
 function cacheFromShell(){ return new Promise(res => { if (window.top === window) return res(null); let done = false;
   const on = e => { if (!e.data || e.data.dp !== 'cache') return; done = true; window.removeEventListener('message', on); res(e.data.data || null); };
   window.addEventListener('message', on); try { window.top.postMessage({dp:'load'}, '*'); } catch(e) { return res(null); }
@@ -2257,6 +2298,7 @@ function fixTimes(){ if (!D) return; for (const t in D) { const rows = D[t]; if 
   for (const r of rows) { if (!r || typeof r !== 'object') continue; for (const k in r) { if (/時間|起飛|抵達/.test(k)) { const v = r[k]; if (typeof v === 'string' && /^\d:\d\d/.test(v)) r[k] = '0' + v; } } } } }
 function render(){
   if(!D) return;
+  RENDER_WAIT = false;
   fixTimes();
   if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
   document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場'].includes(st.more));   // 這些頁面有自己的新增按鈕
@@ -7398,7 +7440,7 @@ const sortKey = (r, k) => r[k] || (yearOf(r,k) ? yearOf(r,k)+'-00-00' : '');
 
 /* ================= 表單 ================= */
 function openSheet(html){ $('#sheet').innerHTML='<div class="grab"></div>'+html; $('#sheet').classList.add('show'); $('#scrim').classList.add('show'); }
-function closeSheet(){ $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show'); }
+function closeSheet(){ $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show'); if (RENDER_WAIT) setTimeout(() => { if (RENDER_WAIT) renderKeep(); }, 350); }
 
 const tblOf = name => (SCHEMA[name] && SCHEMA[name].tbl) || name;
 function accountsList(){
@@ -8149,10 +8191,15 @@ document.addEventListener('input', e => {
   if (e.target.id==='storageSearch') { st.sq=e.target.value; $('#storage-list').innerHTML=storageList(); }
   if (NOTE && ['noteTitle','noteText','noteFolder'].includes(e.target.id)) { clearTimeout(noteTimer); noteTimer=setTimeout(()=>saveNote(false), 2000); }
 });
+let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState==='hidden' && NOTE) saveNote(false);
-  if (document.visibilityState==='visible' && D) { if (RENDER_DAY !== TODAY()) renderKeep(); if (Date.now() - lastFetch > 30000) refreshData(false); }
+  if (document.visibilityState==='hidden') hiddenAt = Date.now();
+  if (document.visibilityState==='visible' && D) { if (RENDER_DAY !== TODAY()) renderKeep();
+    if (refreshing && hiddenAt && Date.now() - hiddenAt > 5000) refreshing = false;   /* 切走前還沒讀完的那次不等了，重新讀 */
+    if (Date.now() - lastFetch > 30000) refreshData(false); }
 });
+window.addEventListener('online', () => { if (D && !OFFLINE && failN) refreshData(false, true); });
 /* App 開著跨過午夜時，自動換成新的一天 */
 setInterval(() => { if (D && RENDER_DAY && RENDER_DAY !== TODAY()) renderKeep(); }, 60000);
 $('#noteImgInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) insertNoteImages(files); };
@@ -8464,8 +8511,10 @@ applyFonts();
     window.addEventListener('online', () => { offBar('網路恢復了，同步中…'); qPost({dp:'goonline'}); });
     return; }
   if (GAS) { let c = null; try { c = localStorage.getItem('lifeapp'); } catch(e){}
-    if (!c) c = await cacheFromShell();
-    try { if (c) { D = JSON.parse(c); render(); window.__booted = true; } } catch(e){ D = null; }
+    const parse = x => { try { return x ? JSON.parse(x) : null; } catch(e) { return null; } };
+    const mine = parse(c), shell = parse(await cacheFromShell());   /* 兩個地方各存一份，用比較新的 */
+    D = mine && shell ? ((Number(shell._at)||0) >= (Number(mine._at)||0) ? shell : mine) : (mine || shell);
+    try { if (D) { render(); dataBar('load'); window.__booted = true; } } catch(e){ D = null; }
     appNewVerNote(); }
   if (GAS) { try { await flushQueue(); } catch(e) {}
     /* 待同步的修改：恢復網路、從別的 App（例如捷徑）切回來、每 20 秒，都再送一次 */
@@ -8474,13 +8523,12 @@ applyFonts();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(reflush, 600); });
     window.addEventListener('pageshow', () => setTimeout(reflush, 600));
     setInterval(reflush, 20000); }
-  try { const r = await callRetry('getAll', [(D && D._ver) || ''], 3); if (!r) throw new Error('伺服器回傳空資料');
-    if (r._same && D) { lastFetch = Date.now(); window.__booted = true; appCheck(); return; }
-    const had = !!D; D = r; lastFetch = Date.now(); cache(); if (had) renderKeep(); else render(); window.__booted = true; appCheck(); }
+  if (D && GAS) { await refreshData(false, true); appCheck(); return; }
+  try { const r = await fetchAll('none', 3); if (!r) throw new Error('伺服器回傳空資料');
+    D = r; dataSeen(); cache(); render(); window.__booted = true; appCheck(); }
   catch(e){ window.__booted = true;
     const msg = String(e.message||e).replace(/^Error:\s*/,'');
-    if (D) toast('暫時連不上伺服器，先顯示上次的資料（'+msg.slice(0,40)+'）', 5000);
-    else $('#app').innerHTML = `<div class="loading" style="line-height:1.8">讀取失敗：${esc(msg)}<br><button class="btn solid" style="margin-top:12px" onclick="location.reload()">重新載入</button></div>`; }
+    $('#app').innerHTML = `<div class="loading" style="line-height:1.8">讀取失敗：${esc(msg)}<br><button class="btn solid" style="margin-top:12px" onclick="location.reload()">重新載入</button></div>`; }
 })();
 </script>
 <!-- 電腦版：橫向標籤列可以用滑鼠滾輪、拖曳捲動，兩側有淡出提示（貼在 Index.html 最後的 </body> 前面） -->
