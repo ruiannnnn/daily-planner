@@ -2161,7 +2161,7 @@ const dataSeen = () => { lastFetch = Date.now(); failN = 0; clearTimeout(failT);
 const inTime = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('伺服器沒有回應')), ms))]);
 async function fetchAll(have, tries){
   for (let i = 0; ; i++) {
-    try { return await inTime(callRetry('getAll', [have], 1), 30000); }
+    try { return await inTime(callRetry('getAll', [have], 1), 60000); }
     catch(e) { if (/密碼不正確/.test(String(e && e.message || e))) { KEYP = null; try { localStorage.removeItem('dpKey'); } catch(_){} }
       if (i >= tries - 1) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1))); }
   }
