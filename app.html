@@ -795,6 +795,7 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .cr-cnt{display:flex;align-items:center;justify-content:center;gap:18px;margin:6px 0 2px}.cr-cnt>div b{display:block;font-family:var(--serif);font-size:52px;line-height:1.1}.cr-cnt>div span{font-size:13px;color:var(--muted)}
 .cr-cnt button{width:52px;height:52px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:26px;color:#3E3A39}.cr-cnt button.big{width:76px;height:76px;font-size:36px;background:var(--yellow)}
 body.nofab .fab{display:none}
+.sy-mon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;text-align:center;margin:16px 0 4px}.sy-mon i{display:block;background:var(--aqua);border:2px solid #3E3A39;border-radius:5px 5px 0 0}.sy-mon b{display:block;font-size:12px;height:18px}.sy-mon span{font-size:11.5px;color:var(--muted)}.sy-q{white-space:normal;color:var(--ink)}.sy-song{width:100%;text-align:left}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -1399,7 +1400,8 @@ const TRANS_TYPES = ['—','地鐵','捷運','輕軌','公車','火車／高鐵'
 const TRANS_COLOR = {'地鐵':'#B9DAA5','捷運':'#D3C3EA','輕軌':'#F7C9A4','公車':'#F6D27A','火車／高鐵':'#A8D3E6','計程車':'#F6D27A','步行':'#F2A497','開車':'#A8D3E6','船':'#A8D3E6','飛機':'#F2A497','其他':'#E4DCD2'};
 const REMIND_OPTS = ['準時','10 分鐘前','30 分鐘前','1 小時前','1 天前'];
 const ACC_CATS = ['銀行金融','購物','餐飲','售票網站','社群','學校工作','政府','影音訂閱','遊戲','其他'];
-const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','音樂劇','舞台劇','其他'];
+const SHOW_TYPES = ['演唱會','音樂祭','Live House','簽唱／見面會','音樂劇','舞台劇','快閃／展覽','其他'];
+const STAR_ITEMS = ['門票','周邊','交通','住宿','餐飲','應援','其他'];
 const W_CATS = ['上衣','內搭','褲子','裙子','洋裝','外套','鞋子','襪子','包包','配件','其他'];
 const WCOLORS = {'黑':'#2B2925','白':'#FAF7F0','灰':'#A7A39C','米':'#E6D8BF','卡其':'#C2A878','棕':'#8A5F3F','紅':'#C8463D','粉':'#EFAFC0','橘':'#E58A4E','黃':'#F1CF5B','綠':'#6E9A6A','藍':'#5B84BD','深藍':'#27375E','紫':'#9277B8','花色':'conic-gradient(#F2A497 0 25%,#F6D27A 0 50%,#A8D3E6 0 75%,#B9DAA5 0)'};
 const SCHEMA = {
@@ -1561,6 +1563,8 @@ const SCHEMA = {
     {k:'帳戶',t:'acct',d:'電子支付',labIf:['收支','轉帳','轉出帳戶']},
     {k:'轉入帳戶',t:'acct',d:'',showIf:['收支','轉帳']},
     {k:'旅遊ID',lab:'屬於哪趟旅行',t:'tripsel',hideIf:['收支','轉帳']},
+    {k:'追星ID',lab:'屬於哪一場追星',t:'showsel',hideIf:['收支','轉帳']},
+    {k:'追星項目',t:'chips',o:STAR_ITEMS,hideIf:['追星ID','']},
     {k:'專案ID',t:'hidden'},
     {k:'日期',t:'date',d:()=>TODAY()}]},
   '預算分類':{name:'分類', label:'分類', key:'分類', fields:[
@@ -1619,7 +1623,11 @@ const SCHEMA = {
     {k:'座位',t:'text',ph:'例如：T 排 35 號、搖滾區 A3'},
     {k:'票價',t:'money'},
     {k:'購票處',t:'suggest',from:['追星紀錄'],extra:['拓元','KKTIX','添翼','年代','寬宏','ibon','OPENTIX','Accupass','FamiTicket'],ph:'例如：添翼'},
+    {k:'旅遊ID',lab:'屬於哪趟旅行（外縣市、出國才需要）',t:'tripsel'},
+    {k:'狀態',t:'select',o:[['','正常'],['取消','演出取消'],['沒去成','沒去成']],d:''},
     {k:'評分',t:'chips',o:[1,2,3,4,5]},
+    {k:'最難忘的一刻',t:'text',ph:'一句話就好，年底會放進回顧'},
+    {k:'同行者',lab:'跟誰去',t:'suggest',from:['追星紀錄'],ph:'用頓號分隔，自己去就空白'},
     {k:'歌單',lab:'歌單（一行一首，可以整份貼上）',t:'area',big:1,ph:'01. 還是會\n02. 女孩\n— 安可 —\n03. 慢慢等\n\n多位歌手的音樂節，在每位歌手的歌前面加一行「✨ 歌手名字」'},
     {k:'筆記',lab:'心得／備註',t:'area',big:1,ph:'嘉賓、心得…'}]},
   '班級日誌':{name:'考試／作業', label:'內容', fields:[
@@ -2028,7 +2036,8 @@ const niceW = s => nice(s)+' 週'+WD[toD(s).getDay()];
 /* 記帳頁的「隱藏金額」：只在記帳頁把數字換成 ••••（記在這支手機上） */
 /* 記帳金額：每次進記帳頁都先遮住，按眼睛才顯示；離開記帳頁就再遮起來 */
 let MSHOW = false;
-const mHide = () => (st.tab==='money' || (st.tab==='more' && st.more==='每月回顧')) && !MSHOW;
+const inReview = () => st.tab==='more' && (st.more==='每月回顧' || (st.more==='追星紀錄' && st.sv==='回顧'));
+const mHide = () => (st.tab==='money' || inReview()) && !MSHOW;
 const HIDE_PIC = '<i class="seal"></i><i class="seal"></i><i class="seal"></i>';   /* 依照自己畫的海豹重畫成向量圖，每台裝置都長一樣 */
 const mHid = v => '<span class="mh tap" data-mv="' + v + '" title="點一下看金額">' + HIDE_PIC + '</span>';
 const money = n => { const v = 'NT$'+Math.round(Number(n)||0).toLocaleString('zh-TW'); return mHide() ? mHid(v) : v; };
@@ -2393,9 +2402,9 @@ function render(){
   if(!D) return;
   RENDER_WAIT = false;
   fixTimes();
-  if (st.tab!=='money' && !(st.tab==='more' && st.more==='每月回顧')) MSHOW = false;
+  if (st.tab!=='money' && !inReview()) MSHOW = false;
   if (st.tab!=='more' || st.more!=='最近刪除') TRASH = null;   // 每次進回收桶都重新讀
-  document.body.classList.toggle('nofab', st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場','最近刪除'].includes(st.more));   // 這些頁面有自己的新增按鈕
+  document.body.classList.toggle('nofab', (st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場','最近刪除'].includes(st.more)) || (st.tab==='more' && st.more==='追星紀錄' && st.sv==='回顧'));   // 這些頁面有自己的新增按鈕
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -3507,7 +3516,7 @@ function vMore(){
     '專案': (()=>{ const on=(D['專案']||[]).filter(p=>p['狀態']!=='已完成'); const nx=pjOpenSteps().sort((a,b)=>String(a['日期']||'9999').localeCompare(String(b['日期']||'9999')))[0]; return on.length ? on.length+' 個進行中'+(nx?' · 下一步：'+nx['標題']:'') : '活動、計畫一步步完成'; })(),
     '想去清單': (()=>{const a=D['想去清單']||[], w=a.filter(r=>r['狀態']!=='已去過').length; return a.length ? w+' 個想去 · '+(a.length-w)+' 個去過' : '收藏想去的餐廳、景點';})(),
     '韋基百科': (()=>{const up=(D['韋基行程']||[]).filter(r=>r['日期']>=TODAY()).sort((a,b)=>a['日期']>b['日期']?1:-1)[0]; return up ? '下一場 '+nice(up['日期'])+' '+up['名稱'] : (D['韋基作品']||[]).length+' 首作品';})(),
-    '追星紀錄': (()=>{const all=D['追星紀錄']||[], y=TODAY().slice(0,4), up=all.filter(r=>r['日期']>=TODAY()).length; return up? up+' 場即將到來' : '今年 '+all.filter(r=>String(r['日期']).startsWith(y)).length+' 場';})(),
+    '追星紀錄': (()=>{const all=D['追星紀錄']||[], y=TODAY().slice(0,4), up=all.filter(r=>r['日期']>=TODAY()).length; return up? up+' 場即將到來' : '今年 '+all.filter(r=>isGig(r) && String(r['日期']).startsWith(y)).length+' 場';})(),
     '衣櫃': (()=>{const n=(D['衣櫃']||[]).filter(r=>r['狀態']!=='已淘汰').length, o=(D['穿搭']||[]).length; return n ? n+' 件衣物'+(o?' · '+o+' 套穿搭':'') : '整理衣物、構想穿搭';})(),
     '美甲紀錄': (()=>{const k=(D['美甲紀錄']||[]).filter(NAIL_KEEP).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])))[0]; return k ? '上次 '+(diff(TODAY(),k['日期'])||0)+' 天前 · '+(k['款式']||k['類型']||'') : '記錄款式、店家與價格';})(),
     '帳號清單': (()=>{ const n = (D['帳號清單']||[]).length; return n ? n + ' 個帳號' : '記下帳號和登入方式'; })(),
@@ -4282,7 +4291,7 @@ function recView(el){
     if (f.t==='multi' || f.t==='chips' || f.t==='cat' || f.t==='subj' || f.t==='select' || f.t==='time' || f.t==='suggest' || f.t==='acct') return esc(v);
     if (typeof v === 'object') return '';
     return rvText(v); };
-  const skip = new Set(['hidden','dur','alarm','lookup','slookup','postsel','tripsel']);
+  const skip = new Set(['hidden','dur','alarm','lookup','slookup','postsel','tripsel','showsel']);
   const tf = sc.fields.find(f => f.k===sc.label), title = tf && tf.t==='date' ? nice(rec[sc.label]) : (rec[sc.label] || sc.name);
   const rows = sc.fields.filter(f => f.k!==sc.label && !skip.has(f.t) && !/^_/.test(f.k) && f.k!=='父ID' && cond(f)).filter(f => !(f.k==='重複' && rec[f.k]==='無')).map(f => [lab(f), fmt(f), f.t==='area' || f.t==='url' || f.t==='place']).filter(x => x[1]);
   const pr = (name==='待辦行程' || name==='工作事項') ? parentOf(name, rec) : null;
@@ -6096,10 +6105,11 @@ const showPhotos = id => (SPH||[]).filter(p=>p['紀錄ID']===id).sort((a,b)=>(b[
 function viewShow(id){
   const r = (D['追星紀錄']||[]).find(x=>x.ID===id); if (!r) return; CUR_SHOW = id; if (!SPH) loadShowPhotos();
   const ps = showPhotos(id), cover = ps[0];
-  const info = [['日期', r['日期'] ? niceW(r['日期'])+(r['時間']?' '+String(r['時間']).slice(0,5):'') : ''], ['演出者', r['演出者']], ['類型', r['類型']], ['地點', r['地點']], ['座位', r['座位']], ['票價', r['票價']!==''&&r['票價']!=null ? money(num(r['票價'])) : ''], ['購票處', r['購票處']], ['心得', r['筆記']]].filter(x=>x[1]);
+  const info = [['日期', r['日期'] ? niceW(r['日期'])+(r['時間']?' '+String(r['時間']).slice(0,5):'') : ''], ['演出者', r['演出者']], ['類型', r['類型']], ['地點', r['地點']], ['座位', r['座位']], ['票價', r['票價']!==''&&r['票價']!=null ? money(num(r['票價'])) : ''], ['購票處', r['購票處']], ['狀態', r['狀態']], ['跟誰去', r['同行者']], ['最難忘', r['最難忘的一刻']], ['心得', r['筆記']]].filter(x=>x[1]);
   openSheet(`${cover&&cover['縮圖']?`<div class="sbig" data-act="sph" data-id="${esc(cover.ID)}"><img src="${esc(cover['縮圖'])}" alt=""></div>`:''}
     <h2 style="margin:4px 0 2px">${esc(r['活動名稱'])}</h2>${r['評分']?`<div style="margin-bottom:6px">${nailStars(r['評分'])}</div>`:''}
     ${info.map(([k,v])=>`<div class="lrow"><span class="lk">${k}</span><div style="white-space:pre-wrap">${esc(v)}</div></div>`).join('')}
+    ${showCostHtml(r)}
     ${setlistHtml(r)}
     <div class="small muted" style="margin:14px 0 6px">海報與現場照片${ps.length?'（第一張是封面）':''}</div>
     <div class="pgrid" id="sphGrid" style="border-radius:10px">${ps.map(p=>`<div class="ph" data-act="sph" data-id="${esc(p.ID)}">${p['縮圖']?`<img src="${esc(p['縮圖'])}" alt="">`:''}</div>`).join('')}
@@ -7034,13 +7044,14 @@ function starRow(r){
   const d = r['日期'] ? toD(r['日期']) : null, up = r['日期'] >= TODAY(), p = showPhotos(r.ID)[0];
   return `<div class="row tap" data-act="sview" data-id="${esc(r.ID)}">
     ${p&&p['縮圖'] ? `<div class="sposter"><img src="${esc(p['縮圖'])}" alt="" loading="lazy"><span>${d?(d.getMonth()+1)+'/'+d.getDate():'未定'}</span></div>` : `<div class="datebox" style="${up?'background:'+tagColor('追星')+';color:#fff':''}">${d?`<b>${d.getDate()}</b><span>${d.getMonth()+1}月</span>`:'<span>未定</span>'}</div>`}
-    <div class="main"><div class="t">${esc(r['活動名稱'])}</div><div class="m">${esc([r['演出者'], r['地點'], up&&r['日期']?rel(diff(r['日期'],TODAY())):''].filter(Boolean).join(' · '))}</div>
+    <div class="main"><div class="t">${esc(r['活動名稱'])}${r['狀態']?` <span class="tag scope">${esc(r['狀態'])}</span>`:''}</div><div class="m">${esc([r['演出者'], r['地點'], up&&r['日期']?rel(diff(r['日期'],TODAY())):''].filter(Boolean).join(' · '))}</div>
     ${r['座位']||r['評分']||r['歌單']?`<div class="m">${[r['座位']?'💺 '+esc(r['座位']):'', r['歌單']?'🎵 '+slCount(r)+' 首':'', r['評分']?nailStars(r['評分']):''].filter(Boolean).join(' ')}</div>`:''}
     ${r['筆記']?`<div class="m" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(String(r['筆記']).replace(/\n/g,' '))}</div>`:''}</div></div>`;
 }
 const showPerfs = r => String(r['演出者']||'').split(/\s*[\/／、，,]\s*/).map(x=>x.trim()).filter(Boolean);
 function vStars(){
   if (!SPH) loadShowPhotos();
+  if (st.sv==='回顧') return vStarYear();
   const T = TODAY(), all = D['追星紀錄']||[];
   /* 一場有多位演出者（用 / 或 、 分隔）時拆開算；篩選列只放單獨演出過、或出現兩次以上的藝人 */
   const cnt = {}, solo = new Set();
@@ -7052,15 +7063,79 @@ function vStars(){
   const past = list.filter(r=>!(r['日期']>=T)).sort((a,b)=>String(b['日期']).localeCompare(String(a['日期'])));
   const years = {}; past.forEach(r => (years[String(r['日期']).slice(0,4)||'未定'] = years[String(r['日期']).slice(0,4)||'未定'] || []).push(r));
   const top = Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
-  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>演出紀錄</h1><span class="muted small">${(()=>{const y=T.slice(0,4), sp=all.filter(r=>String(r['日期']).startsWith(y)).reduce((a,r)=>a+num(r['票價']),0); return sp? y+' 年票價 '+money(sp):'';})()}</span></div>
-  <section class="card"><div class="stats"><div><div class="l">總共</div><div class="v">${all.filter(r=>r['日期']<T).length} 場</div></div>
-    <div><div class="l">今年</div><div class="v">${all.filter(r=>String(r['日期']).startsWith(T.slice(0,4)) && r['日期']<T).length} 場</div></div>
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>演出紀錄</h1><span class="muted small">${(()=>{const y=T.slice(0,4), sp=starYearRows(y).reduce((a,r)=>a+starAmt(r),0); return sp? y+' 年花費 '+money(sp):'';})()}</span></div>
+  <section class="card"><div class="stats"><div><div class="l">總共</div><div class="v">${all.filter(r=>isGig(r) && r['日期']<T).length} 場</div></div>
+    <div><div class="l">今年</div><div class="v">${all.filter(r=>isGig(r) && String(r['日期']).startsWith(T.slice(0,4)) && r['日期']<T).length} 場</div></div>
     <div><div class="l">最常看</div><div class="v" style="font-size:15px">${top?esc(top[0]):'—'}</div></div></div></section>
-  <div class="big-seg">${['列表','地圖'].map(x=>`<button class="${(st.sv||'列表')===x?'on':''}" data-act="sv" data-v="${x}">${x}</button>`).join('')}</div>
+  <div class="big-seg">${['列表','地圖','回顧'].map(x=>`<button class="${(st.sv||'列表')===x?'on':''}" data-act="sv" data-v="${x}">${x}</button>`).join('')}</div>
   ${perf.length>1?`<div class="seg">${['全部',...perf].map(x=>`<button class="${st.sp===x?'on':''}" data-sp="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
   ${st.sv==='地圖' ? showMapHtml(list) : `${up.length?`<div class="group-h"><span>即將到來</span><span>${up.length}</span></div><section class="card">${up.map(starRow).join('')}</section>`:''}
   ${Object.keys(years).sort().reverse().map(y=>`<div class="group-h"><span>${y} 年</span><span>${years[y].length} 場</span></div><section class="card">${years[y].map(starRow).join('')}</section>`).join('')}
   ${!list.length?'<section class="card"><div class="empty">還沒有紀錄，按右下角 + 新增第一場。</div></section>':''}`}`;
+}
+/* ---------- 追星花費：錢只看「記帳」，用追星ID／旅遊ID 連到場次；演出紀錄的票價只當參考 ---------- */
+const isGone = r => !!r['狀態'];                                   // 取消、沒去成：不算場次，但花掉的錢照算
+const isGig = r => !isGone(r) && r['類型']!=='快閃／展覽';
+const starAmt = r => r['收支']==='支出' ? num(r['金額']) : r['收支']==='收入' ? -num(r['金額']) : 0;   // 退票、退款記收入，會扣回來
+const showExp = id => (D['記帳']||[]).filter(r => r['追星ID']===id && r['收支']!=='轉帳').sort((a,b)=>String(a['日期']).localeCompare(String(b['日期'])));
+const starItem = r => r['追星項目'] || ({'交通':'交通','餐飲':'餐飲','居住':'住宿','住宿':'住宿'})[r['分類']] || '其他';
+/* 一年的追星花費：每一筆帳只會出現一次。有場次的算在演出那年；為了演出去的旅行算在出發那年；其他算在付款那年 */
+function starYearRows(y){
+  const shows = {}, trips = {}; (D['追星紀錄']||[]).forEach(r => { shows[r.ID] = r; if (r['旅遊ID']) trips[r['旅遊ID']] = 1; });
+  const tripY = {}; (D['旅遊']||[]).forEach(t => tripY[t.ID] = String(t['出發日']||'').slice(0,4));
+  return (D['記帳']||[]).filter(r => { if (r['收支']==='轉帳') return false; const s = r['追星ID'] && shows[r['追星ID']], pay = String(r['日期']||'').slice(0,4);
+    if (s) return (String(s['日期']||'').slice(0,4) || pay) === y;
+    if (r['旅遊ID'] && trips[r['旅遊ID']]) return (r['收支']==='支出' || r['追星項目']) && (tripY[r['旅遊ID']] || pay) === y;
+    return !!(r['追星項目'] || r['追星ID']) && pay === y; });
+}
+function showCostHtml(r){
+  const ex = showExp(r.ID), sum = ex.reduce((a,x)=>a+starAmt(x),0), t = r['旅遊ID'] && (D['旅遊']||[]).find(x=>x.ID===r['旅遊ID']);
+  const rest = t ? tripExp(t.ID).filter(x=>!x['追星ID']).reduce((a,x)=>a+num(x['金額']),0) : 0;
+  return `<div class="card-h" style="margin:16px 0 2px"><h2 style="font-size:16px">這場花費</h2><button type="button" class="btn" data-sexp="${esc(r.ID)}">+ 記一筆</button></div>
+    ${ex.length ? `<div class="big" style="font-size:24px">${money(sum)}</div>` + ex.map(x=>`<div class="row tap" data-sexpedit="${esc(x.ID)}" data-show-id="${esc(r.ID)}" style="padding:7px 0"><span class="tag scope">${esc(starItem(x))}</span><div class="main"><div class="t">${esc(x['說明']||x['分類'])}</div><div class="m">${esc([nice(x['日期']), x['帳戶']].filter(Boolean).join(' · '))}</div></div><span class="amt">${x['收支']==='收入'?'+':''}${money(x['金額'])}</span></div>`).join('') : '<div class="small muted">還沒有記花費。門票、周邊按「+ 記一筆」，會同時出現在記帳。</div>'}
+    ${t ? `<div class="row tap" data-trip="${esc(t.ID)}" style="padding:7px 0"><span class="tag scope">旅行</span><div class="main"><div class="t">${esc(t['名稱'])}</div><div class="m">整趟旅費，不拆給單一場次</div></div><span class="amt">${money(rest)}</span></div>` : ''}`;
+}
+/* ---------- 追星回顧：一年一頁 ---------- */
+const splitNames = v => String(v||'').split(/\s*[\/／、，,&＆]\s*/).map(x=>x.trim()).filter(Boolean);
+function yearSongs(list){
+  const m = {}; list.filter(r=>r['歌單']).forEach(r => { const seen = {}; parseSetlist(r).forEach(x => { if (x.k==='song') x.songs.forEach(g => { if (!g.artist) return; const k = g.artist+'|'+songKey(g.t); if (seen[k]) return; seen[k] = 1; (m[k] = m[k] || {t:g.t, a:g.artist, n:0}).n++; }); }); });
+  return Object.values(m).sort((a,b)=>b.n-a.n || a.t.localeCompare(b.t,'zh-Hant'));
+}
+function vStarYear(){
+  if (!SPH) loadShowPhotos();
+  const T = TODAY(), y = st.sy || T.slice(0,4), py = String(Number(y)-1), all = D['追星紀錄']||[], inY = (r, k) => String(r['日期']||'').startsWith(k);
+  const seen = k => all.filter(r => isGig(r) && inY(r,k) && r['日期'] <= T), gigs = seen(y).sort((a,b)=>a['日期']>b['日期']?1:-1), prev = seen(py);
+  const pops = all.filter(r => !isGone(r) && !isGig(r) && inY(r,y) && r['日期'] <= T).length, gone = all.filter(r => isGone(r) && inY(r,y)).length, next = all.filter(r => !isGone(r) && inY(r,y) && r['日期'] > T).length;
+  const rows = starYearRows(y), total = rows.reduce((a,r)=>a+starAmt(r),0), pTotal = starYearRows(py).reduce((a,r)=>a+starAmt(r),0);
+  const add = (o,k,v) => { o[k] = (o[k]||0) + v; }, top = (o,n) => Object.entries(o).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,n||99);
+  const bars = (list, color, fmt) => { const mx = Math.max(1, ...list.map(x=>x[1])); return list.map(([k,v],i)=>`<div class="rv-cat"><span class="rv-cn">${esc(k)}</span><div class="bar"><i style="width:${v/mx*100}%;background:${color(k,i)}"></i></div><span class="rv-amt">${fmt(v)}</span></div>`).join(''); };
+  const card = (t, sub, body) => `<section class="card"><div class="card-h"><h2>${t}</h2><span class="sub">${sub||''}</span></div>${body}</section>`, empty = t => `<div class="empty">${t}</div>`;
+  const mon = Array(12).fill(0); gigs.forEach(r => mon[+r['日期'].slice(5,7)-1]++); const mx = Math.max(1,...mon);
+  const perf = {}, pal = {}; gigs.forEach(r => { showPerfs(r).forEach(p=>add(perf,p,1)); splitNames(r['同行者']).forEach(p=>add(pal,p,1)); });
+  const item = {}, per = {}, art = {}, byId = {}; all.forEach(r=>byId[r.ID]=r);
+  rows.forEach(r => { const a = starAmt(r), s = byId[r['追星ID']]; add(item, starItem(r), a); if (s) { add(per, s.ID, a); const ps = showPerfs(s); add(art, ps.length===1 ? ps[0] : '多位歌手', a); } });
+  const loose = rows.filter(r=>!byId[r['追星ID']]).reduce((a,r)=>a+starAmt(r),0);
+  const IC = {'門票':'var(--coral)','周邊':'var(--yellow)','交通':'var(--aqua)','住宿':'var(--bamboo)','餐飲':'#E9C3D0','應援':'#C9B8E0','其他':'#D8CFC0'};
+  const venues = {}; gigs.forEach(r => { if (venueOf(r)) add(venues, venueOf(r), 1); });
+  const best = gigs.filter(r=>num(r['評分'])).sort((a,b)=>num(b['評分'])-num(a['評分']) || (a['日期']>b['日期']?1:-1)).slice(0,5);
+  const memo = all.filter(r => !isGone(r) && inY(r,y) && r['日期'] <= T && r['最難忘的一刻']).sort((a,b)=>a['日期']>b['日期']?1:-1);
+  const songs = yearSongs(gigs), withList = gigs.filter(r=>r['歌單']).length, cost = top(per), ticket = gigs.reduce((a,r)=>a+num(r['票價']),0);
+  const row = (r, right) => { const p = showPhotos(r.ID)[0], d = toD(r['日期']); return `<div class="row tap" data-act="sview" data-id="${esc(r.ID)}">${p&&p['縮圖']?`<div class="sposter"><img src="${esc(p['縮圖'])}" alt="" loading="lazy"><span>${d.getMonth()+1}/${d.getDate()}</span></div>`:`<div class="datebox"><b>${d.getDate()}</b><span>${d.getMonth()+1}月</span></div>`}<div class="main"><div class="t">${esc(r['活動名稱'])}</div>${right.m?`<div class="m">${right.m}</div>`:''}</div>${right.a||''}</div>`; };
+  const diffTxt = (a, b, f) => a===b ? '一樣' : (a>b?'多 ':'少 ') + f(Math.abs(a-b));
+  return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>追星回顧</h1><button class="mhide-btn" data-act="mhide" aria-label="${mHide()?'顯示金額':'隱藏金額'}">${mHide() ? icon('<path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.8 9.8 0 0 0 5.4-1.6"/>', 18) : icon('<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>', 18)}</button><div class="month-nav"><button data-act="syear" data-v="-1" aria-label="前一年">‹</button><span style="min-width:52px;text-align:center;font-family:var(--serif);font-weight:700">${y}</span><button data-act="syear" data-v="1" aria-label="後一年">›</button></div></div>
+  <div class="big-seg">${['列表','地圖','回顧'].map(x=>`<button class="${st.sv===x?'on':''}" data-act="sv" data-v="${x}">${x}</button>`).join('')}</div>
+  <section class="card"><div class="stats"><div><div class="l">看了</div><div class="v">${gigs.length} 場</div></div><div><div class="l">追星花費</div><div class="v">${rows.length ? money(total) : '—'}</div></div><div><div class="l">去過場地</div><div class="v">${Object.keys(venues).length} 個</div></div></div>
+    <div class="sy-mon">${mon.map((n,i)=>`<div><b>${n||''}</b><i style="height:${n?Math.max(8,n/mx*54):3}px${n?'':';opacity:.35'}"></i><span>${i+1}</span></div>`).join('')}</div>
+    ${[next?`還有 ${next} 場即將到來`:'', pops?`另外去了 ${pops} 次快閃／展覽`:'', gone?`${gone} 場取消或沒去成`:''].filter(Boolean).map(x=>`<div class="rv-line muted">${x}</div>`).join('')}
+    ${prev.length ? `<div class="rv-line">和 ${py} 年比：場次${diffTxt(gigs.length, prev.length, n=>n+' 場')}${rows.length && pTotal>0 ? `，花費${diffTxt(total, pTotal, money)}` : ''}</div>` : ''}</section>
+  ${card('最常看', '', top(perf).length ? bars(top(perf,6), ()=> 'var(--coral)', v=>v+' 場') : empty('這一年還沒有看過的場次。'))}
+  ${card('錢花在哪', rows.length+' 筆', rows.length ? bars(top(item), k=>IC[k]||'#D8CFC0', v=>`${money(v)}<span class="rv-chg muted">${mHide()?'':Math.round(v/(total||1)*100)+'%'}</span>`) + (gigs.length ? `<div class="rv-line">平均每場 ${money((total)/gigs.length)}<span class="muted">（含旅費和周邊）</span></div>` : '') : empty('這一年的花費還沒有連到場次。' + (ticket ? `有填的票價合計 ${money(ticket)}，只能參考。` : '')))}
+  ${cost.length ? card('每場花費', '花最多的 5 場', cost.slice(0,5).map(([id,v])=>row(byId[id], {m:esc(byId[id]['演出者']||''), a:`<span class="amt">${money(v)}</span>`})).join('') + (loose ? `<div class="rv-line muted">旅費和不屬於某一場的花費 ${money(loose)} 沒有分進場次。</div>` : '')) : ''}
+  ${top(art).length ? card('花在每位歌手', '不含旅費', bars(top(art,6), ()=> 'var(--yellow)', v=>money(v))) : ''}
+  ${card('年度最愛', best.length ? '依評分' : '', best.length ? best.map(r=>row(r,{m:nailStars(r['評分'])})).join('') : empty('看完按「編輯」給星星，這裡就會排出前 5 場。'))}
+  ${memo.length ? card('最難忘的時刻', memo.length+' 個', memo.map(r=>row(r,{m:`<span class="sy-q">${esc(r['最難忘的一刻'])}</span>`})).join('')) : ''}
+  ${songs.length ? card('現場聽最多次的歌', `${songs.length} 首 · ${withList} 場有歌單`, songs.slice(0,8).map(g=>`<button type="button" class="row tap sy-song" data-act="slsong" data-a="${esc(g.a)}" data-v="${esc(songKey(g.t))}"><div class="main"><div class="t">${esc(g.t)}</div><div class="m">${esc(g.a)}</div></div><span class="amt">${g.n} 次</span></button>`).join('')) : ''}
+  ${top(pal).length ? card('一起去的人', '', bars(top(pal,6), ()=> 'var(--bamboo)', v=>v+' 場')) : ''}`;
 }
 /* ---------- 演出地圖：用場地名稱查座標（存在這支手機），以城市為單位標在地圖上 ---------- */
 let SMAP = null, SGEO = null, sgeoBusy = false;
@@ -7637,6 +7712,9 @@ function openForm(name, id, preset, after){
       case 'tripsel': { const trips=(D['旅遊']||[]).slice().sort((a,b)=>String(b['出發日']).localeCompare(String(a['出發日'])));
         const cv = v!==undefined && v!==null && v!=='' ? v : (!rec ? ((tripForDate(val({k:'日期',d:()=>TODAY()})||TODAY())||{}).ID||'') : '');
         return `<div class="f">${lab}<select name="${f.k}"><option value="">（不屬於旅行）</option>${trips.map(t=>`<option value="${esc(t.ID)}" ${t.ID===cv?'selected':''}>${esc(t['名稱'])}${t['出發日']?'（'+String(t['出發日']).slice(5).replace('-','/')+'）':''}</option>`).join('')}</select></div>`; }
+      case 'showsel': { const base = (rec && rec['日期']) || (preset && preset['日期']) || TODAY(), far = r => r['日期'] ? Math.abs(diff(r['日期'], base)) : 9999;
+        const cv = v || (rec && rec['追星項目'] ? '-' : ''), shows = (D['追星紀錄']||[]).slice().sort((a,b) => far(a) - far(b));
+        return `<div class="f">${lab}<select name="${f.k}"><option value="">（不是追星花費）</option><option value="-" ${cv==='-'?'selected':''}>追星花費，但不屬於某一場</option>${shows.map(r=>`<option value="${esc(r.ID)}" ${r.ID===cv?'selected':''}>${r['日期']?esc(String(r['日期']).slice(0,10).replace(/-/g,'/'))+' ':''}${esc(r['活動名稱'])}</option>`).join('')}</select></div>`; }
       case 'place': return `<div class="f">${lab}<div style="display:flex;gap:8px;align-items:center"><input name="${f.k}" list="dl-${f.k}" value="${esc(v)}" placeholder="直接輸入，或按搜尋找 Google 地圖" style="flex:1" autocomplete="off"><button type="button" class="btn" data-act="place-search">搜尋</button></div><datalist id="dl-${f.k}">${uniq(D['待辦行程']||[],'地點').map(x=>`<option value="${esc(x)}">`).join('')}</datalist><div id="placeRes"></div><a id="placeMap" class="small" target="_blank" rel="noopener" style="display:${v?'inline-block':'none'};margin-top:6px;color:var(--green)" href="${v?gmap(rec&&rec['地址']||v):'#'}">在 Google 地圖開啟 ›</a></div>`;
       case 'alarm': return `<div class="f" style="margin-top:-6px"><div class="small muted" style="line-height:1.6">都不選＝不通知。選了才會加到 Google 日曆；沒填開始時間的話，以當天早上 9:00 計算</div>${IS_IOS ? `<button type="button" class="btn" data-act="alarm" style="margin-top:8px">⏰ 另外設 iPhone 鬧鐘</button>${rec && rec['鬧鐘']==='已設' ? '<span class="small muted" style="margin-left:8px">鬧鐘已設好</span>' : ''}`
         : `<button type="button" class="btn ${rec && rec['鬧鐘']==='待設' ? 'on' : ''}" data-act="alarmlater" style="margin-top:8px">${rec && rec['鬧鐘']==='待設' ? '✓ 之後用手機設鬧鐘' : '⏰ 之後用手機設鬧鐘'}</button><div class="small muted" style="margin-top:4px">電腦沒辦法設 iPhone 鬧鐘：勾了之後，用手機打開網站，「今天」頁會列出來，按一下就設好</div>`}</div>`;
@@ -7725,6 +7803,7 @@ function readForm(form){
   if (sc.fixed) Object.assign(o, sc.fixed);
   if ((name==='記帳' || name==='旅遊') && (!o['幣別'] || o['幣別']==='TWD')) { o['幣別'] = 'TWD'; if ('外幣金額' in o) o['外幣金額'] = ''; o['匯率'] = ''; }
   if (name==='記帳' && o['幣別']!=='TWD' && o['外幣金額'] && o['匯率']) o['金額'] = Math.round(Number(o['外幣金額'])*Number(o['匯率']));
+  if (name==='記帳') { if (o['收支']==='轉帳') o['追星ID'] = o['追星項目'] = ''; if (o['追星ID'] && !o['追星項目']) o['追星項目'] = '其他'; if (o['追星ID']==='-') o['追星ID'] = ''; }
   if (name==='記帳' && o['收支']==='轉帳') { if (!o['轉入帳戶']) { toast('請選擇轉入帳戶', 1800); return null; } if (o['轉入帳戶']===o['帳戶']) { toast('轉出和轉入不能是同一個帳戶', 2000); return null; } o['分類'] = ''; }
   if (name==='旅遊行程' && !o['項目'] && (!o['交通方式'] || o['交通方式']==='—')) { toast('請填「項目」或選一種交通', 1800); return null; }
   if (name==='旅遊' && o['範圍']!=='國外') ['去程航班','去程起飛','去程抵達','去程機場','回程航班','回程起飛','回程抵達','回程機場','航班備註'].forEach(k=>o[k]='');
@@ -7754,7 +7833,7 @@ function quickMenu(){
 
 /* ================= 事件 ================= */
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-tab],[data-act],[data-edit],[data-more],[data-go],[data-filter],[data-media],[data-month],[data-new],[data-calm],[data-day],[data-caltag],[data-calmode],[data-wseg],[data-wclass],[data-nfolder],[data-ntag],[data-note],[data-addunit],[data-bulk],[data-sfilter],[data-font],[data-cview],[data-cm],[data-cday],[data-lc],[data-ls],[data-lesson],[data-sp],[data-wk],[data-wkf],[data-wstar],[data-addshow],[data-post],[data-copy],[data-pp],[data-pt],[data-rk],[data-rs],[data-rec],[data-recdone],[data-wev],[data-ph],[data-addph],[data-trip],[data-tplan],[data-taddph],[data-tph],[data-texp],[data-texpedit],[data-tplace],[data-tv],[data-pfocus],[data-placesearch],[data-placepick],[data-tpedit],[data-tcheck],[data-tcdel],[data-tcadd],[data-tcpreset],.chips button');
+  const el = e.target.closest('[data-tab],[data-act],[data-edit],[data-more],[data-go],[data-filter],[data-media],[data-month],[data-new],[data-calm],[data-day],[data-caltag],[data-calmode],[data-wseg],[data-wclass],[data-nfolder],[data-ntag],[data-note],[data-addunit],[data-bulk],[data-sfilter],[data-font],[data-cview],[data-cm],[data-cday],[data-lc],[data-ls],[data-lesson],[data-sp],[data-wk],[data-wkf],[data-wstar],[data-addshow],[data-post],[data-copy],[data-pp],[data-pt],[data-rk],[data-rs],[data-rec],[data-recdone],[data-wev],[data-ph],[data-addph],[data-trip],[data-tplan],[data-taddph],[data-tph],[data-texp],[data-texpedit],[data-sexp],[data-sexpedit],[data-tplace],[data-tv],[data-pfocus],[data-placesearch],[data-placepick],[data-tpedit],[data-tcheck],[data-tcdel],[data-tcadd],[data-tcpreset],.chips button');
   if (!el) return;
   const d = el.dataset;
   if (el.matches('.chips button') && el.dataset.act && !el.parentNode.dataset.chips) { /* 有自己動作的標籤按鈕（例如加衣服的分類），交給下面的動作處理 */ }
@@ -7785,6 +7864,8 @@ document.addEventListener('click', e => {
   if (d.taddph) { SUP = null; NUP = null; WUP = null; TUP = {tid:d.taddph, day:d.tday, pid:d.tpid||''}; if (el.tagName !== 'LABEL') { e.preventDefault(); $('#photoInput').click(); } return; }
   if (d.tph) { openTripViewer(d.tph); return; }
   if (d.texp) { const t=(D['旅遊']||[]).find(x=>x.ID===d.texp), T=TODAY(); const day = t && t['出發日'] && (T<t['出發日'] || T>(t['回程日']||t['出發日'])) ? t['出發日'] : T; openForm('記帳', null, Object.assign({'旅遊ID':d.texp,'日期':day}, t && t['幣別'] && t['幣別']!=='TWD' ? {'幣別':t['幣別'],'匯率':t['匯率']} : {}), () => viewTrip(d.texp)); return; }
+  if (d.sexp) { const r=(D['追星紀錄']||[]).find(x=>x.ID===d.sexp); openForm('記帳', null, {'追星ID':d.sexp,'追星項目':r&&r['日期']>TODAY()?'門票':'周邊','分類':'娛樂','旅遊ID':''}, () => viewShow(d.sexp)); return; }
+  if (d.sexpedit) { const sid=d.showId; openForm('記帳', d.sexpedit, null, () => viewShow(sid)); return; }
   if (d.texpedit) { const tid=d.tripId; openForm('記帳', d.texpedit, null, () => viewTrip(tid)); return; }
   if (d.tplace) { openPlaceSearch(d.tplace); return; }
   if (d.placesearch!==undefined) { searchPlace(d.placesearch); return; }
@@ -7950,6 +8031,7 @@ document.addEventListener('click', e => {
       isCk ? setTimeout(go, 350) : go(); }
     else if (d.act==='mhide') { MSHOW = !MSHOW; render(); }
     else if (d.act==='sv') { st.sv = d.v; render(); }
+    else if (d.act==='syear') { st.sy = String(Number(st.sy || TODAY().slice(0,4)) + Number(d.v)); render(); }
     else if (d.act==='scity') { if (!SMAP) return; const c = showCities((D['追星紀錄']||[]).filter(r => r['日期'] < TODAY() && (st.sp==='全部' || showPerfs(r).includes(st.sp)))).find(x => x.name === d.v); if (c) { document.getElementById('smap').scrollIntoView({behavior:'smooth', block:'center'}); SMAP.setView([c.lat, c.lng], 12); } }
     else if (d.act==='slook') showLookup();
     else if (d.act==='slurl') { const b = $('#slurlBox'); if (b) { b.style.display = b.style.display==='none' ? '' : 'none'; const i = $('#slurl'); if (i && b.style.display==='') i.focus(); } }
