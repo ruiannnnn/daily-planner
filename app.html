@@ -208,6 +208,13 @@ svg.spark{width:100%;height:70px;display:block}
 #dataBar.ok{background:#B9DAA5}
 #dataBar.bad{background:#F2A497;pointer-events:auto;cursor:pointer}
 @media (min-width:900px){#dataBar{left:24px;bottom:24px}}
+#offBar.bad{left:14px;transform:none;background:#F2A497;color:#3E3A39;border:3px solid #3E3A39;font-size:14px;font-weight:700;padding:8px 16px;pointer-events:auto;cursor:pointer}
+#undoBar{position:fixed;left:14px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:45;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 104px);background:#3E3A39;color:#FFFCF6;font-size:14px;line-height:1.4;padding:6px 6px 6px 16px;border-radius:99px;box-shadow:0 3px 12px rgba(0,0,0,.18)}
+#undoBar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#undoBar button{flex:none;min-height:36px;padding:0 16px;border:0;border-radius:99px;background:#F6D27A;color:#3E3A39;font:inherit;font-weight:700;cursor:pointer}
+@media (min-width:900px){#undoBar{left:324px;bottom:24px}#offBar.bad{left:324px}}
+.clash{margin-top:6px;padding:7px 12px;border-radius:12px;background:#FBE4DE;color:#8A3B2B;font-size:13.5px;line-height:1.5}
+.clash.info{background:#E6F1F6;color:#46677C}
 body.has-offbar #toast{top:calc(44px + env(safe-area-inset-top))}
 .acchint{font-size:16px;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);font-variant-numeric:tabular-nums;letter-spacing:.06em}
 .acchint.on{background:#FBF1D9;border-color:#EAD39A}
@@ -2050,32 +2057,105 @@ const OFFLINE = !GAS && /offline/.test(location.hash);
 const Q_FNS = ['saveRow','saveRows','deleteRow','completeTask','reopenTask','toggleCheckIn','adjustQty','finishMedia','deleteProject','deleteTrip'];
 let QN = 0;
 function qPost(m){ try { window.top.postMessage(m, '*'); } catch(e) {} }
-function qAdd(fn, args){ QN++; qPost({dp:'qadd', item:{fn, args, t:Date.now()}}); offBar(); }
-function qGet(){ return new Promise(res => { if (window.top === window) return res([]); let done = false;
+/* 外殼頁面會幫忙保管清單；沒有外殼（直接開網址）時存在這台瀏覽器 */
+const qLocal = f => { let q = []; try { q = JSON.parse(localStorage.getItem('dpQueue') || '[]'); } catch(e) {} if (f) { f(q); try { localStorage.setItem('dpQueue', JSON.stringify(q)); } catch(e) {} } return q; };
+const qPush = item => CAM_OK ? qPost({dp:'qadd', item}) : qLocal(q => q.push(item));
+const qShift = () => CAM_OK ? qPost({dp:'qshift'}) : qLocal(q => q.shift());
+/* QL＝還沒存進試算表的修改；重新讀資料後要補回畫面上，不能讓打好的內容消失 */
+let QL = [], QLOCK = Promise.resolve();
+const Q_TRY = 3;   // 自動試幾次還失敗，就列出來讓使用者自己決定
+const Q_KEEP = ['saveRow','saveRows','deleteRow','reopenTask','finishMedia','deleteProject','deleteTrip'];   // 重送一次結果也一樣的動作
+const qStuck = () => QL.filter(q => (q.it.bad||0) >= Q_TRY);
+const withQ = f => { const p = QLOCK.then(f); QLOCK = p.catch(()=>{}); return p; };
+function qAdd(fn, args, err, apply){ const it = {fn, args, t:Date.now() + Math.random()}; if (err) { it.bad = 1; it.err = err; } QL.push({it, apply}); QN = QL.length; qPush(it); offBar(); }
+function qSync(items){ QL = items.map(it => { const old = QL.find(q => q.it.t === it.t); return {it, apply: old && old.apply}; }); QN = QL.length; }
+/* 逐筆改寫清單：f 回傳新的內容，回傳 null＝拿掉 */
+async function qRewrite(f){ const items = await qGet(), out = []; items.forEach(it => { const x = f(it); if (x) { qPush(x); out.push(x); } qShift(); }); const known = new Set(items.map(x => x.t)); qSync(out.concat(QL.map(q => q.it).filter(it => !known.has(it.t)))); offBar(); }
+function overlay(fresh){
+  QL.forEach(q => { if (!q.apply) { if (!fresh && /toggleCheckIn|adjustQty/.test(q.it.fn)) return; q.apply = optimistic(q.it.fn, q.it.args) || (() => {}); } q.apply(); });
+  if (UNDO) UNDO.ops.forEach(o => o.apply());
+  PENDING.forEach(p => p.apply()); }
+/* 同一筆資料之前有沒存成功的修改：跟這次的合在一起送，舊的才不會之後又蓋回來 */
+const qHas = (it, t, id) => it.args[0] === t && (it.fn === 'saveRow' ? String(it.args[1][keyOf(t)]) === id : it.fn === 'saveRows' ? it.args[1].some(o => String(o[keyOf(t)]) === id) : false);
+function sendJob(fn, args){
+  const t = args[0], id = fn === 'saveRow' ? String(args[1][keyOf(t)]) : fn === 'deleteRow' ? String(args[1]) : '';
+  if (!id || !QL.some(q => qHas(q.it, t, id))) return call(fn, ...args);
+  return withQ(async () => {
+    if (fn === 'saveRow') { const all = {}; QL.filter(q => qHas(q.it, t, id)).forEach(q => Object.assign(all, q.it.fn === 'saveRow' ? q.it.args[1] : q.it.args[1].find(o => String(o[keyOf(t)]) === id))); Object.keys(all).forEach(k => { if (!(k in args[1])) args[1][k] = all[k]; }); }
+    let res, err = null; try { res = await call(fn, ...args); } catch(e) { err = e; }
+    if (!err || Q_KEEP.includes(fn)) await qRewrite(it => { if (!qHas(it, t, id)) return it; if (it.fn === 'saveRow') return null; const rest = it.args[1].filter(o => String(o[keyOf(t)]) !== id); return rest.length ? Object.assign({}, it, {args:[t, rest], t:it.t + .001}) : null; });
+    if (err) throw err; return res; });
+}
+function qGet(){ return new Promise(res => { if (window.top === window) return res(qLocal()); let done = false;
   const on = e => { if (!e.data || e.data.dp !== 'q') return; done = true; window.removeEventListener('message', on); res(e.data.items || []); };
-  window.addEventListener('message', on); qPost({dp:'qget'}); setTimeout(() => { if (!done) { window.removeEventListener('message', on); res([]); } }, 800); }); }
+  window.addEventListener('message', on); qPost({dp:'qget'}); setTimeout(() => { if (!done) { window.removeEventListener('message', on); res(CAM_OK ? QL.length ? QL.map(q => q.it) : [] : qLocal()); } }, 800); }); }
 const netErr = e => !navigator.onLine || /network|NetworkError|Failed to fetch|Load failed|網路|連線|timed? ?out|伺服器沒有回應/i.test(String(e && e.message || e));
 function offBar(msg){ let b = $('#offBar'); const show = OFFLINE || QN > 0 || msg;
   document.body.classList.toggle('has-offbar', !!show);
   if (!show) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'offBar'; document.body.appendChild(b); }
-  b.textContent = msg || ((OFFLINE || !navigator.onLine ? '離線中' : '等待同步') + (QN ? ' · ' + QN + ' 筆待同步' : ' · 改的內容會先存在手機'));
+  const stuck = !msg && !OFFLINE && navigator.onLine ? qStuck().length : 0;
+  b.onclick = stuck ? failSheet : null; b.classList.toggle('bad', !!stuck);
+  b.textContent = stuck ? stuck + ' 筆還沒存進試算表，點這裡看 ›' : msg || ((OFFLINE || !navigator.onLine ? '離線中' : '等待同步') + (QN ? ' · ' + QN + ' 筆待同步' : ' · 改的內容會先存在手機'));
   b.classList.toggle('ok', !!msg && /✓/.test(msg)); }
 let FLUSHING = false;
-async function flushQueue(){
-  if (!GAS || FLUSHING) return 0; FLUSHING = true; let n = 0, bad = 0;
-  try { const items = await qGet(); QN = items.length; if (!items.length) { offBar(); return 0; }
-    offBar('同步離線時的 ' + items.length + ' 筆…');
-    for (const it of items) {
-      try { await callRetry(it.fn, it.args, 3); n++; }
-      catch(e) { if (netErr(e)) break; bad++; }   /* 資料本身有問題（例如已被刪除）：跳過這筆 */
-      qPost({dp:'qshift'}); QN = Math.max(0, QN - 1);
-    }
-    offBar(n ? '已同步 ' + n + ' 筆 ✓' + (bad ? '（' + bad + ' 筆沒辦法同步）' : '') : '');
-    setTimeout(() => offBar(), 2500);
-  } finally { FLUSHING = false; }
-  return n;
+function flushQueue(all){
+  if (!GAS || FLUSHING) return Promise.resolve(0); FLUSHING = true;
+  return withQ(async () => { let n = 0;
+    try { await Promise.race([QUEUE, new Promise(r => setTimeout(r, 8000))]);
+      const items = await qGet(); qSync(items); const go = it => all || (it.bad||0) < Q_TRY, todo = items.filter(go).length;
+      if (!todo) { offBar(); return 0; }
+      offBar('正在補存 ' + todo + ' 筆…');
+      for (const it of items) {
+        let keep = null;
+        if (!go(it)) keep = it;
+        else try { await callRetry(it.fn, it.args, it.bad ? 1 : 3); n++; }
+          catch(e) { if (netErr(e)) break; keep = Object.assign({}, it, {bad: all && it.bad >= Q_TRY ? it.bad : (it.bad||0) + 1, err: String(e.message||e).replace(/^Error:\s*/, '')}); }
+        if (keep) qPush(keep); qShift();
+        QL = QL.map(q => q.it.t === it.t ? (keep ? {it:keep, apply:q.apply} : null) : q).filter(Boolean); QN = QL.length;
+      }
+      offBar(n ? '已補存 ' + n + ' 筆 ✓' : ''); setTimeout(() => offBar(), n ? 2500 : 0);
+    } finally { FLUSHING = false; }
+    return n; });
 }
+/* 沒存成功的清單 */
+const Q_VERB = {deleteRow:'刪除', deleteProject:'刪除專案', deleteTrip:'刪除旅行', completeTask:'完成', reopenTask:'改回未完成', toggleCheckIn:'打卡', adjustQty:'改數量', finishMedia:'看完了'};
+function qLabel(it){ const [t, x] = it.args; if (it.fn === 'saveRows') return {n:'整批修改 ' + x.length + ' 筆', t};
+  if (it.fn === 'saveRow') { const r = Object.assign({}, (D[t]||[]).find(o => String(o[keyOf(t)]) === String(x[keyOf(t)])), x); return {n:titleOf(t, r), t}; }
+  return {n:Q_VERB[it.fn] || '修改', t: /^(deleteRow)$/.test(it.fn) ? t : /Task$/.test(it.fn) ? x || '待辦行程' : ''}; }
+function failSheet(){
+  const list = qStuck(); if (!list.length) { if ($('#failList')) closeSheet(); return; }
+  openSheet(`<h2>還沒存進試算表</h2><div class="small muted" style="line-height:1.6;margin:-4px 0 10px">Google 剛剛沒有存成功。內容還留在這台裝置上，可以再試一次。</div>
+    <section class="card" id="failList" style="margin:0 0 12px">${list.map(q => { const l = qLabel(q.it), w = new Date(q.it.t); return `<div class="row"><div class="main"><div class="t">${esc(l.n)}</div><div class="m">${esc([l.t, pad(w.getHours()) + ':' + pad(w.getMinutes()) + ' 修改'].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn" data-act="qdrop" data-id="${esc(q.it.t)}">不要了</button></div>`; }).join('')}</section>
+    <div class="actions"><button type="button" class="save" style="flex:1" data-act="qretry">再試一次</button></div>`);
+}
+/* ---------- 刪除後可以復原：先從畫面拿掉，過幾秒才真的刪 ---------- */
+let UNDO = null;
+const UNDO_MS = 8000;
+const undoTabs = (fn, a) => fn === 'deleteProject' ? ['專案','專案步驟','專案名單'] : fn === 'deleteTrip' ? ['旅遊','旅遊行程','旅遊清單'] : [a[0]];
+function runUndo(ops, text, again){
+  commitUndo();
+  const back = [];
+  ops = ops.map(([fn, args]) => { const tabs = undoTabs(fn, args), was = tabs.map(t => D[t]||[]), apply = optimistic(fn, args); apply();
+    tabs.forEach((t, i) => { const k = keyOf(t); was[i].forEach((r, at) => { if ((D[t]||[]).indexOf(r) < 0) back.push({t, at, r, id:String(r[k])}); }); });
+    return {fn, args, apply}; });
+  WGEN++; UNDO = {ops, back, again, timer:setTimeout(() => commitUndo(), UNDO_MS)};
+  let b = $('#undoBar'); if (!b) { b = document.createElement('div'); b.id = 'undoBar'; b.setAttribute('role','status'); document.body.appendChild(b); }
+  b.innerHTML = `<span>${esc(text)}</span><button type="button" data-act="undo">復原</button>`;
+  render(); return Promise.resolve();
+}
+function takeUndo(){ const u = UNDO; if (!u) return null; clearTimeout(u.timer); UNDO = null; const b = $('#undoBar'); if (b) b.remove(); return u; }
+function commitUndo(leaving){ const u = takeUndo(); if (!u) return;
+  /* 切走網站時連線可能會斷：先記進待同步，回來再送 */
+  u.ops.forEach(o => leaving && (GAS || OFFLINE) ? qAdd(o.fn, o.args, '', o.apply) : run(o.fn, o.args, '', true)); if (leaving) cacheNow(); }
+function undoNow(){ const u = takeUndo(); if (!u) return; WGEN++;
+  u.back.forEach(({t, at, r, id}) => { const l = (D[t]||[]).slice(), i = l.findIndex(x => String(x[keyOf(t)]) === id); if (i >= 0) l[i] = r; else l.splice(Math.min(at, l.length), 0, r); D[t] = l; });
+  cache(); render(); if (u.again && $('#sheet').classList.contains('show')) u.again(); toast('已復原 ✓', 1400); }
+const cut = (x, n) => { x = String(x||'').replace(/\s+/g,' '); return x.length > n ? x.slice(0, n) + '…' : x; };
+const delText = (t, id) => { const r = (D[t]||[]).find(x => String(x[keyOf(t)]) === String(id)); return '已刪除' + (r ? '「' + cut(titleOf(t, r), 12) + '」' : ''); };
+const delRow = (t, id, again) => runUndo([['deleteRow', [t, id]]], delText(t, id), again);
+document.addEventListener('visibilitychange', () => { if (document.hidden) commitUndo(true); });
+window.addEventListener('pagehide', () => commitUndo(true));
 async function offlineCall(fn, args){
   if (fn === 'getAll') return null;
   if (Q_FNS.includes(fn)) { qAdd(fn, args); return null; }
@@ -2117,7 +2197,7 @@ let PENDING = [];
 function mergeTables(r){
   const out = Object.assign({}, D || {});
   Object.keys(r).forEach(k => { if (k!=='_partial') out[k] = r[k]; });
-  D = out; PENDING.forEach(p => p.apply());
+  D = out; overlay();
   return D;
 }
 /* 先在畫面上改好（不用等試算表），寫入動作在背景依序送出 */
@@ -2187,30 +2267,33 @@ async function refreshData(manual, force){
     /* 讀取期間若有新的修改，這份資料已經過時：丟掉，存好後一定要再讀一次 */
     if (gen !== WGEN || PENDING.length) { lastFetch = 0; if (manual) toast('剛有新的修改，存好後再更新一次', 1800); QUEUE.then(() => setTimeout(() => refreshData(manual, true), 300)); return; }
     if (r._same) { dataSeen(); cache(); if (manual) toast('已經是最新的 ✓', 1200); }
-    else { D = r; dataSeen(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; if (manual) render(); else renderKeep(); if (manual) toast('已更新 ✓', 1200); }
+    else { D = r; overlay(true); dataSeen(); cache(); PHOTOS = null; WALL = null; TPHOTOS = null; if (manual) render(); else renderKeep(); if (manual) toast('已更新 ✓', 1200); }
     if ($('#dataBar')) dataBar('ok'); }
   catch(e){ if (id !== refreshId) return; if (manual) toast('更新失敗：'+(e.message||e), 3500); retryLater(); dataBar('bad'); }
   finally { if (id === refreshId) { refreshing = false; const b = document.querySelector('.refresh'); if (b) b.classList.remove('spin');
     if (refreshWant) { refreshWant = false; setTimeout(() => refreshData(true), 200); } } }
 }
-function run(fn, args, msg){
+function run(fn, args, msg, quiet){
+  if (UNDO && UNDO.ops.some(o => o.args[0] === args[0] && String(o.fn === 'saveRow' ? o.args[1].ID : o.args[1]) === String(fn === 'saveRow' ? args[1].ID : args[1]))) commitUndo();
   const apply = optimistic(fn, args);
   const job = apply ? { apply } : null;
   WGEN++;
-  if (job) { job.apply(); PENDING.push(job); render(); syncDot(); cache(); }
+  if (job) { job.apply(); PENDING.push(job); if (!quiet) render(); syncDot(); cache(); }
   else toast(msg||'儲存中…');
   const done = QUEUE.then(async () => {
-    try { await call(fn, ...args); }
+    try { await sendJob(fn, args); }
     catch(e){
       /* 網路斷了：改的內容留著，排進待同步，等有網路再送 */
-      if (job && GAS && Q_FNS.includes(fn) && netErr(e)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args); cache(); syncDot(); toast('沒有網路，先存在手機，恢復後會自動同步', 2600); return; }
+      if (job && GAS && Q_FNS.includes(fn) && netErr(e)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args, '', job.apply); cache(); syncDot(); toast('沒有網路，先存在手機，恢復後會自動同步', 2600); return; }
+      /* 伺服器出錯：打好的內容留著，過幾秒自動再試 */
+      if (job && GAS && Q_KEEP.includes(fn)) { PENDING = PENDING.filter(p => p!==job); qAdd(fn, args, String(e.message||e), job.apply); cache(); syncDot(); toast('剛剛沒有存成功，內容先留著，會自動再試', 3000); setTimeout(() => flushQueue().catch(()=>{}), 4000); return; }
       if (job) PENDING = PENDING.filter(p => p!==job);
       if (OFFLINE) { toast(String(e.message||e).replace(/^Error:\s*/,''), 2600); syncDot(); return; }
       toast('同步失敗：'+(e.message||e)+'，已重新讀取', 4000); syncDot(); return refreshData(false, true); }
     if (job) PENDING = PENDING.filter(p => p!==job);
     if (job) PENDING.forEach(p => p.apply());
     WGEN++; cache(); syncDot();
-    if (!PENDING.length) { renderKeep(); if (!job) toast('已儲存 ✓', 1000); }
+    if (!PENDING.length) { if (!quiet) renderKeep(); if (!job) toast('已儲存 ✓', 1000); }
   });
   QUEUE = done.catch(()=>{});
   return job ? Promise.resolve() : done;
@@ -2667,7 +2750,7 @@ function qaPreview(){
   box.innerHTML = r.name==='記帳'
     ? `<span class="qa-k">記帳</span>${esc(o['收支'])} ${money(o['金額'])} · ${esc(o['說明']||'（沒有說明）')} · ${o['分類'] ? esc(o['分類']) : '<b>分類待選</b>'} · ${esc(when(o['日期']))}${sw}`
     : `<span class="qa-k">待辦</span>${esc(o['標題']||'（還沒有標題）')} · ${esc(when(o['日期']))}${o['時間']?' '+esc(o['時間']):''}${o['重複']!=='無'?' · ↻ '+esc(o['重複']):''} <button type="button" class="qa-tag" data-act="qatags" style="--c:${tagColor(o['分類'])}"><i></i>${esc(o['分類'])} ▾</button>${sw}
-      ${st.qaTagOpen ? `<div class="qa-tags">${CAT_TASK.map(c => `<button type="button" class="qa-tag${c===o['分類']?' on':''}" data-act="qatag" data-v="${esc(c)}" style="--c:${tagColor(c)}"><i></i>${esc(c)}</button>`).join('')}</div>` : ''}`;
+      ${st.qaTagOpen ? `<div class="qa-tags">${CAT_TASK.map(c => `<button type="button" class="qa-tag${c===o['分類']?' on':''}" data-act="qatag" data-v="${esc(c)}" style="--c:${tagColor(c)}"><i></i>${esc(c)}</button>`).join('')}</div>` : ''}${o['分類']==='工作' ? '' : clashHtml(shiftClash(o['日期'], o['時間']))}`;
 }
 function qaSubmit(detail){
   const inp = $('#qaIn'); if (!inp) return; const v = inp.value.trim();
@@ -4208,19 +4291,22 @@ const SEARCH_SRC = [
   ['待辦行程','待辦／行程'],['工作事項','工作'],['重要日期','班級重要日期'],['筆記','筆記'],['記帳','記帳'],['追星紀錄','追星紀錄'],
   ['韋基行程','韋禮安行程'],['韋基作品','韋禮安作品'],['韋基巡演','巡演'],['韋基得獎','得獎'],['韋基收藏','收藏'],['貼文收藏','貼文收藏'],
   ['觀影閱讀','紀錄區'],['旅遊','旅遊'],['旅遊行程','旅遊行程'],['想去清單','想去清單'],['收納','收納'],['物品證件','物品證件'],
-  ['專案','專案'],['專案步驟','專案步驟'],['專案名單','專案名單'],['訂閱帳單','訂閱帳單'],['上課紀錄','上課紀錄'],['班級日誌','考試與作業'],['健康紀錄','健康紀錄']];
-const SKIP_K = new Set(['專案ID','名單狀態','ID','縮圖','檔案ID','緯度','經度','旅遊ID','行程ID','習慣']);
-function titleOf(t, r){ const k = (SCHEMA[t]||{}).label; return String((k && r[k]) || r['標題'] || r['名稱'] || r['活動名稱'] || r['作者'] || r['說明'] || r['項目'] || r['分類'] || r['班級'] || r['日期'] || '（未命名）'); }
-function dateOf(r){ for (const k of ['日期','截止日','上課日期','出發日','發行日','去過日期']) if (r[k]) return String(r[k]).slice(0,10); return ''; }
+  ['專案','專案'],['專案步驟','專案步驟'],['專案名單','專案名單'],['訂閱帳單','訂閱帳單'],['上課紀錄','上課紀錄'],['班級日誌','考試與作業'],['健康紀錄','健康紀錄'],
+  ['日記','日記'],['衣櫃','衣櫃'],['穿搭','穿搭'],['想買衣物','想買的衣物'],['鉤針作品','鉤針作品'],['鉤針材料','鉤針材料'],['鉤針工具','鉤針工具'],['鉤針技巧','鉤針技巧'],
+  ['美甲紀錄','美甲'],['購物清單','購物清單'],['帳號清單','帳號清單'],['靈感','靈感停車場'],['出缺勤','出缺勤'],['進度表','班級進度表']];
+const S_ROWS = t => t === '進度表' ? clsRows() : D[t]||[];
+const SKIP_K = new Set(['密碼提示','衣物','_src','_k','建立時間','更新時間','完成時間','專案ID','名單狀態','ID','縮圖','檔案ID','緯度','經度','旅遊ID','行程ID','習慣']);
+function titleOf(t, r){ const k = (SCHEMA[t]||{}).label; return String((k && r[k]) || r['標題'] || r['名稱'] || r['款式'] || (t==='日記' && r['日期'] ? niceW(r['日期']) : t==='進度表' ? r['內容'] : '') || r['活動名稱'] || r['作者'] || r['說明'] || r['項目'] || r['分類'] || r['班級'] || r['日期'] || '（未命名）'); }
+function dateOf(r){ for (const k of ['日期','截止日','上課日期','出發日','發行日','去過日期','停車日','購買日期']) if (r[k]) return String(r[k]).slice(0,10); return ''; }
 const nz = x => String(x).toLowerCase().replace(/臺/g,'台');
 function hl(text, q){ const s = String(text), i = nz(s).indexOf(nz(q)); if (i<0) return esc(s); return esc(s.slice(0,i)) + '<mark>' + esc(s.slice(i, i+q.length)) + '</mark>' + esc(s.slice(i+q.length)); }
 function snippet(text, q){ const s = String(text).replace(/\s+/g,' '), i = nz(s).indexOf(nz(q)); const a = Math.max(0, i-14); return (a?'…':'') + hl(s.slice(a, i+q.length+26), q) + (i+q.length+26 < s.length ? '…' : ''); }
 function doSearch(q){
   q = q.trim(); const box = $('#sres'); if (!box) return;
-  if (!q) { box.innerHTML = '<div class="empty">輸入關鍵字，會同時搜尋待辦、筆記、記帳、追星、韋基百科、貼文、旅遊、想去清單…</div>'; return; }
+  if (!q) { box.innerHTML = '<div class="empty">輸入關鍵字，待辦、筆記、日記、記帳、衣櫃、鉤針、購物清單、班級進度表…全部一起找</div>'; return; }
   const ql = nz(q); let total = 0;
   const groups = SEARCH_SRC.map(([t, label]) => {
-    const hits = (D[t]||[]).map(r => { const title = titleOf(t, r); if (nz(title).includes(ql)) return {r, title, sub:''};
+    const hits = S_ROWS(t).map(r => { const title = titleOf(t, r); if (nz(title).includes(ql)) return {r, title, sub:''};
         for (const k of Object.keys(r)) { if (SKIP_K.has(k)) continue; const v = r[k]; if (v==null || v==='' || typeof v==='boolean') continue; if (t==='筆記' && k==='內容' && isNoteHtml(v)) { const tx = noteText(v); if (nz(tx).includes(ql)) return {r, title, sub: k+'：'+snippet(tx, q)}; continue; } if (nz(v).includes(ql)) return {r, title, sub: k+'：'+snippet(v, q)}; }
         return null; }).filter(Boolean)
       .sort((a,b)=>dateOf(b.r).localeCompare(dateOf(a.r)));
@@ -4232,18 +4318,27 @@ function doSearch(q){
 let SEARCH_Q = '';
 function openSearch(){
   openSheet(`<h2>搜尋</h2><input id="sq" type="search" placeholder="搜尋全部內容" value="${esc(SEARCH_Q)}" autocomplete="off" style="width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 12px;font-size:16px;margin-bottom:10px"><div id="sres" class="sres"></div>`);
-  doSearch(SEARCH_Q);
+  doSearch(SEARCH_Q); if (GAS) clsFetch();
   setTimeout(()=>{ const i=$('#sq'); if (i) { i.focus(); i.select(); } }, 250);
 }
 function searchGo(t, id){
   closeSheet();
-  const r = (D[t]||[]).find(x=>String(x.ID)===String(id)); if (!r) return;
+  const r = S_ROWS(t).find(x=>String(x.ID)===String(id)); if (!r) return;
   setTimeout(() => {
     if (t==='筆記') openNote(id);
     else if (t==='貼文收藏') viewPost(id);
     else if (t==='觀影閱讀') viewRecord(id);
     else if (t==='旅遊') viewTrip(id);
     else if (t==='旅遊行程') viewTrip(r['旅遊ID']);
+    else if (t==='日記') { st.tab='more'; st.more='日記'; st.dy = r['日期']===TODAY() ? '' : r['日期']; st.dym = ''; render(); window.scrollTo(0,0); }
+    else if (t==='衣櫃') viewCloth(id);
+    else if (t==='穿搭') viewOutfit(id);
+    else if (t==='想買衣物') openForm('想買', id);
+    else if (/^鉤針/.test(t)) crView(id);
+    else if (t==='美甲紀錄') viewNail(id);
+    else if (t==='購物清單') openForm(r['清單']==='想買' ? '購物_想買' : '購物_補貨', id);
+    else if (t==='帳號清單') accView(id);
+    else if (t==='進度表') clsView(id);
     else if (t==='韋基行程') viewEvent(id);
     else if (t==='專案' || t==='專案步驟' || t==='專案名單') { st.tab='more'; st.more='專案'; st.proj = t==='專案' ? id : r['專案ID']; st.pjTab = t==='專案名單' ? '名單' : '步驟'; render(); window.scrollTo(0,0); }
     else openForm(t, id);
@@ -4345,6 +4440,7 @@ function clsSet(x){
   const same = old && JSON.stringify([old.rows, old.err, old.tab, old.canEdit]) === JSON.stringify([x.rows, x.err, x.tab, x.canEdit]);
   CLS = Object.assign({}, x, {at: x.err ? (old||{}).at : Date.now()}); if (D) D._cls = CLS; cache();
   if (!same && st.tab==='work') renderKeep();
+  if (!same && $('#sq') && $('#sheet').classList.contains('show')) doSearch(SEARCH_Q);
 }
 /* 一格裡的多個項目：「1.」「2.」或「1630-1700」開頭算新的一項，其他行接在上一項後面 */
 function clsSplit(t){
@@ -5120,7 +5216,7 @@ function journalSheet(d){
 }
 function journalSave(d){
   const txt = $('#jText').value.replace(/\s+$/,''), r = diaryOf(d);
-  if (!txt.trim()) { if (r && !dayPhotos(d).length) return ask('內容是空的，要刪除這天的日記嗎？', '', '刪除').then(ok => { if (ok) { run('deleteRow', ['日記', r.ID]); closeSheet(); } }); closeSheet(); return; }
+  if (!txt.trim()) { if (r && !dayPhotos(d).length) return ask('內容是空的，要刪除這天的日記嗎？', '', '刪除').then(ok => { if (ok) { delRow('日記', r.ID); closeSheet(); } }); closeSheet(); return; }
   run('saveRow', ['日記', r ? {ID:r.ID, '內容':txt, '更新時間':nowStr()} : {'日期':d, '內容':txt, '建立時間':nowStr(), '更新時間':nowStr()}]);
   closeSheet(); toast('寫好了 ✓', 1000);
 }
@@ -6538,6 +6634,26 @@ function shiftOn(d){
   const r = R[kind];
   return r.on && r.s ? {s:r.s, e:r.e} : null;
 }
+/* 新增行程時對照班表：回傳 {bad, t}；bad＝時間撞到上班 */
+function shiftClash(d, time, end, dz){
+  if (!d) return null;
+  if (dz && dz > d) { const n = Math.min(60, diff(dz, d)) + 1, w = [...Array(n)].map((_, i) => addDays(d, i)).filter(x => { const s = shiftOn(x); return s && !s.off; });
+    return w.length ? {bad:1, t:'這 ' + n + ' 天裡有 ' + w.length + ' 天要上班：' + w.slice(0, 5).map(md).join('、') + (w.length > 5 ? '…' : '')} : null; }
+  const s = shiftOn(d), a = toMin(time); if (!s || s.off || a === null) return null;
+  const s0 = toMin(s.s), e0 = toMin(s.e); if (s0 === null || e0 === null) return null;
+  const z = toMin(end), b = z !== null && z > a ? z : a + 60;   /* 沒填結束時間：跟時間軸一樣當作 1 小時 */
+  const on = s.s + '–' + s.e;
+  return a < e0 && b > s0 ? {bad:1, t:'撞班：這天上班 ' + on} : {bad:0, t:'這天上班 ' + on + '，時間沒有撞到'};
+}
+const clashHtml = c => c ? `<div class="clash${c.bad ? '' : ' info'}">${c.bad ? '⚠️ ' : ''}${esc(c.t)}</div>` : '';
+function clashForm(){
+  const f = $('#form'); if (!f || !/^(待辦行程|追星紀錄|韋基行程)$/.test(f.dataset.name) || !f['時間']) return;
+  let box = $('#clashBox'); if (!box) { box = document.createElement('div'); box.id = 'clashBox'; f['時間'].closest('.f').appendChild(box); }
+  const tag = f.querySelector('[data-chips="分類"] .on'), v = k => f[k] ? f[k].value : '';
+  const h = tag && tag.dataset.v === '工作' ? '' : clashHtml(shiftClash(v('日期'), v('時間'), v('結束時間'), v('結束日期')));
+  if (box.innerHTML !== h) box.innerHTML = h;
+}
+['input','change','click'].forEach(k => document.addEventListener(k, e => { if (e.target.closest && e.target.closest('#form')) setTimeout(clashForm, 0); }));
 /* 特別期間（寒暑假等）：同一個群組有平日、假日兩列 */
 function shiftPeriods(){
   const g = {};
@@ -7142,7 +7258,7 @@ function saveNote(final){
   /* 自動儲存也排進同一個佇列：畫面上的資料先更新，換到別篇再換回來才不會看到舊內容 */
   const job = { apply: () => upLocal('筆記', o) }, drop = () => { PENDING = PENDING.filter(p => p!==job); };
   WGEN++; job.apply(); PENDING.push(job);
-  const sent = QUEUE.then(() => call('saveRow','筆記', o)); QUEUE = sent.catch(()=>{});
+  const sent = QUEUE.then(() => sendJob('saveRow', ['筆記', o])); QUEUE = sent.catch(()=>{});
   sent.then(() => { drop(); PENDING.forEach(p => p.apply()); WGEN++; cache(); if (st.tab==='notes') { const l=$('#notes-list'); if (l) l.innerHTML = notesList(); } paintNoteSide(); if (NOTE && NOTE.ID===o.ID) $('#noteWhen').textContent = '已自動儲存 '+o['更新時間'].slice(11); })
     .catch(() => { drop(); if (NOTE && NOTE.ID===o.ID) { NOTE.sig=''; return; }
       /* 已經換到別篇：這篇如果沒有更新的版本，就再存一次 */
@@ -7501,7 +7617,7 @@ function openForm(name, id, preset, after){
   const kidHtml = isTask && rec && !rec['父ID'] ? kidsBox(name, rec.ID) : '';
   openSheet(`<h2>${rec?'編輯':'新增'}${sc.name}</h2>${parLink}${bkBtn}${kidHtml}<form id="form" novalidate data-name="${name}" data-id="${esc(rec?rec[key]:'')}">${fields}
     <div class="actions">${rec?'<button type="button" class="del" data-act="delete">刪除</button>':''}<button class="save" type="submit">儲存</button></div></form>`);
-  fillCats(); fillSubj(); applyVis(); wkFormDate();
+  fillCats(); fillSubj(); applyVis(); wkFormDate(); clashForm();
   const first = $('#form input:not([readonly])'); if (first && !rec && first.type!=='date') setTimeout(()=>first.focus(), 260);
 }
 function visWrap(f, html){
@@ -7639,7 +7755,7 @@ document.addEventListener('click', e => {
   if (d.tplan) { const t=(D['旅遊']||[]).find(x=>x.ID===d.tplan); openForm('旅遊行程', null, {'旅遊ID':d.tplan,'日期':t&&t['出發日']||TODAY()}, () => viewTrip(d.tplan)); return; }
   if (d.tpedit) { const tid=d.tripId; openForm('旅遊行程', d.tpedit, null, () => viewTrip(tid)); return; }
   if (d.tcheck) { const c=(D['旅遊清單']||[]).find(x=>x.ID===d.tcheck), tid=d.tripId; el.classList.toggle('on'); el.closest('.row').classList.toggle('done'); call('saveRow','旅遊清單',{ID:c.ID,'完成':!isOn(c['完成'])}).then(r=>{ D=r; cache(); if ($('#sheet').classList.contains('show')) viewTrip(tid); }); return; }
-  if (d.tcdel) { const tid=d.tripId; call('deleteRow','旅遊清單',d.tcdel).then(r=>{ D=r; cache(); viewTrip(tid); }); return; }
+  if (d.tcdel) { const tid=d.tripId; delRow('旅遊清單', d.tcdel, () => viewTrip(tid)); viewTrip(tid); return; }
   if (d.tcadd) { const v=$('#tcNew').value.trim(); if (!v) { $('#tcNew').focus(); return; } const tid=d.tcadd; toast('加入中…'); call('saveRow','旅遊清單',{'旅遊ID':tid,'項目':v,'完成':false}).then(r=>{ D=r; cache(); toast('已加入 ✓',1000); viewTrip(tid); setTimeout(()=>{ const i=$('#tcNew'); if(i) i.focus(); },50); }); return; }
   if (d.tcpreset) { const tid=d.tcpreset; toast('套用中…'); call('saveRows','旅遊清單', PACKING.map(x=>({'旅遊ID':tid,'項目':x,'完成':false}))).then(r=>{ D=r; cache(); toast('已套用 ✓',1000); viewTrip(tid); }); return; }
   if (d.wev) { viewEvent(d.wev); return; }
@@ -7717,7 +7833,7 @@ document.addEventListener('click', e => {
     else if (d.act==='gfedit') giftEdit(id, false);
     else if (d.act==='gfsave') giftSave(id, d.v==='1');
     else if (d.act==='gfundo') { run('saveRow', ['旅遊清單', {ID:id, '完成':false}]); giftSheet(GF.tid); }
-    else if (d.act==='gfdel') { run('deleteRow', ['旅遊清單', id]); toast('刪除了', 900); giftSheet(GF.tid); }
+    else if (d.act==='gfdel') { { const tid = GF.tid; delRow('旅遊清單', id, () => giftSheet(tid)); giftSheet(tid); } }
     else if (d.act==='navmore') { st.tab = 'more'; st.more = d.v; render(); scrollTo(0,0); }
     else if (d.act==='navedit') { NAVEDIT = !NAVEDIT; render(); if (!NAVEDIT) toast('順序已儲存 ✓', 1100); }
     else if (d.act==='navmv') navMove(d.id, Number(d.v));
@@ -7742,7 +7858,7 @@ document.addEventListener('click', e => {
     else if (d.act==='pkunhide') { run('saveRow', ['旅遊清單', {ID:id, '隱藏':false}]); packSheet(PK.tid, true); }
     else if (d.act==='pkmove') { run('saveRow', ['旅遊清單', {ID:id, '行李':d.v}]); toast('移到' + d.v + '行李了', 1200); packSheet(PK.tid); }
     else if (d.act==='pkrename') { const c = packAll(PK.tid).find(x=>x.ID===id); const n = c && prompt('改名字', c['項目']); if (n && n.trim()) run('saveRow', ['旅遊清單', {ID:id, '項目':n.trim()}]); packSheet(PK.tid); }
-    else if (d.act==='pkdel') { run('deleteRow', ['旅遊清單', id]); toast('刪除了', 900); packSheet(PK.tid); }
+    else if (d.act==='pkdel') { { const tid = PK.tid; delRow('旅遊清單', id, () => packSheet(tid)); packSheet(tid); } }
     else if (d.act==='pktpl') packApplyTpl(id, false);
     else if (d.act==='pktodo') packApplyTpl(id, true);
     else if (d.act==='jaddph') { JUP = d.v; }
@@ -7750,7 +7866,7 @@ document.addEventListener('click', e => {
     else if (d.act==='jphback') journalSheet(d.v);
     else if (d.act==='jphdel') { const p = (JPH||[]).find(x=>x.ID===id); if (!p) return; const dd = String(p['日期']).slice(0,10); ask('刪除這張照片？', '', '刪除').then(ok => { if (!ok) return; JPH = JPH.filter(x=>x.ID!==id); call('deletePhoto', id, '日記照片').catch(e => toast('刪除失敗：' + (e.message||e), 4000)); toast('刪除了', 900); journalSheet(dd); }); }
     else if (d.act==='jsave') journalSave(d.v);
-    else if (d.act==='jdel') { const r = diaryOf(d.v); ask('刪除這天的日記？', '刪除後無法復原', '刪除').then(ok => { if (ok && r) { run('deleteRow', ['日記', r.ID]); toast('刪除了', 900); } }); }
+    else if (d.act==='jdel') { const r = diaryOf(d.v); ask('刪除這天的日記？', '刪除後幾秒內可以按「復原」。', '刪除').then(ok => { if (ok && r) delRow('日記', r.ID); }); }
     else if (d.act==='pstart') { run('saveRow', ['經期', {'開始日':TODAY(), '結束日':'', '備註':''}]); toast('記下來了，照顧好自己 🌸', 1600); }
     else if (d.act==='pend') { run('saveRow', ['經期', {ID:id, '結束日':TODAY()}]); toast('記下來了 ✓', 1100); }
     else if (d.act==='pday') periodDay(d.v);
@@ -7769,7 +7885,7 @@ document.addEventListener('click', e => {
     else if (d.act==='shwardrobe') { st.more = '衣櫃'; st.wd = '想買'; render(); window.scrollTo(0,0); }
     else if (d.act==='say') say(d.from ? ($(d.from)||{}).value : d.t);
     else if (d.act==='wsave') wordSave(id, !!d.again);
-    else if (d.act==='wdel') { const w = words().find(x=>x.ID===id); ask('刪除「' + (w?w['單字']:'') + '」？', '', '刪除').then(ok => { if (!ok) return; run('deleteRow', ['單字本', id]); wordBack(); }); }
+    else if (d.act==='wdel') { const w = words().find(x=>x.ID===id); ask('刪除「' + (w?w['單字']:'') + '」？', '', '刪除').then(ok => { if (!ok) return; delRow('單字本', id); wordBack(); }); }
     else if (d.act==='wlist') { WDS.back = null; wordList(id || '全部'); }
     else if (d.act==='wlbook') { WL.book = d.v; wordList(); }
     else if (d.act==='wlsort') { WL.sort = d.v; wordList(); }
@@ -7830,7 +7946,7 @@ document.addEventListener('click', e => {
     else if (d.act==='wcday') wearDayView(d.v);
     else if (d.act==='wlogday') { if (d.v > TODAY()) return toast('不能記未來的日期', 1500); wearPick(d.v); }
     else if (d.act==='wmon') { const m0 = st.wcm || TODAY().slice(0,7); st.wcm = d.v==='0' ? TODAY().slice(0,7) : shiftM(m0+'-01', Number(d.v)).slice(0,7); render(); }
-    else if (d.act==='wunlog') { const wd0 = (wears().find(w=>w.ID===id)||{})['日期'], fromDay = !!el.closest('#sheet'); ask('刪除這筆穿著紀錄？','衣物和穿搭本身不會被刪除。','刪除').then(ok=>{ if (ok) run('deleteRow',['穿著紀錄', id]).then(()=>{ if (fromDay && wd0) wearDayView(wd0); }); else if (fromDay && wd0) wearDayView(wd0); }); }
+    else if (d.act==='wunlog') { const wd0 = (wears().find(w=>w.ID===id)||{})['日期'], fromDay = !!el.closest('#sheet'); ask('刪除這筆穿著紀錄？','衣物和穿搭本身不會被刪除。','刪除').then(ok=>{ if (ok) delRow('穿著紀錄', id, fromDay && wd0 ? () => wearDayView(wd0) : null).then(()=>{ if (fromDay && wd0) wearDayView(wd0); }); else if (fromDay && wd0) wearDayView(wd0); }); }
     else if (d.act==='alarm') { const fm = $('#form'); if (!fm) return; const tm = (fm.querySelector('[name="時間"]')||{}).value || '', title = ((fm.querySelector('[name="標題"]')||{}).value || '待辦').trim();
       if (!/^\d{1,2}:\d{2}/.test(tm)) return toast('先填「開始時間」，鬧鐘才知道幾點響', 2200);
       const day = (fm.querySelector('[name="日期"]')||fm.querySelector('[name="截止日"]')||{}).value || '';
@@ -7922,7 +8038,7 @@ document.addEventListener('click', e => {
       if (OB.id) o.ID=OB.id; else o['建立時間']=nowStr();
       if (OB.layout) { const its = OB.layout.filter(x => OB.sel.includes(x.id)).map(x => Object.assign({id:x.id, x:+x.x.toFixed(1), y:+x.y.toFixed(1), w:+x.w.toFixed(1), r:x.r||0, z:x.z||1}, x.h ? {h:x.h} : {})); o['版面'] = JSON.stringify(OB.layout.form ? {form:1, items:its} : its); }
       const wearNow = OB.wearToday; closeSheet(); OB=null; if (st.tab==='more' && st.more==='衣櫃' && !wearNow) st.wd='穿搭'; run('saveRow',['穿搭',o]); if (wearNow) logWear(o.ID, o['衣物'].split(','), TODAY()); }
-    else if (d.act==='obdel') { const oid=OB&&OB.id; if (!oid) return; ask('刪除這套穿搭？','衣物本身不會被刪除。','刪除').then(ok=>{ if (ok) { OB=null; run('deleteRow',['穿搭',oid],'刪除中…'); } }); }
+    else if (d.act==='obdel') { const oid=OB&&OB.id; if (!oid) return; ask('刪除這套穿搭？','衣物本身不會被刪除。','刪除').then(ok=>{ if (ok) { OB=null; delRow('穿搭', oid); } }); }
     else if (d.act==='popen') { st.proj=id; st.pjTab='步驟'; st.pjF='全部'; render(); window.scrollTo(0,0); }
     else if (d.act==='pback') { st.proj=null; render(); }
     else if (d.act==='pjlist') { st.pjList=d.v; render(); }
@@ -7972,6 +8088,9 @@ document.addEventListener('click', e => {
     else if (d.act==='calhide') { try { localStorage.setItem('calHideDaily', calHideDaily() ? '0' : '1'); } catch(e){} toast(calHideDaily() ? '月曆不顯示每天重複的事項（今日和時間軸照常顯示）' : '月曆顯示每天重複的事項', 2200); render(); }
     else if (d.act==='search') openSearch();
     else if (d.act==='sgo') searchGo(d.t, d.id);
+    else if (d.act==='undo') undoNow();
+    else if (d.act==='qretry') { el.disabled = true; el.textContent = '正在重新存…'; flushQueue(true).then(n => { const left = qStuck().length; if (n) refreshData(false, true); if ($('#failList')) failSheet(); if (!left) toast('都存好了 ✓', 1600); else toast('還是沒有存成功，內容會繼續留著', 2600); }).catch(() => failSheet()); }
+    else if (d.act==='qdrop') { const q = QL.find(x => String(x.it.t) === id); if (!q) return failSheet(); ask('不要這筆修改了？', '「' + esc(qLabel(q.it).n) + '」這次的修改會丟掉，改回試算表裡的樣子。', '丟掉').then(ok => { if (!ok) return failSheet(); withQ(() => qRewrite(it => String(it.t) === id ? null : it)).then(() => refreshData(true, true)); }); }
     else if (d.act==='ycal') { st.calYear = (st.calYear || +TODAY().slice(0,4)) + Number(d.dir); render(); }
     else if (d.act==='yday') openYearDay(d.date);
     else if (d.act==='ygo') { closeSheet(); st.calMode='月曆'; st.calMonth=d.date.slice(0,7); st.calDay=d.date; render(); window.scrollTo(0,0); }
@@ -8044,7 +8163,7 @@ document.addEventListener('click', e => {
     else if (d.act==='note-close') closeNote();
     else if (d.act==='note-new') jumpNote(null);
     else if (d.act==='note-pin'){ NOTE.pin=!NOTE.pin; $('#pinBtn').classList.toggle('on',NOTE.pin); }
-    else if (d.act==='note-del'){ const id2=NOTE.ID, isNew=NOTE.isNew; ask('刪除這則筆記？','刪除後無法復原。','刪除').then(ok=>{ if(!ok) return; NOTE=null; $('#editor').classList.remove('show'); if(!isNew) run('deleteRow',['筆記',id2],'刪除中…'); else render(); }); }
+    else if (d.act==='note-del'){ const id2=NOTE.ID, isNew=NOTE.isNew; ask('刪除這則筆記？','刪除後幾秒內可以按「復原」。','刪除').then(ok=>{ if(!ok) return; NOTE=null; $('#editor').classList.remove('show'); if(!isNew) delRow('筆記', id2); else render(); }); }
     else if (d.act==='acct') viewAcct(d.v);
     else if (d.act==='kview') viewStorage(id);
     else if (d.act==='shiftset') shiftSetSheet();
@@ -8054,7 +8173,7 @@ document.addEventListener('click', e => {
       const p = d.k ? shiftPeriods().find(x=>x.key===d.k) : null, key = p ? p.key : 'P' + Date.now().toString(36), name = $('#ppName').value.trim() || '特別期間';
       ['平日','假日'].forEach(k => { const o = {'類型':'期間','星期':k,'群組':key,'名稱':name,'生效日':from,'結束日':to,'上班':$('#pp'+k+'On').checked,'開始':$('#pp'+k+'S').value,'結束':$('#pp'+k+'E').value}; if (p && p[k].id) o.ID = p[k].id; run('saveRow',['班表', o]); });
       toast(name+' 班表已儲存 ✓', 1400); shiftSetSheet(); }
-    else if (d.act==='ppdel') { const p = shiftPeriods().find(x=>x.key===d.k); if (!p) return; ask('刪除「'+p.name+'」？','這段期間會回到固定班表。','刪除').then(ok => { if (!ok) return; ['平日','假日'].forEach(k => { if (p[k].id) run('deleteRow',['班表', p[k].id]); }); }); }
+    else if (d.act==='ppdel') { const p = shiftPeriods().find(x=>x.key===d.k); if (!p) return; ask('刪除「'+p.name+'」？','這段期間會回到固定班表。','刪除').then(ok => { if (!ok) return; runUndo(['平日','假日'].filter(k => p[k].id).map(k => ['deleteRow', ['班表', p[k].id]]), '已刪除「' + cut(p.name, 12) + '」'); }); }
     else if (d.act==='shiftday') shiftDaySheet(d.d);
     else if (d.act==='shiftoff') { const x = shiftEx(d.d); run('saveRow',['班表', Object.assign(x?{ID:x.ID}:{}, {'類型':'例外','日期':d.d,'上班':false,'開始':'','結束':'','備註':''})]); toast(nice(d.d)+' 設為放假', 1300); }
     else if (d.act==='shiftreset') { const x = shiftEx(d.d); closeSheet(); if (x) run('deleteRow',['班表', x.ID]); }
@@ -8109,7 +8228,7 @@ document.addEventListener('click', e => {
     else if (d.act==='check'){ el.classList.toggle('on'); el.querySelector('.check')?.classList.toggle('on'); run('toggleCheckIn',[id, d.date||TODAY()],'打卡中…'); }
     else if (d.act==='pay'){ const s=(D['訂閱帳單']||[]).find(x=>x.ID===id); ask('已扣款？',`會記一筆「${esc(s['名稱'])} ${money(s['金額'])}」到記帳，並把下次扣款日往後推一期。`,'記帳').then(ok=>ok&&run('paySubscription',[id],'已記帳，更新下次扣款日…')); }
     else if (d.act==='finish') run('finishMedia',[id],'恭喜看完！');
-    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; { const t=(D[n]||[]).find(x=>x.ID===i); if ((n==='待辦行程'||n==='工作事項') && isRep(t) && !kidsOf(n,i).length) { const dk=n==='工作事項'?'截止日':'日期'; repDelete(n, t, FORM_OCC && FORM_OCC>=t[dk] ? FORM_OCC : t[dk], cb); return; } } ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':(n==='待辦行程'||n==='工作事項')&&kidsOf(n,i).length?'裡面的 '+kidsOf(n,i).length+' 個小步驟也會一起刪除。':'刪除後無法復原（試算表的版本記錄仍可找回）。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return run('deleteProject',[i],'刪除中…'); } ((n==='待辦行程'||n==='工作事項') && kidsOf(n,i).length ? (kidsOf(n,i).forEach(k=>run('deleteRow',[n,k.ID])), run('deleteRow',[n,i],'刪除中…')) : n==='旅遊' ? run('deleteTrip',[i],'刪除中…') : run('deleteRow',[n,i],'刪除中…')).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
+    else if (d.act==='delete'){ const f=$('#form'), n=tblOf(f.dataset.name), i=f.dataset.id; const cb=AFTER; AFTER=null; { const t=(D[n]||[]).find(x=>x.ID===i); if ((n==='待辦行程'||n==='工作事項') && isRep(t) && !kidsOf(n,i).length) { const dk=n==='工作事項'?'截止日':'日期'; repDelete(n, t, FORM_OCC && FORM_OCC>=t[dk] ? FORM_OCC : t[dk], cb); return; } } ask(n==='旅遊'?'刪除這趟旅行？':n==='專案'?'刪除這個專案？':'刪除這筆資料？', n==='旅遊'?'這趟旅行的每日行程和行前清單也會一起刪除。':n==='專案'?'步驟和名單會一起刪除；記帳裡的花費會保留。':(n==='待辦行程'||n==='工作事項')&&kidsOf(n,i).length?'裡面的 '+kidsOf(n,i).length+' 個小步驟也會一起刪除。':'刪除後幾秒內可以按「復原」。','刪除').then(ok=>{ if (!ok) return; if (n==='專案') { if (st.proj===i) st.proj=null; return runUndo([['deleteProject', [i]]], delText('專案', i)); } ((n==='待辦行程'||n==='工作事項') && kidsOf(n,i).length ? runUndo(kidsOf(n,i).map(k=>['deleteRow',[n,k.ID]]).concat([['deleteRow',[n,i]]]), delText(n,i)) : n==='旅遊' ? runUndo([['deleteTrip',[i]]], delText(n,i)) : delRow(n, i, cb)).then(()=>{ if (cb && n!=='旅遊') cb(); }); }); }
     else if (d.act==='rdel'){ closeSheet(); const f=askCb; askCb=null; f && f(d.v||''); }
     else if (d.act==='ask-yes'||d.act==='ask-no'){ closeSheet(); askCb&&askCb(d.act==='ask-yes'); askCb=null; }
   }
@@ -8134,22 +8253,22 @@ function askRepeatDel(occ){ return new Promise(res => { askCb = v => res(v); ope
 function repDelete(n, t, occ, cb){
   const dk = n==='工作事項' ? '截止日' : '日期', d0 = t[dk];
   askRepeatDel(occ).then(v => { if (!v) return;
-    let p;
+    let op, text;
     if (v==='future') {
-      if (occ <= d0) p = run('deleteRow', [n, t.ID], '刪除中…');
-      else p = run('saveRow', [n, {ID:t.ID, '重複結束':addDays(occ, -1)}], '刪除中…');
-      toast(occ <= d0 ? '已刪除這個重複事項' : '已刪除 ' + nice(occ) + ' 以後的', 1600);
+      if (occ <= d0) op = ['deleteRow', [n, t.ID]];
+      else op = ['saveRow', [n, {ID:t.ID, '重複結束':addDays(occ, -1)}]];
+      text = occ <= d0 ? '已刪除這個重複事項' : '已刪除 ' + nice(occ) + ' 以後的';
     } else if (occ <= d0) {
       const nd = nextOcc(t, dk, d0);
-      if (!nd) p = run('deleteRow', [n, t.ID], '刪除中…');
-      else { const o = {ID:t.ID, [dk]:nd}; if (t['結束日期'] && t['結束日期'] > d0) o['結束日期'] = addDays(nd, diff(t['結束日期'], d0)); p = run('saveRow', [n, o], '刪除中…'); }
-      toast('已刪除 ' + nice(occ) + ' 這一次', 1600);
+      if (!nd) op = ['deleteRow', [n, t.ID]];
+      else { const o = {ID:t.ID, [dk]:nd}; if (t['結束日期'] && t['結束日期'] > d0) o['結束日期'] = addDays(nd, diff(t['結束日期'], d0)); op = ['saveRow', [n, o]]; }
+      text = '已刪除 ' + nice(occ) + ' 這一次';
     } else {
       const sk = String(t['略過日期']||'').split(/[,，\s]+/).filter(Boolean); if (!sk.includes(occ)) sk.push(occ);
-      p = run('saveRow', [n, {ID:t.ID, '略過日期':sk.join(',')}], '刪除中…');
-      toast('已刪除 ' + nice(occ) + ' 這一次', 1600);
+      op = ['saveRow', [n, {ID:t.ID, '略過日期':sk.join(',')}]];
+      text = '已刪除 ' + nice(occ) + ' 這一次';
     }
-    if (p && cb) p.then(cb);
+    runUndo([op], text, cb); if (cb) cb();
   });
 }
 let askCb=null;
@@ -8506,7 +8625,7 @@ const Local = (() => {
 applyFonts();
 (async function init(){
   if (OFFLINE) { let c = await cacheFromShell(); try { if (c) { D = JSON.parse(c); } } catch(e) { D = null; }
-    window.__booted = true; QN = (await qGet()).length; offBar();
+    window.__booted = true; qSync(await qGet()); offBar();
     if (D) render(); else $('#app').innerHTML = '<div class="loading" style="line-height:1.8">離線中，手機裡還沒有存資料。<br>等有網路時打開一次就可以了。</div>';
     window.addEventListener('online', () => { offBar('網路恢復了，同步中…'); qPost({dp:'goonline'}); });
     return; }
@@ -8516,16 +8635,16 @@ applyFonts();
     D = mine && shell ? ((Number(shell._at)||0) >= (Number(mine._at)||0) ? shell : mine) : (mine || shell);
     try { if (D) { render(); dataBar('load'); window.__booted = true; } } catch(e){ D = null; }
     appNewVerNote(); }
-  if (GAS) { try { await flushQueue(); } catch(e) {}
+  if (GAS) { try { await flushQueue(true); } catch(e) {}
     /* 待同步的修改：恢復網路、從別的 App（例如捷徑）切回來、每 20 秒，都再送一次 */
-    const reflush = () => { if (QN > 0 && !FLUSHING) flushQueue().then(n => { if (n) refreshData(false, true); }).catch(()=>{}); };
-    window.addEventListener('online', reflush);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(reflush, 600); });
-    window.addEventListener('pageshow', () => setTimeout(reflush, 600));
-    setInterval(reflush, 20000); }
+    const reflush = all => { if ((all === true ? QN : QN - qStuck().length) > 0 && !FLUSHING) flushQueue(all === true).then(n => { if (n) refreshData(false, true); }).catch(()=>{}); };
+    window.addEventListener('online', () => reflush(true));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(() => reflush(true), 600); });
+    window.addEventListener('pageshow', () => setTimeout(() => reflush(true), 600));
+    setInterval(() => reflush(), 20000); }
   if (D && GAS) { await refreshData(false, true); appCheck(); return; }
   try { const r = await fetchAll('none', 3); if (!r) throw new Error('伺服器回傳空資料');
-    D = r; dataSeen(); cache(); render(); window.__booted = true; appCheck(); }
+    D = r; overlay(true); dataSeen(); cache(); render(); window.__booted = true; appCheck(); }
   catch(e){ window.__booted = true;
     const msg = String(e.message||e).replace(/^Error:\s*/,'');
     $('#app').innerHTML = `<div class="loading" style="line-height:1.8">讀取失敗：${esc(msg)}<br><button class="btn solid" style="margin-top:12px" onclick="location.reload()">重新載入</button></div>`; }
