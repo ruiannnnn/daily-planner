@@ -2053,8 +2053,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202612310824';
-const APP_NOTE = '貼文收藏裡的網址可以直接點開了';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202612310905';
+const APP_NOTE = '平板分割畫面收起鍵盤後，畫面不會再卡在中間';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -7538,6 +7538,11 @@ function noteChanged(){ fmtState(); if (NOTE) { clearTimeout(noteTimer); noteTim
   ed.addEventListener('paste', e => { const cd = e.clipboardData || window.clipboardData; const imgs = cd ? [...(cd.items||[])].filter(it => it.kind==='file' && /^image\//.test(it.type)).map(it => it.getAsFile()).filter(Boolean) : [];
     if (imgs.length) { e.preventDefault(); e.stopPropagation(); insertNoteImages(imgs); return; }
     const t = cd.getData('text/plain'); if (t == null) return; e.preventDefault(); document.execCommand('insertText', false, t); });
+  // 告訴主畫面外殼現在有沒有在打字：平板分割畫面收鍵盤後，外殼才知道要把網站放回原本的大小
+  if (window.top !== window) { let was = false, tm = null;
+    const typing = () => { const a = document.activeElement; return !!a && (a.isContentEditable || a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/.test(a.type))); };
+    const tell = () => { const on = typing(); if (on !== was) { was = on; try { window.top.postMessage({dp:'typing', on}, '*'); } catch(e) {} } clearTimeout(tm); if (on) tm = setTimeout(tell, 500); };
+    document.addEventListener('focusin', tell); document.addEventListener('focusout', () => setTimeout(tell, 60)); }
   // 工具列跟著鍵盤上移
   const vv = window.visualViewport;
   // 鍵盤打開時（或主畫面外殼把網站縮到鍵盤上方時），拿掉底部給 Home 橫條的留白

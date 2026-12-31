@@ -24,7 +24,7 @@
 </head>
 <body>
 <div id="sa"></div>
-<div id="loading"><div><img src="apple-touch-icon.png" alt="">翻開手帳中…<div style="font-size:11px;opacity:.5;margin-top:6px;text-align:center">v5</div></div></div>
+<div id="loading"><div><img src="apple-touch-icon.png" alt="">翻開手帳中…<div style="font-size:11px;opacity:.5;margin-top:6px;text-align:center">v6</div></div></div>
 <div id="msg"><h1>Daily Planner</h1>還沒有設定網址。請在 Apps Script 編輯器執行 <b>setupKey</b>，把執行記錄裡「#u=…&amp;k=…」那段接在這個網頁網址後面再打開，然後再加入主畫面。</div>
 <script>
   // 網址片段格式：#u=<Apps Script 部署網址>&k=<密碼>
@@ -73,6 +73,7 @@
       if (e.data.dp === 'qget') { try { e.source.postMessage({ dp: 'q', items: qLoad() }, e.origin); } catch (err) {} return; }
       if (e.data.dp === 'qshift') { var q2 = qLoad(); q2.shift(); qSave(q2); return; }
       if (e.data.dp === 'goonline') { goOnline(); return; }
+      if (e.data.dp === 'typing') { onTyping(!!e.data.on); return; }
       if (e.data.dp === 'save' && typeof e.data.data === 'string') { try { localStorage.setItem('dp_cache', e.data.data); } catch (err) {} }
       else if (e.data.dp === 'hello') { try { e.source.postMessage({ dp: 'hi', cam: 1 }, e.origin); } catch (err) {} }
       else if (e.data.dp === 'camera') {
@@ -84,22 +85,33 @@
     });
 
     // 鍵盤打開時：把網站縮到鍵盤上方，筆記才能往下捲、格式工具列也不會被鍵盤蓋住
+    // 平板分割畫面收起鍵盤時，系統有時不會通知（或給舊的位置），畫面會卡在縮小的樣子。
+    // 所以另外聽網站說「沒有在打字了」，並在鍵盤打開期間每 0.3 秒對一次位置
+    var onTyping = function () {};
     var vv = window.visualViewport;
     if (vv) {
       var sa = document.getElementById('sa');
       var full = Math.max(window.innerHeight, vv.height);       // 沒有鍵盤時的高度
+      var idle = false, idleT = null, watchT = null;            // idle：網站說已經沒有在打字
       var fit = function () {
         var top = sa.offsetHeight || 0;
         if (vv.height > full) full = vv.height;
-        var kbd = full - vv.height > 120;                        // 可視高度明顯變矮＝鍵盤打開
+        var kbd = !idle && full - vv.height > 120;               // 可視高度明顯變矮＝鍵盤打開
         if (kbd) {
           f.style.top = (vv.offsetTop + top) + 'px';
           f.style.height = (vv.height - top) + 'px';
           f.style.bottom = 'auto';
+          if (!watchT) watchT = setInterval(fit, 300);
         } else {
+          clearInterval(watchT); watchT = null;
           f.style.top = ''; f.style.height = ''; f.style.bottom = '';
           if (window.scrollY) window.scrollTo(0, 0);
         }
+      };
+      onTyping = function (on) {
+        clearTimeout(idleT);
+        if (on) { idle = false; fit(); }
+        else idleT = setTimeout(function () { idle = true; fit(); }, 350);   // 等一下，換到下一格時不會閃
       };
       vv.addEventListener('resize', fit);
       vv.addEventListener('scroll', fit);
