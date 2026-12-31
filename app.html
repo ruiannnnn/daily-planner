@@ -5592,6 +5592,20 @@ function viewRecord(id){
 }
 
 /* ---------- 貼文收藏 ---------- */
+/* 找出文字裡的網址：https://…、www.…，以及常見平台沒寫 https 的寫法；遇到中文或結尾標點就停 */
+const PURL = /https?:\/{2}[\w\-.~:/?#[\]@!$&'()*+,;=%]+|(?:www\.[\w-]+(?:\.[\w-]+)+|(?:[\w-]+\.)*(?:instagram\.com|threads\.(?:net|com)|facebook\.com|fb\.watch|twitter\.com|x\.com|youtube\.com|youtu\.be|ptt\.cc|dcard\.tw|weibo\.com)(?=\/))(?:[/?#][\w\-.~:/?#[\]@!$&'()*+,;=%]*)?/gi;
+const purlTrim = u => { u = u.replace(/[.,;:!?'\]]+$/, ''); while (/\)$/.test(u) && u.split(')').length > u.split('(').length) u = u.slice(0,-1).replace(/[.,;:!?'\]]+$/, ''); return u; };
+const purlHref = u => /^https?:/i.test(u) ? u : 'https:/' + '/' + u;
+const urlsIn = t => [...t.matchAll(PURL)].filter(m => /^https?:/i.test(m[0]) || !/[\w@.\-/]/.test(t.charAt(m.index-1))).map(m => ({i:m.index, u:purlTrim(m[0])}));
+/* 欄位裡的網址：整格就是網址時照原樣用，貼到「分享文字＋網址」時只取網址 */
+const firstUrl = v => { v = String(v||'').trim(); if (/^https?:\/\/\S+$/i.test(v)) return v; const m = urlsIn(v)[0]; if (m) return purlHref(m.u); return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(v) ? purlHref(v) : ''; };
+const postUrl = r => firstUrl(r['原文連結']) || (urlsIn(String(r['內容']||'')).map(m => purlHref(m.u))[0] || '');
+/* 一般文字轉成網頁內容，裡面的網址變成可以點的連結 */
+function linkText(v){
+  const t = String(v ?? ''); let out = '', at = 0;
+  for (const {i, u} of urlsIn(t)) { out += esc(t.slice(at, i)) + `<a data-ext href="${esc(purlHref(u))}" target="_blank" rel="noopener" style="color:var(--green);text-decoration:underline;word-break:break-all">${esc(u)}</a>`; at = i + u.length; }
+  return out + esc(t.slice(at));
+}
 function postsList(){
   const q = st.pq.trim().toLowerCase();
   const list = (D['貼文收藏']||[]).filter(r => (st.pp==='全部'||r['平台']===st.pp) && (st.pt==='全部'||String(r['標籤']||'')===st.pt)
@@ -5601,8 +5615,8 @@ function postsList(){
   return list.map(r => { const c = PLAT_COLOR[r['平台']]||PLAT_COLOR['其他'];
     return `<section class="card post"><div class="tap" data-post="${esc(r.ID)}">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="tag" style="background:${c}1f;color:${c}">${esc(r['平台']||'其他')}</span><b style="font-size:14.5px">${esc(r['標題']||r['作者']||'')}</b><span class="small muted" style="margin-left:auto">${r['發文日期']?nice(r['發文日期']):''}</span></div>
-      ${mediaStrip(r.ID)}<div class="clamp">${esc(r['內容'])}</div></div>
-      <div class="unit-actions" style="margin-top:10px">${r['原文連結']?`<a class="btn" href="${esc(r['原文連結'])}" target="_blank" rel="noopener">原文 ↗</a>`:''}<button class="btn" data-copy="${esc(r.ID)}">複製內容</button>${r['標籤']?`<span class="small muted" style="margin-left:auto;align-self:center"># ${esc(r['標籤'])}</span>`:''}</div></section>`; }).join('');
+      ${mediaStrip(r.ID)}<div class="clamp">${linkText(r['內容'])}</div></div>
+      <div class="unit-actions" style="margin-top:10px">${postUrl(r)?`<a class="btn" href="${esc(postUrl(r))}" target="_blank" rel="noopener">原文 ↗</a>`:''}<button class="btn" data-copy="${esc(r.ID)}">複製內容</button>${r['標籤']?`<span class="small muted" style="margin-left:auto;align-self:center"># ${esc(r['標籤'])}</span>`:''}</div></section>`; }).join('');
 }
 function vPosts(){
   if (!PMEDIA) loadPostMedia();
@@ -5621,9 +5635,9 @@ function viewPost(id){
     <div class="small muted" style="margin-bottom:12px">${[r['發文日期']?'發文 '+niceW(r['發文日期']):'', r['收藏日期']?'收藏於 '+nice(r['收藏日期']):'', r['標籤']?'# '+r['標籤']:''].filter(Boolean).map(esc).join(' · ')}</div>
     ${mediaGrid(r.ID)}
     ${postOutfits(r)}
-    <div style="white-space:pre-wrap;font-size:16px;line-height:1.75;user-select:text;-webkit-user-select:text">${esc(r['內容'])}</div>
-    ${r['備註']?`<div class="lrow" style="margin-top:14px;border-top:1px dashed var(--line);padding-top:10px"><span class="lk">備註</span><div>${esc(r['備註'])}</div></div>`:''}
-    ${r['原文連結']?`<div class="small" style="margin-top:14px;word-break:break-all"><a href="${esc(r['原文連結'])}" target="_blank" rel="noopener" style="color:var(--green)">${esc(r['原文連結'])} ↗</a></div>`:''}
+    <div style="white-space:pre-wrap;font-size:16px;line-height:1.75;user-select:text;-webkit-user-select:text">${linkText(r['內容'])}</div>
+    ${r['備註']?`<div class="lrow" style="margin-top:14px;border-top:1px dashed var(--line);padding-top:10px"><span class="lk">備註</span><div>${linkText(r['備註'])}</div></div>`:''}
+    ${postUrl(r)?`<div style="margin-top:14px"><a class="btn" style="display:inline-block;text-decoration:none" href="${esc(postUrl(r))}" target="_blank" rel="noopener">打開原文 ↗</a></div>`:''}
     <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-copy="${esc(r.ID)}">複製內容</button><button type="button" class="save" data-edit="貼文收藏" data-id="${esc(r.ID)}">編輯</button></div>`);
 }
 /* ---------- 貼文的圖片／影片 ---------- */
@@ -7697,7 +7711,7 @@ function openForm(name, id, preset, after){
       case 'suggest': return `<div class="f">${lab}<input name="${f.k}" list="dl-${f.k}" value="${esc(v)}" placeholder="${esc(f.ph||'')}"><datalist id="dl-${f.k}">${[...new Set(f.from.flatMap(t=>uniq(D[t]||[],f.k)).concat(f.extra||[], f.extraFn?f.extraFn():[]))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>`;
       case 'bool': return `<div class="f switch"><label style="margin:0">${f.lab||f.k}</label><input type="checkbox" name="${f.k}" ${isOn(v)?'checked':''}></div>`;
       case 'area': return `<div class="f">${lab}<textarea name="${f.k}" placeholder="${esc(f.ph||'')}" style="${f.big?'min-height:200px':''}">${esc(v)}</textarea></div>`;
-      case 'url': return `<div class="f">${lab}<input name="${f.k}" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(v)}" placeholder="${esc(f.ph||'')}">${v?`<a class="small" href="${esc(v)}" target="_blank" rel="noopener" style="color:var(--green);display:inline-block;margin-top:4px">開啟連結 ↗</a>`:''}</div>`;
+      case 'url': return `<div class="f">${lab}<input name="${f.k}" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(v)}" placeholder="${esc(f.ph||'')}">${v?`<a class="small" href="${esc(firstUrl(v)||v)}" target="_blank" rel="noopener" style="color:var(--green);display:inline-block;margin-top:4px">開啟連結 ↗</a>`:''}</div>`;
       case 'select': { const cv = v || f.d || ''; const opt = o => { const [code, name] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(code)}" ${code===cv?'selected':''}>${esc(name)}</option>`; };
         const flat = f.g ? f.g.flatMap(g => g[1]) : f.o, known = flat.some(o => (Array.isArray(o)?o[0]:o)===cv);
         const extra = cv && !known ? opt([cv, cv]) : '';
@@ -7833,6 +7847,7 @@ function quickMenu(){
 
 /* ================= 事件 ================= */
 document.addEventListener('click', e => {
+  if (e.target.closest('a[data-ext]')) return;   // 文字裡的網址：直接開連結，不要同時打開卡片
   const el = e.target.closest('[data-tab],[data-act],[data-edit],[data-more],[data-go],[data-filter],[data-media],[data-month],[data-new],[data-calm],[data-day],[data-caltag],[data-calmode],[data-wseg],[data-wclass],[data-nfolder],[data-ntag],[data-note],[data-addunit],[data-bulk],[data-sfilter],[data-font],[data-cview],[data-cm],[data-cday],[data-lc],[data-ls],[data-lesson],[data-sp],[data-wk],[data-wkf],[data-wstar],[data-addshow],[data-post],[data-copy],[data-pp],[data-pt],[data-rk],[data-rs],[data-rec],[data-recdone],[data-wev],[data-ph],[data-addph],[data-trip],[data-tplan],[data-taddph],[data-tph],[data-texp],[data-texpedit],[data-sexp],[data-sexpedit],[data-tplace],[data-tv],[data-pfocus],[data-placesearch],[data-placepick],[data-tpedit],[data-tcheck],[data-tcdel],[data-tcadd],[data-tcpreset],.chips button');
   if (!el) return;
   const d = el.dataset;
