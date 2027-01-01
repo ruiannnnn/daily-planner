@@ -2069,8 +2069,8 @@ function icon(p,s=20){ return `<svg viewBox="0 0 24 24" width="${s}" height="${s
 /* ================= 後端呼叫（Apps Script／預覽模式） ================= */
 const GAS = typeof google!=='undefined' && google.script && google.script.run;
 /* 版本代號：推送到 GitHub 時換成時間戳記，並同步寫進 version.txt（後端用來判斷要不要清快取） */
-const APP_VER = '202701012052';
-const APP_NOTE = '衣櫃新增衣物先放照片就會自動命名；搜尋框用注音打字不會再跳針';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
+const APP_VER = '202701012304';
+const APP_NOTE = '一句話新增：「收明天包包」會記成今天的待辦，不會再變成明天';   // 這一版改了什麼（推送時填入，會顯示在「已更新到新版」的提示裡）
 let APP_CHECKED = false;
 function appCheck(){ if (APP_CHECKED || !GAS || APP_VER==='dev') return; APP_CHECKED = true;
   call('appCheck', APP_VER).then(r => { if (r && r.latest && r.latest.length === APP_VER.length && r.latest > APP_VER) toast('有新版本了，關掉網站再打開就會更新', 3500); }).catch(()=>{}); }
@@ -2703,6 +2703,25 @@ const QA_CAT_HINT = [[/早餐|午餐|晚餐|宵夜|便當|吃|飯|麵|餐|飲料
   [/衣|褲|裙|鞋|包包|外套|美甲|剪髮|保養|化妝/, /服飾|治裝|美容|購物/],
   [/房租|水費|電費|瓦斯|電話費|網路費|手機費/, /居住|帳單|生活/],
   [/看醫生|掛號|藥|牙醫|診所/, /醫療|健康/]];
+/* 夾在句子中間的日期是在形容東西（收明天包包、訂明天午餐、打週四填充），不是要做的日子：先收起來，最後放回標題。
+   仍然當成日期：放在最前面、前後有空格或標點、放在最後面、後面接幾點，或「我明天…」「跟小美明天…」這種說法 */
+const QA_DAY = /大後天|後天|[今明][天日]|[今明][晚早]|(?:下個?|這|本)?(?:週|周|星期|禮拜)\s*[日天一二三四五六]|\d{1,2}\s*[\/月]\s*\d{1,2}\s*[日號]?|\d{1,2}\s*[號日](?![\d元塊])/g;
+function qaKeep(t){
+  const kept = [], PD = '(?:凌晨|早上|上午|中午|下午|傍晚|晚上)';
+  const out = t.replace(QA_DAY, (w, i) => {
+    const pre = t.slice(0, i).trim(), post = t.slice(i + w.length).replace(/^\s*[（(][日一二三四五六][）)]/, '');
+    const hold = () => { kept.push(w); return String.fromCharCode(0xE000 + kept.length - 1); };
+    if (new RegExp('^' + PD + '?的').test(post)) return hold();   /* 明天的…、明天早上的… */
+    if (!pre || /^(?:\s|$|[，,。、；;！!？?）)])/.test(post)) return /[（(][^）)]*$/.test(pre) ? hold() : w;
+    if (/[（(][^）)]*$/.test(pre)) return hold();
+    if (/\s$/.test(t.slice(0, i)) || /[，,。、；;：:！!？?）)點半分\d]$/.test(pre)) return w;
+    if (new RegExp('^(?:上?\\s*' + PD + '?\\s*\\d{1,2}\\s*[:：點]|' + PD + '(?:\\s|$)|[以之]?前)').test(post)) return w;
+    const last = pre.split(/[\s，,。、；;]/).pop();
+    if (/^(?:我們?|記得|提醒我|別忘了?|要)$/.test(last) || (/^(?:我們?)?(?:跟|和|與|約|陪).{1,4}$/.test(last) && !/[拿借要問講說談收買送交給對]$/.test(last))) return w;
+    return hold();
+  });
+  return { t: out, back: s => s.replace(/[\uE000-\uE0FF]/g, c => kept[c.charCodeAt(0) - 0xE000] || '') };
+}
 function qaParse(src){
   const T = TODAY(); let t = ' ' + String(src||'').replace(/\s+/g,' ').trim() + ' ';
   let date = '', time = '', rep = '', wd = '', tag = '', part = '';
@@ -2720,6 +2739,7 @@ function qaParse(src){
   else if (take(/每(?:個)?月/)) rep = '每月';
   else if (take(/每年/)) rep = '每年';
   /* 日期 */
+  const keep = qaKeep(t); t = keep.t;
   if (!date) {
     /* 今晚、明晚、今早、明早：記住是早上還是晚上，後面的「7點」才不會認錯 */
     if ((m = take(/([今明])([晚早])(?:上(?=\s*\d))?/))) { date = m[1]==='明' ? addDays(T,1) : T; part = m[2]==='晚' ? '晚上' : '早上'; }
@@ -2740,11 +2760,11 @@ function qaParse(src){
   if (time && +time.slice(0,2) > 23) time = '';
   if (time && late && !rep) date = addDays(date || T, 1);
   /* 金額 */
-  const noMoney = t.replace(/\s+/g,' ').trim();
+  const noMoney = keep.back(t).replace(/\s+/g,' ').trim();
   let amt = 0, inc = false;
   if (QA_MONEY && ((m = take(/(?:NT\$?|\$|＄)\s*(\d[\d,]*)/i)) || (m = take(/(\d[\d,]*)\s*(?:元|塊)/)) || (m = take(/(?:^|\s)(\d{2,}[\d,]*)(?=\s|$)(?!\s*[份個次人張本頁題分件組堂節班位])/)))) amt = Number(String(m[1]).replace(/,/g,''));
   if (amt && take(/收入|薪水|薪資|獎金|入帳|退款/)) inc = true;
-  const title = t.replace(/\s+/g,' ').trim();
+  const title = keep.back(t).replace(/\s+/g,' ').trim();
   return { title, noMoney, date, time, rep, wd, tag, amt, inc, kind: amt ? 'money' : 'task' };
 }
 function qaGuessMoney(p){
