@@ -470,6 +470,11 @@ body #rtBar{padding-left:12px}
 .wcap{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;font-size:11.5px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wmine{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:2px;height:100%}
 .wmine .wimg{border-radius:0;aspect-ratio:auto;height:100%}
+.ncp-row{display:flex;gap:12px;align-items:stretch}
+.ncp-pic{width:118px;height:118px;flex:none;border:1.5px dashed var(--line);border-radius:12px;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);font-size:13px;line-height:1.5;overflow:hidden}
+.ncp-pic img{width:100%;height:100%;object-fit:contain;background:#fff}
+.ncp-btns{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}.ncp-btns .btn{flex:1;display:flex;align-items:center;justify-content:center;margin:0;font-size:14px;color:var(--ink);cursor:pointer}
+.ncp-msg{margin-top:8px;color:var(--muted);line-height:1.6}.ncp-msg .btn{margin:0 0 0 4px}
 .wdup{background:var(--amber-soft);border-radius:12px;padding:10px 12px;margin:-4px 0 14px;font-size:13px}
 .addph{aspect-ratio:1;border:1.5px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted);font-size:12px;gap:2px;cursor:pointer;background:var(--bg)}
 #viewer{position:fixed;inset:0;background:rgba(15,12,8,.94);z-index:35;display:none;flex-direction:column;color:#fff}
@@ -1049,6 +1054,8 @@ setTimeout(function(){ if(!window.__booted) window.__bootErr('等候超過 25 �
 <input type="file" id="ophInput" accept="image/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="jphInput" accept="image/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="camInput" accept="image/*" capture="environment" class="vh-file" tabindex="-1" aria-hidden="true">
+<input type="file" id="ncInput" accept="image/*" class="vh-file" tabindex="-1" aria-hidden="true">
+<input type="file" id="ncCam" accept="image/*" capture="environment" class="vh-file" tabindex="-1" aria-hidden="true">
 <input type="file" id="mediaInput" accept="image/*,video/*" multiple class="vh-file" tabindex="-1" aria-hidden="true">
 <div id="toast"></div>
 
@@ -1712,7 +1719,8 @@ const SCHEMA = {
     {k:'標籤',t:'suggest',from:['貼文收藏'],extra:['韋禮安','教學','生活','食譜','旅遊'],ph:'例如：韋禮安'},
     {k:'備註',t:'area'}]},
   '衣櫃':{name:'衣物', label:'名稱', fields:[
-    {k:'名稱',t:'text',req:1,ph:'例如：白色牛津襯衫'},
+    {k:'_pic',t:'clothpic',newOnly:1},
+    {k:'名稱',t:'text',req:1,ph:'放照片或選顏色，會自動命名'},
     {k:'分類',t:'chips',o:W_CATS,d:'上衣'},
     {k:'顏色',t:'chips',o:Object.keys(WCOLORS),dot:x=>WCOLORS[x]},
     {k:'季節',t:'multi',o:['春','夏','秋','冬']},
@@ -4306,7 +4314,7 @@ function recView(el){
     if (f.t==='multi' || f.t==='chips' || f.t==='cat' || f.t==='subj' || f.t==='select' || f.t==='time' || f.t==='suggest' || f.t==='acct') return esc(v);
     if (typeof v === 'object') return '';
     return rvText(v); };
-  const skip = new Set(['hidden','dur','alarm','lookup','slookup','postsel','tripsel','showsel']);
+  const skip = new Set(['hidden','dur','alarm','lookup','slookup','clothpic','postsel','tripsel','showsel']);
   const tf = sc.fields.find(f => f.k===sc.label), title = tf && tf.t==='date' ? nice(rec[sc.label]) : (rec[sc.label] || sc.name);
   const rows = sc.fields.filter(f => f.k!==sc.label && !skip.has(f.t) && !/^_/.test(f.k) && f.k!=='父ID' && cond(f)).filter(f => !(f.k==='重複' && rec[f.k]==='無')).map(f => [lab(f), fmt(f), f.t==='area' || f.t==='url' || f.t==='place']).filter(x => x[1]);
   const pr = (name==='待辦行程' || name==='工作事項') ? parentOf(name, rec) : null;
@@ -5798,7 +5806,7 @@ let CAM_OK = false, CAMW = null; const CAM_REQ = {};
 try { window.top.postMessage({dp:'hello'}, '*'); } catch(e) {}
 window.addEventListener('message', e => { const m = e.data; if (!m || !m.dp) return;
   if (m.dp === 'hi' && m.cam) CAM_OK = true;
-  if (m.dp === 'camdone') { const id = CAM_REQ[m.id]; delete CAM_REQ[m.id]; if (!id || m.cancel) return; if (m.error) return toast(m.error, 2500); camResult(id, m); } });
+  if (m.dp === 'camdone') { const id = CAM_REQ[m.id]; delete CAM_REQ[m.id]; if (!id || m.cancel) return; if (m.error) return toast(m.error, 2500); if (id === '@new') return ncSet(dataToFile(m.data, m.kind === 'cut' ? 'cloth.png' : 'cloth.jpg'), m); camResult(id, m); } });
 function camOpen(id){ const rid = 'c' + Date.now(); CAM_REQ[rid] = id; const c = clothes().find(x=>x.ID===id);
   try { window.top.postMessage({dp:'camera', id: rid, cat: c ? c['分類'] : ''}, '*'); } catch(e) { toast('打不開相機', 2000); } }
 function dataToFile(d, name){ const [h, b] = d.split(','), mime = (h.match(/data:([^;]+)/)||[])[1] || 'image/jpeg', bin = atob(b), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new File([u], name, {type: mime}); }
@@ -5903,6 +5911,45 @@ function viewCloth(id){
     ${r['狀態']!=='已淘汰' ? wearBox('c', id, clothWear(id), wears().some(w=>w['日期']===TODAY() && wearIds(w).includes(id))) : ''}
     <div class="actions"><button type="button" class="del" style="color:var(--ink);border-color:var(--line)" data-act="wpair" data-id="${esc(id)}">用這件搭配</button><button type="button" class="save" data-act="wedit" data-id="${esc(id)}">編輯</button></div>`);
 }
+/* ---------- 新增衣物：看照片自動命名 ----------
+   NC：這張表單放的照片和辨認結果。自己打過名稱、點過的選項不會被蓋掉 */
+let NC = null;
+const ncForm = () => { const f = $('#form'); return f && f.dataset.name==='衣櫃' && !f.dataset.id && $('#sheet').classList.contains('show') ? f : null; };
+const ncChip = (f, k) => (f.querySelector(`[data-chips="${k}"] .on`)||{dataset:{}}).dataset.v || '';
+function ncInit(){ const f = ncForm(); if (!f) { NC = null; return; } const n = f.querySelector('[name="名稱"]'); NC = {f, file:null, cam:null, busy:false, seq:0, touched:{}, own: !!n.value.trim(), auto:'', col:ncChip(f,'顏色')}; }
+function ncMsg(h){ const m = $('#ncMsg'); if (m) m.innerHTML = h; }
+function ncName(v){ if (!NC || NC.own) return; NC.auto = v; NC.f.querySelector('[name="名稱"]').value = v; }
+/* 沒有照片也能命名：用品牌＋顏色＋分類組成；照片取好的名稱只換開頭的顏色 */
+function ncCompose(){ const f = ncForm(); if (!f || !NC || NC.f !== f || NC.own) return; const col = ncChip(f,'顏色'), cat = ncChip(f,'分類'), old = NC.col; NC.col = col;
+  if (NC.ai) { if (old && col && old !== col && NC.auto.startsWith(colName(old))) ncName(colName(col) + NC.auto.slice(colName(old).length)); return; }
+  ncName(col ? f.querySelector('[name="品牌"]').value.trim() + colName(col) + (cat && cat !== '其他' ? cat : '單品') : ''); }
+async function ncSet(file, cam){
+  const f = ncForm(); if (!f || !file) return; if (!NC || NC.f !== f) ncInit(); const me = NC, seq = ++me.seq;
+  let small; try { small = await resizeImage(file, 768, 0.82); } catch(e) { return toast('無法讀取這張圖片', 2500); }
+  if (NC !== me || me.seq !== seq || ncForm() !== f) return;
+  me.file = file; me.cam = cam || null; me.small = small; $('#ncPic').innerHTML = `<img src="${small}" alt="這件衣服的照片">`; ncLook();
+}
+async function ncLook(){
+  const me = NC; if (!me || !me.small) return; const f = me.f, seq = ++me.seq; me.busy = true; ncMsg('正在看照片，幫這件衣服想名稱…');
+  let r = null, err = ''; try { r = await call('clothLook', me.small.split(',')[1]); } catch(e) { err = String(e && e.message || e).replace(/^(Error|Exception):\s*/,''); }
+  if (NC !== me || me.seq !== seq || ncForm() !== f) return; me.busy = false;
+  if (!r || !r.name) { ncCompose(); const old = /未知的動作/.test(err);
+    ncMsg(old || /還沒設定/.test(err) ? '照片放好了。看照片命名還沒設定好，選了顏色會先用「顏色＋分類」命名' : `這次沒看出來${err?'（'+esc(cut(err,40))+'）':''}，選顏色會先簡單命名<button type="button" class="btn" data-act="nc-retry">再試一次</button>`); return; }
+  const pick = (k, v) => { if (!v || me.touched[k]) return; const b = f.querySelector(`[data-chips="${k}"] [data-v="${v}"]`); if (b) b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  pick('分類', W_CATS.includes(r.cat) ? r.cat : ''); pick('顏色', WCOLORS[r.color] ? r.color : '');
+  if (!me.touched['季節']) f.querySelectorAll('[data-chips="季節"] button').forEach(b => b.classList.toggle('on', (r.seasons||[]).includes(b.dataset.v)));
+  const br = f.querySelector('[name="品牌"]'); if (r.brand && !br.value.trim()) br.value = r.brand;
+  me.ai = r.name; me.col = ncChip(f,'顏色');
+  if (me.own) ncMsg(`你已經打了名稱，要改用「${esc(r.name)}」嗎？<button type="button" class="btn" data-act="nc-use">改用</button>`);
+  else { ncName(r.name); ncMsg('已經依照片命名，也選好分類和顏色，不對可以直接改'); }
+  applyVis();
+}
+/* 存檔後把表單裡的照片傳上去 */
+function ncTake(){ const x = NC; NC = null; return x && x.file ? x : null; }
+function ncUpload(id, x){ if (!x) return; if (!WPH) WPH = []; if (x.cam) camResult(id, x.cam); else uploadWardPhotos(id, [x.file]); }
+document.addEventListener('input', e => { const f = NC && ncForm(); if (!f || !f.contains(e.target)) return;
+  if (e.target.name==='名稱') { NC.own = !!e.target.value.trim(); if (!NC.own) NC.auto = ''; } else if (e.target.name==='品牌') ncCompose(); });
+
 /* 新增衣物時：選好分類和顏色，就提示衣櫃裡已經有的同款 */
 function wardDup(){
   const f = $('#form'); if (!f || (f.dataset.name!=='衣櫃' && f.dataset.name!=='想買')) return;
@@ -6599,8 +6646,9 @@ document.addEventListener('paste', e => {
   if (!cid) return;
   const cd = e.clipboardData; const files = [];
   if (cd) { [...(cd.items||[])].forEach(it => { if (it.kind === 'file' && /^image\//.test(it.type)) { const f = it.getAsFile(); if (f) files.push(f); } }); if (!files.length) [...(cd.files||[])].forEach(f => { if (/^image\//.test(f.type)) files.push(f); }); }
-  e.preventDefault(); if (box) { box.blur(); box.innerHTML = '長按這裡<br>貼上'; }
+  e.preventDefault(); if (box) { box.blur(); box.innerHTML = box.dataset.lab || '長按這裡<br>貼上'; }
   if (!files.length) return toast('剪貼簿裡沒有圖片：先在相簿長按衣服選「拷貝」', 3000);
+  if (cid === '@new') return ncSet(files[0]);
   uploadWardPhotos(cid, files);
 });
 document.addEventListener('input', e => { const b = e.target && e.target.closest && e.target.closest('[data-paste]'); if (b) b.innerHTML = b.dataset.lab || '長按這裡<br>貼上'; });
@@ -7812,6 +7860,7 @@ function openForm(name, id, preset, after){
       case 'place': return `<div class="f">${lab}<div style="display:flex;gap:8px;align-items:center"><input name="${f.k}" list="dl-${f.k}" value="${esc(v)}" placeholder="直接輸入，或按搜尋找 Google 地圖" style="flex:1" autocomplete="off"><button type="button" class="btn" data-act="place-search">搜尋</button></div><datalist id="dl-${f.k}">${uniq(D['待辦行程']||[],'地點').map(x=>`<option value="${esc(x)}">`).join('')}</datalist><div id="placeRes"></div><a id="placeMap" class="small" target="_blank" rel="noopener" style="display:${v?'inline-block':'none'};margin-top:6px;color:var(--green)" href="${v?gmap(rec&&rec['地址']||v):'#'}">在 Google 地圖開啟 ›</a></div>`;
       case 'alarm': return `<div class="f" style="margin-top:-6px"><div class="small muted" style="line-height:1.6">都不選＝不通知。選了才會加到 Google 日曆；沒填開始時間的話，以當天早上 9:00 計算</div>${IS_IOS ? `<button type="button" class="btn" data-act="alarm" style="margin-top:8px">⏰ 另外設 iPhone 鬧鐘</button>${rec && rec['鬧鐘']==='已設' ? '<span class="small muted" style="margin-left:8px">鬧鐘已設好</span>' : ''}`
         : `<button type="button" class="btn ${rec && rec['鬧鐘']==='待設' ? 'on' : ''}" data-act="alarmlater" style="margin-top:8px">${rec && rec['鬧鐘']==='待設' ? '✓ 之後用手機設鬧鐘' : '⏰ 之後用手機設鬧鐘'}</button><div class="small muted" style="margin-top:4px">電腦沒辦法設 iPhone 鬧鐘：勾了之後，用手機打開網站，「今天」頁會列出來，按一下就設好</div>`}</div>`;
+      case 'clothpic': return `<div class="f ncp"><div class="ncp-row"><div class="ncp-pic" id="ncPic"><span>衣服<br>照片</span></div><div class="ncp-btns"><label class="btn" for="ncInput" data-act="nc-pick">🖼 選照片</label><label class="btn" for="ncCam" data-act="nc-cam">📷 拍照去背</label><div class="btn pastebox" contenteditable="true" inputmode="none" autocorrect="off" spellcheck="false" data-paste="@new" data-lab="📋 長按貼上">📋 長按貼上</div></div></div><div class="small ncp-msg" id="ncMsg" role="status">先放照片，會看圖案、顏色、款式自動命名</div></div>`;
       case 'slookup': return `<div class="f" style="margin-top:-6px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><img id="slookCover" alt="" style="display:none;width:44px;height:62px;object-fit:cover;border-radius:6px;background:var(--line)"><button type="button" class="btn" data-act="slook">🔍 搜尋活動</button><button type="button" class="btn" data-act="slurl">🔗 貼售票網址</button><span class="small muted" id="slookMsg"></span></div>
         <div id="slurlBox" style="display:none;margin-top:8px"><div style="display:flex;gap:6px"><input id="slurl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="貼上 KKTIX、拓元、OPENTIX… 的活動網址" style="flex:1"><button type="button" class="btn" data-act="slurlgo">帶入</button></div></div><div id="slookRes"></div></div>`;
       case 'lookup': { const cv = rec ? rec['封面'] : ''; return `<div class="f mlook" style="margin-top:-6px"><div style="display:flex;align-items:center;gap:10px"><img id="mlookCover" src="${esc(cv||'')}" alt="" style="${cv?'':'display:none;'}width:44px;height:66px;object-fit:cover;border-radius:6px;background:var(--line)"><button type="button" class="btn" data-act="mlook">🔍 從網路找資料</button><label for="coverInput" class="btn" data-act="cover-form">📷 封面</label><div class="cpaste pastebox btn" contenteditable="true" inputmode="none" autocorrect="off" spellcheck="false" data-paste="1" data-cover="#form" data-lab="📋 貼上封面">📋 貼上封面</div><span class="small muted" id="mlookMsg"></span></div><div id="mlookRes"></div></div>`; }
@@ -7827,8 +7876,8 @@ function openForm(name, id, preset, after){
   const kidHtml = isTask && rec && !rec['父ID'] ? kidsBox(name, rec.ID) : '';
   openSheet(`<h2>${rec?'編輯':'新增'}${sc.name}</h2>${parLink}${bkBtn}${kidHtml}<form id="form" novalidate data-name="${name}" data-id="${esc(rec?rec[key]:'')}">${fields}
     <div class="actions">${rec?'<button type="button" class="del" data-act="delete">刪除</button>':''}<button class="save" type="submit">儲存</button></div></form>`);
-  fillCats(); fillSubj(); applyVis(); wkFormDate(); clashForm();
-  const first = $('#form input:not([readonly])'); if (first && !rec && first.type!=='date') setTimeout(()=>first.focus(), 260);
+  fillCats(); fillSubj(); applyVis(); wkFormDate(); clashForm(); ncInit();
+  const first = $('#form input:not([readonly])'); if (first && !rec && first.type!=='date' && name!=='衣櫃') setTimeout(()=>first.focus(), 260);
 }
 function visWrap(f, html){
   if (!f.showIf && !f.hideIf) return html;
@@ -7881,7 +7930,7 @@ function readForm(form){
   const name = form.dataset.name, sc = SCHEMA[name], o = {};
   if (form.dataset.id) o[sc.key||'ID'] = form.dataset.id;
   for (const f of sc.fields){
-    if (f.t==='dur' || f.t==='alarm' || f.t==='lookup' || f.t==='slookup') continue;
+    if (f.t==='dur' || f.t==='alarm' || f.t==='lookup' || f.t==='slookup' || f.t==='clothpic') continue;
     if (f.newOnly && form.dataset.id) continue;
     const box = form.querySelector(`[data-chips="${f.k}"], [name="${f.k}"]`);
     if (box && box.closest('[data-hidden]')) { o[f.k] = ''; continue; }
@@ -7932,8 +7981,8 @@ document.addEventListener('click', e => {
   if (!el) return;
   const d = el.dataset;
   if (el.matches('.chips button') && el.dataset.act && !el.parentNode.dataset.chips) { /* 有自己動作的標籤按鈕（例如加衣服的分類），交給下面的動作處理 */ }
-  else if (el.matches('.chips button') && el.parentNode.dataset.multi) { el.classList.toggle('on'); return; }
-  else if (el.matches('.chips button')) { el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); if (el.parentNode.dataset.chips==='收支') fillCats(); if (el.parentNode.dataset.chips==='班級') fillSubj(); if (/^(班級|科目)$/.test(el.parentNode.dataset.chips)) wkFormDate(); if (el.parentNode.dataset.acct) { const i=el.closest('.f').querySelector('input'); if(i) i.value=''; } applyVis(); return; }
+  else if (el.matches('.chips button') && el.parentNode.dataset.multi) { el.classList.toggle('on'); if (NC && NC.f.contains(el)) NC.touched[el.parentNode.dataset.chips] = 1; return; }
+  else if (el.matches('.chips button')) { el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); if (el.parentNode.dataset.chips==='收支') fillCats(); if (el.parentNode.dataset.chips==='班級') fillSubj(); if (/^(班級|科目)$/.test(el.parentNode.dataset.chips)) wkFormDate(); if (el.parentNode.dataset.acct) { const i=el.closest('.f').querySelector('input'); if(i) i.value=''; } applyVis(); if (NC && NC.f.contains(el)) { NC.touched[el.parentNode.dataset.chips] = 1; ncCompose(); } return; }
   if (d.tab) { st.tab=d.tab; st.more=null; render(); scrollTo(0,0); return; }
   if (d.go) { st.tab=d.go; if (d.seg) st.wseg=d.seg; render(); scrollTo(0,0); return; }
   if (d.calm) { const m=(st.calMonth||TODAY().slice(0,7)).split('-').map(Number); const dt=new Date(m[0], m[1]-1+Number(d.calm), 1); st.calMonth=dt.getFullYear()+'-'+pad(dt.getMonth()+1); st.calDay=null; render(); return; }
@@ -8145,6 +8194,10 @@ document.addEventListener('click', e => {
     else if (d.act==='ophview') ophSheet(id);
     else if (d.act==='ophdel') { const p=(OPH||[]).find(x=>x.ID===id); if (!p) return; const oid=p['穿搭ID'];
       ask('刪除這張實穿照？','雲端上的照片也會一起刪除。','刪除').then(ok => { if (!ok) return viewOutfit(oid); toast('刪除中…'); call('deletePhoto', id, '穿搭照片').then(()=>{ OPH=OPH.filter(x=>x.ID!==id); toast('已刪除 ✓',1000); viewOutfit(oid); }).catch(e=>toast('刪除失敗：'+(e.message||e),3500)); }); }
+    else if (d.act==='nc-pick') { if (el.tagName !== 'LABEL') $('#ncInput').click(); }
+    else if (d.act==='nc-cam') { if (CAM_OK) { e.preventDefault(); camOpen('@new'); } }
+    else if (d.act==='nc-retry') ncLook();
+    else if (d.act==='nc-use') { if (NC && NC.ai) { NC.own = false; ncName(NC.ai); ncMsg('已改用照片取的名稱'); } }
     else if (d.act==='w-cam') { if (CAM_OK) { e.preventDefault(); camOpen(id); } else CAMW = id; }
     else if (d.act==='wold') { st.wold=!st.wold; const l=$('#ward-list'); if (l) l.innerHTML=wardList(); }
     else if (d.act==='wview') viewCloth(id);
@@ -8506,13 +8559,15 @@ document.addEventListener('submit', e => {
     lines.forEach((u,i) => { if (i) d = addDays(d, step); d = fix(d); rows.push({ID:'L'+Date.now().toString(36)+i, '班級':cls, '科目':sub, '單元':u, '預定日期':d, '完成':false, '實際日期':'', '備註':''}); });
     closeSheet(); st.wseg='授課進度'; run('saveRows',['授課進度', rows], '建立 '+rows.length+' 個單元…'); return;
   }
+  if (e.target.dataset.name==='衣櫃' && NC && NC.busy && !e.target.querySelector('[name="名稱"]').value.trim()) return toast('還在看照片，再等一下，或自己先打名稱', 2200);
   const o=readForm(e.target); if(!o) return; closeSheet(); const cb=AFTER; AFTER=null;
+  const pic = e.target.dataset.name==='衣櫃' && !e.target.dataset.id ? ncTake() : null; if (pic && !o.ID) o.ID = newId();
   const extra = {}; Object.keys(o).forEach(k => { if (k.startsWith('__')) { extra[k] = o[k]; delete o[k]; } });
   if (e.target.dataset.name==='待辦行程' && o['分類']==='旅遊') { taskToTrip(o, cb); return; }
   if (e.target.dataset.name==='待辦行程' && /班級事務|行政庶務/.test(extra.__towork||'')) { taskToWork(o, extra.__towork, cb); return; }
   const isLesson = e.target.dataset.name==='上課紀錄', oldLesson = isLesson && o.ID ? Object.assign({}, (D['上課紀錄']||[]).find(x=>x.ID===o.ID)) : null;
   if (isLesson && !o.ID) o.ID = newId();
-  run('saveRow',[tblOf(e.target.dataset.name), o]).then(()=>{ if (cb) cb(); });
+  run('saveRow',[tblOf(e.target.dataset.name), o]).then(()=>{ if (cb) cb(); if (pic) ncUpload(o.ID, pic); });
   if (isLesson && o['班級']==='國三班' && extra['__週表']) wkSync(o, oldLesson, extra['__週表日']);
   if (e.target.dataset.name==='美甲' && !e.target.dataset.id) nailExpense(Object.assign({}, o, extra));
   if (e.target.dataset.name==='追星紀錄' && !e.target.dataset.id) quickExpense(extra, o['票價'], '票券 · '+(o['活動名稱']||''), /娛樂|演出|追星|休閒/);
@@ -8572,6 +8627,7 @@ async function applyCover(target, f){
 $('#jphInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (JUP && files.length) { const d = JUP; JUP = null; uploadJournalPhotos(d, files); } };
 $('#ophInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (OUP && files.length) { const o = OUP; OUP = null; uploadOutfitPhotos(o, files); } };
 $('#camInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (CAMW && files.length) { const w = CAMW; CAMW = null; uploadWardPhotos(w, files); } };
+['#ncInput','#ncCam'].forEach(s => { $(s).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ncSet(f); }; });
 $('#photoInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (SUP) { const x = SUP; SUP = null; uploadShowPhotos(x, files); } else if (NUP) { const n = NUP; NUP = null; uploadNailPhotos(n, files); } else if (WUP) { const w = WUP; WUP = null; uploadWardPhotos(w, files); } else if (TUP) { const t = TUP; TUP = null; uploadTripPhotos(t.tid, t.day, files, t.pid); } else if (UPLOAD_EVENT) uploadPhotos(UPLOAD_EVENT, files); };
 $('#scrim').onclick = () => { closeSheet(); if(askCb){ askCb(false); askCb=null; } };
 $('#fab').onclick = () => {
@@ -8598,7 +8654,7 @@ $('#fab').onclick = () => {
   else if (st.tab==='more' && st.more==='衣櫃' && st.wd==='穿搭') openOutfit(null);
   else if (st.tab==='more' && st.more==='衣櫃' && st.wd==='穿著紀錄') wearPick();
   else if (st.tab==='more' && st.more==='衣櫃' && st.wd==='想買') openForm('想買');
-  else if (st.tab==='more' && st.more==='衣櫃') openForm('衣櫃', null, st.wcat!=='全部' ? {'分類':st.wcat} : null, () => { const r=clothes().slice(-1)[0]; if (r) { viewCloth(r.ID); toast('可以在上方加照片', 2000); } });
+  else if (st.tab==='more' && st.more==='衣櫃') openForm('衣櫃', null, st.wcat!=='全部' ? {'分類':st.wcat} : null, () => { const r=clothes().slice(-1)[0]; if (r) { viewCloth(r.ID); if (!clothCover(r.ID)) toast('可以在上方加照片', 2000); } });
   else if (st.tab==='more' && st.more==='貼文收藏') openForm('貼文收藏', null, null, () => { const r=(D['貼文收藏']||[]).slice(-1)[0]; if (r) { viewPost(r.ID); toast('可以在下方加入圖片或影片', 2200); } });
   else if (st.tab==='more' && st.more) openForm(st.more);
   else quickMenu();
@@ -8813,7 +8869,7 @@ const Local = (() => {
     videoStart(){ return 'https:\/\/www.googleapis.com/upload/drive/mock'; },
     videoChunk(u, b64, s0, total){ const n = atob(b64).length; return s0 + n >= total ? {done:true, id:'VID'+(seq++)} : {done:false}; },
     videoDone(pid, fid, thumb, name){ const p={ID:'PM'+(seq++),'貼文ID':pid,'檔案ID':fid,'縮圖':thumb,'類型':'影片','檔名':name,'上傳時間':new Date().toISOString()}; pmedia.push(p); return p; },
-    getMediaFull(){ throw new Error('預覽模式沒有原圖'); }, getClothCutout(fid){ return (window.__CUT||{})[fid] || ''; }, mediaSearch(type, q){ const cv = c => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http:\/\/www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="${c}"/><text x="100" y="160" font-size="28" text-anchor="middle" fill="#fff">${q}</text></svg>`);
+    getMediaFull(){ throw new Error('預覽模式沒有原圖'); }, clothLook(){ if (window.__LOOK) return window.__LOOK(); throw new Error('還沒設定看照片命名的金鑰'); }, getClothCutout(fid){ return (window.__CUT||{})[fid] || ''; }, mediaSearch(type, q){ const cv = c => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http:\/\/www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="${c}"/><text x="100" y="160" font-size="28" text-anchor="middle" fill="#fff">${q}</text></svg>`);
       return type==='book' ? [{id:'gb:1',title:q,sub:'作者甲 · 遠流',year:'2021',cover:cv('#6B5A75'),authors:'作者甲',desc:'這是一本關於'+q+'的書。'},{id:'gb:2',title:q+'（新版）',sub:'作者乙',year:'2024',cover:'',authors:'作者乙',desc:''}]
         : [{id:type+':1',title:q,sub:'Original '+q,year:'2024',cover:cv('#4E6578'),desc:'劇情簡介…'},{id:type+':2',title:q+' 2',sub:'',year:'2026',cover:cv('#8A5754'),desc:''}]; },
     showSearch(q){ const im = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http:\/\/www.w3.org/2000/svg" width="200" height="280"><rect width="200" height="280" fill="#7D98AD"/></svg>');
