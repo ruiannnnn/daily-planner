@@ -796,6 +796,14 @@ h1,h2,h3,.big,.stats .v,.datebox b,#noteTitle,.f .amount{font-weight:400!importa
 .cr-cnt button{width:52px;height:52px;border-radius:50%;border:var(--inkm);background:#FFFFFF;font-size:26px;color:#3E3A39}.cr-cnt button.big{width:76px;height:76px;font-size:36px;background:var(--yellow)}
 body.nofab .fab{display:none}
 .sy-mon{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;text-align:center;margin:16px 0 4px}.sy-mon i{display:block;background:var(--aqua);border:2px solid #3E3A39;border-radius:5px 5px 0 0}.sy-mon b{display:block;font-size:12px;height:18px}.sy-mon span{font-size:11.5px;color:var(--muted)}.sy-q{white-space:normal;color:var(--ink)}.sy-song{width:100%;text-align:left}
+/* 閱讀天數 */
+.ry-big{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px}.ry-big b{font-family:var(--serif);font-weight:400;font-size:44px;line-height:1.1;font-variant-numeric:tabular-nums}.ry-big span{color:var(--muted);font-size:15px}
+.ry-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;min-height:32px}
+.ry-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:16px 14px}.ry-mh{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:4px}.ry-mh b{font-family:var(--serif);font-size:13.5px}.ry-mh span{color:var(--muted)}
+.ry-m{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.ry-m i,.ry-leg i{display:block;aspect-ratio:1;border-radius:3px;background:#EFE7DB}
+.ry-m i.fut{background:none;box-shadow:inset 0 0 0 1px #EADFD2}.ry-m i.a,.ry-leg i.a{background:#F9D3CB}.ry-m i.b,.ry-leg i.b{background:#EE9686}.ry-m i.c,.ry-leg i.c{background:#C4584A}.ry-m i.now{outline:2px solid #3E3A39;outline-offset:0}
+.ry-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--muted);margin-top:14px}.ry-leg i{width:11px;flex:none}.ry-leg i:not(:first-child){margin-left:8px}
+.ry-cov{width:42px;flex:none}.ry-cov .np{display:none}
 .rv-line{font-size:13.5px;margin:8px 0 0}.rv-sub{font-size:12.5px;color:var(--muted);margin:14px 0 4px}
 .rv-cat{display:grid;grid-template-columns:6.5em minmax(0,1fr) 9em;align-items:center;gap:8px;padding:5px 0;font-size:13.5px}.rv-cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-cat .bar{height:10px;border-radius:99px;background:#F1EAE0;overflow:hidden;border:2px solid #3E3A39}.rv-cat .bar i{display:block;height:100%}
@@ -2404,7 +2412,7 @@ function render(){
   fixTimes();
   if (st.tab!=='money' && !inReview()) MSHOW = false;
   if (st.tab!=='more' || st.more!=='最近刪除') TRASH = null;   // 每次進回收桶都重新讀
-  document.body.classList.toggle('nofab', (st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場','最近刪除'].includes(st.more)) || (st.tab==='more' && st.more==='追星紀錄' && st.sv==='回顧'));   // 這些頁面有自己的新增按鈕
+  document.body.classList.toggle('nofab', (st.tab==='more' && ['鉤針','運動','每月回顧','靈感停車場','最近刪除'].includes(st.more)) || (st.tab==='more' && st.more==='追星紀錄' && st.sv==='回顧') || (st.tab==='more' && st.more==='紀錄區' && !!st.ryr));   // 這些頁面有自己的新增按鈕
   RENDER_DAY = TODAY();
   document.body.dataset.vtab = st.tab || ''; document.body.dataset.vmore = st.more || '';   /* 只給版面用；不能叫 data-tab，否則點空白處會被當成按鈕 */
   $('#tabs').innerHTML = isDesk() ? deskNav() : TABS.map(([k,l,p]) => `<button class="${st.tab===k?'on':''}" data-tab="${k}"><svg viewBox="0 0 24 24">${p}</svg>${l}</button>`).join('');
@@ -5113,6 +5121,7 @@ function recordRow(r){
     <span class="tag ${r['狀態']==='進行中'?'':r['狀態']==='想看'?'amber':''}" style="${r['狀態']==='已完成'||r['狀態']==='放棄'?'background:var(--bg);color:var(--muted)':''}">${esc(tag)}</span></div>`;
 }
 function vRecords(){
+  if (st.ryr) return vReadYear();
   const k = st.rk, all = (D['觀影閱讀']||[]).filter(r=>normRT(r['類型'])===k), book = k==='書籍', y = TODAY().slice(0,4);
   const f = st.rs, list = all.filter(r=>f==='全部'||r['狀態']===f);
   const order = {'進行中':0,'想看':1,'已完成':2,'放棄':3};
@@ -5121,7 +5130,7 @@ function vRecords(){
   const unit = book ? '本' : '部', verb = book ? '讀' : '看';
   const labels = {'全部':'全部','進行中':book?'閱讀中':'觀看中','想看':book?'想讀':'想看','已完成':book?'讀完':'看完'};
   return `<button class="back" data-more="">‹ 更多</button><div class="big-seg"><h1>紀錄區</h1>${REC_TYPES.map(x=>`<button class="${k===x?'on':''}" data-rk="${x}">${x}</button>`).join('')}</div>
-  ${book ? readStats() + wordEntry() : ''}
+  ${book ? readYearCard() + readStats() + wordEntry() : ''}
   <section class="card"><div class="stats"><div><div class="l">${y} 年${verb}完</div><div class="v">${yearDone} ${unit}</div></div>
     <div><div class="l">${labels['進行中']}</div><div class="v">${all.filter(r=>r['狀態']==='進行中').length} ${unit}</div></div>
     <div><div class="l">${labels['想看']}清單</div><div class="v">${all.filter(r=>r['狀態']==='想看').length} ${unit}</div></div></div></section>
@@ -5424,7 +5433,7 @@ function readBlock(r){
     ${mine ? `<button class="btn" data-act="rtpause">${t.paused ? '▶ 繼續' : '⏸ 暫停'}</button><button class="btn solid" data-act="rtstop">⏹ 停止</button>`
       : `<button class="btn solid" data-act="rtstart" data-id="${esc(r.ID)}">▶ 開始閱讀</button>`}</div>
     ${other ? `<div class="small" style="margin-top:6px;color:var(--red)">正在計時另一本書，開始這本會先結束那本</div>` : ''}
-    ${logs.length ? `<details class="units" style="margin-top:8px"><summary class="small muted">閱讀紀錄 ▾</summary>${logs.slice(0,30).map(x=>`<div class="row tap" data-edit="閱讀紀錄" data-id="${esc(x.ID)}" style="padding:6px 0"><div class="main"><div class="t" style="font-size:13.5px">${esc(niceW(x['日期']))} ${esc(x['開始時間']||'')}</div>${x['備註']?`<div class="m">${esc(x['備註'])}</div>`:''}</div><span class="amt small">${minFmt(num(x['分鐘']))}${x['進度']!==''&&x['進度']!=null?' · '+num(x['進度'])+'%':''}</span></div>`).join('')}</details>` : ''}
+    ${logs.length ? `<details class="units" style="margin-top:8px"><summary class="small muted">閱讀紀錄 ▾</summary>${logs.slice(0,30).map(x=>`<div class="row tap" data-edit="閱讀紀錄" data-id="${esc(x.ID)}" style="padding:6px 0"><div class="main"><div class="t" style="font-size:13.5px">${esc(niceW(x['日期']))} ${esc(x['開始時間']||'')}</div>${x['備註']?`<div class="m">${esc(x['備註'])}</div>`:''}</div><span class="amt small">${num(x['分鐘']) ? minFmt(num(x['分鐘'])) : '有讀'}${x['進度']!==''&&x['進度']!=null?' · '+num(x['進度'])+'%':''}</span></div>`).join('')}</details>` : ''}
     <div style="text-align:right;margin-top:4px"><button class="small muted" data-act="rtadd" data-id="${esc(r.ID)}" style="text-decoration:underline">＋ 補記一次閱讀</button></div></div>`;
 }
 function rtBar(){
@@ -5569,6 +5578,59 @@ function readStats(){
   return `<section class="card"><div class="card-h"><h2>閱讀時間</h2><span class="sub">本月 ${minFmt(sum(x=>String(x['日期']).startsWith(mo)))}</span></div>
     <div class="stats"><div><div class="l">今天</div><div class="v">${minFmt(per[6])}</div></div><div><div class="l">本週</div><div class="v">${minFmt(sum(x=>x['日期']>=ws && x['日期']<=T))}</div></div><div><div class="l">每天平均</div><div class="v">${minFmt(Math.round(per.reduce((a,b)=>a+b,0)/7))}</div></div></div>
     <div class="rtweek">${days.map((d,i)=>`<div><span class="n">${per[i]||''}</span><i style="height:${Math.round(per[i]/mx*56)}px"></i><span class="l">${i===6?'今天':'一二三四五六日'[(toD(d).getDay()+6)%7]}</span></div>`).join('')}</div></section>`;
+}
+/* ---------- 閱讀天數挑戰：一年裡有幾天讀了書（直接數「閱讀紀錄」，同一天讀幾次都算一天） ---------- */
+const ryDim = y => diff((+y+1)+'-01-01', y+'-01-01');
+function readYear(y){
+  const T = TODAY(), day = {}, logs = readLogs().filter(x => { const k = String(x['日期']||''); return k.startsWith(y+'-') && k <= T; });
+  logs.forEach(x => day[x['日期']] = (day[x['日期']]||0) + num(x['分鐘']));
+  const ds = Object.keys(day).sort(), all = ryDim(y), past = y < T.slice(0,4) ? all : y > T.slice(0,4) ? 0 : diff(T, y+'-01-01') + 1;
+  let best = 0, bestEnd = '', run = 0, prev = ''; ds.forEach(d => { run = prev && diff(d, prev) === 1 ? run+1 : 1; if (run > best) { best = run; bestEnd = d; } prev = d; });
+  return { y, day, ds, logs, n: ds.length, all, past, best, bestEnd };
+}
+/* 目前連續幾天：今天還沒讀的話，從昨天往回算；跨年也接得上 */
+function readStreak(){ const has = new Set(readLogs().map(x=>x['日期'])); let d = TODAY(), n = 0; if (!has.has(d)) d = addDays(d,-1); while (has.has(d)) { n++; d = addDays(d,-1); } return n; }
+function readYearCard(){
+  const T = TODAY(), R = readYear(T.slice(0,4)), now = readStreak(), today = R.day[T] !== undefined;
+  return `<section class="card"><div class="card-h"><h2>${R.y} 閱讀天數</h2><button type="button" class="btn" data-act="ryopen">看全年 ›</button></div>
+    <div class="ry-big"><b>${R.n}</b><span>/ ${R.all} 天</span></div><div class="bar"><i style="width:${R.n/R.all*100}%"></i></div>
+    <div class="ry-foot"><span class="small muted">${today ? '今天讀了 ✓' : '今天還沒讀'}${now ? ` · 連續 ${now} 天` : ''}</span>${today ? '' : '<button type="button" class="btn solid" data-act="ryadd">今天有讀</button>'}</div></section>`;
+}
+function vReadYear(){
+  const T = TODAY(), y = st.ryr, R = readYear(y), cur = y === T.slice(0,4), now = cur ? readStreak() : 0, recs = D['觀影閱讀']||[];
+  const card = (t, sub, body) => `<section class="card"><div class="card-h"><h2>${t}</h2><span class="sub">${sub||''}</span></div>${body}</section>`;
+  const lv = d => R.day[d] === undefined ? '' : R.day[d] >= 30 ? 'c' : R.day[d] >= 15 ? 'b' : 'a';
+  const months = Array.from({length:12}, (_,i) => { const m = y+'-'+pad(i+1), dim = new Date(+y, i+1, 0).getDate(), lead = (toD(m+'-01').getDay()+6)%7, n = R.ds.filter(d=>d.startsWith(m)).length;
+    return `<div><div class="ry-mh"><b>${i+1}月</b><span>${n ? n+' 天' : ''}</span></div><div class="ry-m">${'<s></s>'.repeat(lead)}${Array.from({length:dim}, (_,j) => { const d = m+'-'+pad(j+1); return `<i class="${[lv(d), d===T?'now':'', d>T?'fut':''].filter(Boolean).join(' ')}"></i>`; }).join('')}</div></div>`; }).join('');
+  const total = R.logs.reduce((a,x)=>a+num(x['分鐘']),0), timed = R.ds.filter(d=>R.day[d]>0), top = timed.slice().sort((a,b)=>R.day[b]-R.day[a])[0];
+  const wd = Array(7).fill(0); R.ds.forEach(d => wd[(toD(d).getDay()+6)%7]++); const wmx = Math.max(1, ...wd);
+  const books = {}; R.logs.forEach(x => { const b = books[x['紀錄ID']||''] = books[x['紀錄ID']||''] || {d:new Set(), m:0}; b.d.add(x['日期']); b.m += num(x['分鐘']); });
+  const isDone = r => r['狀態']==='已完成' && String(r['完成日']||'').startsWith(y+'-'), fin = recs.filter(r => normRT(r['類型'])==='書籍' && isDone(r));
+  fin.forEach(r => { books[r.ID] = books[r.ID] || {d:new Set(), m:0}; });
+  const bl = Object.entries(books).sort((a,b)=>b[1].d.size-a[1].d.size || b[1].m-a[1].m), nw = words().filter(w=>String(w['建立時間']||'').startsWith(y+'-')).length;
+  return `<button class="back" data-act="ryback">‹ 書籍</button><div class="page-title"><h1>閱讀天數</h1><div class="month-nav"><button data-act="ryear" data-v="-1" aria-label="前一年">‹</button><span style="min-width:52px;text-align:center;font-family:var(--serif);font-weight:700">${y}</span><button data-act="ryear" data-v="1" aria-label="後一年" ${cur?'disabled style="opacity:.3"':''}>›</button></div></div>
+  <section class="card"><div class="ry-big"><b>${R.n}</b><span>/ ${R.all} 天</span></div><div class="bar"><i style="width:${R.n/R.all*100}%"></i></div>
+    <div class="stats" style="margin-top:14px"><div><div class="l">${cur?'到今天為止':'整年'}</div><div class="v">${R.past ? Math.round(R.n/R.past*100) : 0}%</div></div><div><div class="l">${cur?'目前連續':'讀完'}</div><div class="v">${cur ? now+' 天' : fin.length+' 本'}</div></div><div><div class="l">最長連續</div><div class="v">${R.best} 天</div></div></div>
+    ${cur ? `<div class="rv-line muted">今年過了 ${R.past} 天${R.all > R.past ? `，還有 ${R.all-R.past} 天` : ''}。</div>` : ''}</section>
+  ${card('這一年', '', `<div class="ry-g">${months}</div><div class="ry-leg"><i></i>沒讀<i class="a"></i>有讀<i class="b"></i>15 分以上<i class="c"></i>30 分以上</div>
+    <div style="text-align:right;margin-top:10px"><button type="button" class="btn" data-act="ryadd">＋ 補記一天</button></div>`)}
+  ${R.n ? card('讀了多久', '', `<div class="stats"><div><div class="l">總共</div><div class="v">${minFmt(total)}</div></div><div><div class="l">有計時的日子平均</div><div class="v">${timed.length ? minFmt(Math.round(total/timed.length)) : '—'}</div></div><div><div class="l">新記的單字</div><div class="v">${nw} 個</div></div></div>
+    ${top ? `<div class="rv-line">讀最久的一天是 ${esc(niceW(top))}，讀了 ${minFmt(R.day[top])}。</div>` : ''}${R.best > 1 ? `<div class="rv-line">最長連續 ${R.best} 天：${esc(nice(addDays(R.bestEnd, 1-R.best)))} 到 ${esc(nice(R.bestEnd))}。</div>` : ''}`) : ''}
+  ${R.n ? card('星期幾最常讀', '', wd.map((n,i)=>`<div class="rv-cat"><span class="rv-cn">週${'一二三四五六日'[i]}</span><div class="bar"><i style="width:${n/wmx*100}%;background:var(--bamboo)"></i></div><span class="rv-amt">${n} 天</span></div>`).join('')) : ''}
+  ${bl.length ? card('讀過的書', `${bl.length} 本 · 讀完 ${fin.length} 本`, bl.map(([id,b]) => { const r = recs.find(x=>x.ID===id);
+      return `<div class="row${r?' tap':''}"${r?` data-rec="${esc(id)}"`:''}>${r ? `<div class="ry-cov">${recPoster(r, true)}</div>` : ''}<div class="main"><div class="t">${esc(r ? r['名稱'] : '沒有選書')}</div><div class="m">${[b.m ? minFmt(b.m) : '', r ? (isDone(r) ? '讀完了 ✓' : num(r['閱讀進度']) ? '讀到 '+num(r['閱讀進度'])+'%' : '') : ''].filter(Boolean).join(' · ')}</div>${r && r['評分'] ? `<div class="m">${stars(r['評分'])}</div>` : ''}</div><span class="amt">${b.d.size ? b.d.size+' 天' : ''}</span></div>`; }).join('')) : ''}`;
+}
+/* 沒計時也能記：選哪天、哪本書就好，分鐘可以空白 */
+function ryAddSheet(){
+  const bs = (D['觀影閱讀']||[]).filter(r=>normRT(r['類型'])==='書籍'), last = readLogs().slice().sort((a,b)=>String(b['日期']+b['開始時間']).localeCompare(String(a['日期']+a['開始時間'])))[0];
+  const ing = bs.filter(r=>r['狀態']==='進行中'), pick = (last && ing.find(r=>r.ID===last['紀錄ID']) || ing[0] || {}).ID || '';
+  const past = st.ryr && st.ryr !== TODAY().slice(0,4);
+  openSheet(`<h2>${st.ryr ? '補記一天' : '今天有讀'}</h2>
+    <div class="f"><label>日期</label><input id="ryDay" type="date" max="${TODAY()}" value="${past ? st.ryr+'-12-31' : TODAY()}"></div>
+    <div class="f"><label>讀哪本書</label><select id="ryBook">${ing.concat(bs.filter(r=>r['狀態']!=='進行中')).map(r=>`<option value="${esc(r.ID)}" ${r.ID===pick?'selected':''}>${esc(r['名稱'])}</option>`).join('')}<option value="" ${pick?'':'selected'}>（不選書）</option></select></div>
+    <div class="f"><label>讀了幾分鐘（可不填）</label><input id="ryMin" type="number" inputmode="numeric" placeholder="例如 30"></div>
+    <div class="f"><label>備註（可不填）</label><input id="ryNote"></div>
+    <div class="actions"><button type="button" class="save" data-act="rysave">儲存</button></div>`);
 }
 /* 封面卡片：有封面顯示封面，沒有就用顏色＋書名 */
 const REC_BG = ['#E8D6C8','#D8E1E7','#DCE4D6','#EBD8D4','#E2DAE4','#EFE6CC','#EADFD5'];
@@ -7918,7 +7980,7 @@ document.addEventListener('click', e => {
   if (d.note) { if (NOTE) jumpNote(d.note); else openNote(d.note); return; }
   if (d.addunit) { openForm('授課進度', null, {'班級':d.cls,'科目':d.sub}); return; }
   if (d.bulk) { openBulk(d.cls, d.sub); return; }
-  if (d.more!==undefined) { st.more=d.more||null; render(); scrollTo(0,0); return; }
+  if (d.more!==undefined) { st.more=d.more||null; st.ryr=null; render(); scrollTo(0,0); return; }
   if (d.filter) { st.taskFilter=d.filter; render(); return; }
   if (d.media) { st.media=d.media; render(); return; }
   if (d.month) { const m=(st.month||TODAY().slice(0,7)).split('-').map(Number); const dt=new Date(m[0], m[1]-1+Number(d.month), 1); st.month=dt.getFullYear()+'-'+pad(dt.getMonth()+1); render(); return; }
@@ -8032,6 +8094,12 @@ document.addEventListener('click', e => {
     else if (d.act==='wlist') { WDS.back = null; wordList(id || '全部'); }
     else if (d.act==='wlbook') { WL.book = d.v; wordList(); }
     else if (d.act==='wlsort') { WL.sort = d.v; wordList(); }
+    else if (d.act==='ryopen') { st.ryr = TODAY().slice(0,4); render(); window.scrollTo(0,0); }
+    else if (d.act==='ryback') { st.ryr = null; render(); window.scrollTo(0,0); }
+    else if (d.act==='ryear') { st.ryr = String(Math.min(+TODAY().slice(0,4), +st.ryr + Number(d.v))); render(); }
+    else if (d.act==='ryadd') ryAddSheet();
+    else if (d.act==='rysave') { const day = $('#ryDay').value || TODAY(), mins = Math.max(0, Math.round(Number($('#ryMin').value)||0)); if (day > TODAY()) return toast('還沒到那一天，選今天或之前的日期', 1800);
+      run('saveRow', ['閱讀紀錄', {'紀錄ID':$('#ryBook').value, '日期':day, '開始時間':'', '分鐘':mins||'', '進度':'', '備註':$('#ryNote').value.trim()}]); closeSheet(); toast(day.slice(0,4) + ' 年讀了 ' + readYear(day.slice(0,4)).n + ' 天 📖', 1800); }
     else if (d.act==='rasave') { const mins = Math.round(Number($('#raMin').value)||0); if (mins <= 0) return toast('填讀了幾分鐘', 1500);
       run('saveRow', ['閱讀紀錄', {'紀錄ID':id, '日期':$('#raDay').value || TODAY(), '開始時間':$('#raTime').value || '', '分鐘':mins, '進度':'', '備註':$('#raNote').value.trim()}]); viewRecord(id); toast('補記好了 ✓', 1200); }
     else if (d.act==='bkopen' || d.act==='bkedit') blockSheet(d.src, id);
