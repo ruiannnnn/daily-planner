@@ -2327,7 +2327,10 @@ function run(fn, args, msg, quiet){
 }
 /* 背景同步時重畫，但不打斷正在打字或開著的表單 */
 let RENDER_WAIT = false;   // 表單開著時先不重畫，關掉後補畫
-function renderKeep(){ if ($('#sheet').classList.contains('show') || $('#editor').classList.contains('show')) { RENDER_WAIT = true; return; } render(); }
+/* 正在頁面上的輸入框打字（搜尋、快速新增…）：重畫會把輸入框換掉，注音組字會斷、鍵盤會縮下去 */
+const pageTyping = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#app') && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && /^(text|search|number|url|email|tel)$/.test(a.type)))); };
+function renderKeep(){ if ($('#sheet').classList.contains('show') || $('#editor').classList.contains('show') || pageTyping()) { RENDER_WAIT = true; return; } render(); }
+document.addEventListener('focusout', () => { if (RENDER_WAIT) setTimeout(() => { if (RENDER_WAIT) renderKeep(); }, 400); });
 function syncDot(){ const b=document.querySelector('.refresh'); if (b) b.classList.toggle('syncing', PENDING.length>0); }
 /* 本機快取：iPhone 主畫面版的網站在框架裡，自己的儲存空間常被清掉，所以另外存一份在外殼頁面 */
 let cacheTimer = null;
@@ -4753,7 +4756,7 @@ let TPHOTOS = null, tphotoLoading = false, TUP = null;
 function loadTripPhotos(){
   if (TPHOTOS || tphotoLoading) return;
   tphotoLoading = true;
-  call('getPhotos', '旅遊照片').then(p => { TPHOTOS = p || []; tphotoLoading = false; render(); if ($('#sheet').classList.contains('show') && CUR_TRIP) viewTrip(CUR_TRIP); }).catch(e => { tphotoLoading = false; TPHOTOS = []; toast('照片讀取失敗：'+(e.message||e), 3000); });
+  call('getPhotos', '旅遊照片').then(p => { TPHOTOS = p || []; tphotoLoading = false; pageTyping() ? renderKeep() : render(); if ($('#sheet').classList.contains('show') && CUR_TRIP) viewTrip(CUR_TRIP); }).catch(e => { tphotoLoading = false; TPHOTOS = []; toast('照片讀取失敗：'+(e.message||e), 3000); });
 }
 const tripPhotos = (tid, d) => (TPHOTOS||[]).filter(p=>p['旅遊ID']===tid && (d===undefined || String(p['日期']).slice(0,10)===d)).sort((a,b)=>String(a['日期']).localeCompare(String(b['日期'])) || String(a['上傳時間']).localeCompare(String(b['上傳時間'])));
 const tripCover = tid => tripPhotos(tid)[0];
@@ -5390,17 +5393,23 @@ function accGroupView(id){
     <section class="card" style="margin:0 0 12px">${sib.map(r => `<div class="row tap" data-act="accview" data-id="${esc(r.ID)}"><div class="main"><div class="t">${esc(accLabel(r))}</div><div class="m">${esc([r['登入方式'] && r['登入方式']!=='帳號＋密碼' && r['帳號'] ? r['登入方式'] + ' 登入' : '', String(r['備註']||'').split('\n')[0]].filter(Boolean).join(' · '))}</div></div>${r['兩步驟驗證'] && r['兩步驟驗證']!=='沒有' ? '<span class="tag">🔐</span>' : ''}<span class="muted">›</span></div>`).join('')}</section>
     <div class="actions"><button type="button" class="save" data-act="accmore" data-id="${esc(id)}">＋ 再加一組帳號</button></div>`);
 }
-function vAccts(){
-  const all = D['帳號清單']||[], q = (st.aq||'').trim().toLowerCase(), cat = st.acat || '全部';
+/* 只有清單的部分：搜尋時只換這裡，不動搜尋框。還沒選字的注音（ㄉ、ㄇㄨ）先不算進搜尋 */
+function accList(){
+  const all = D['帳號清單']||[], q = (st.aq||'').replace(/[\u3105-\u312F\u02C7\u02CA\u02CB\u02D9]+$/, '').trim().toLowerCase(), cat = st.acat || '全部';
   const list = all.filter(r => (cat==='全部' || (r['分類']||'其他')===cat) && (!q || ['名稱','帳號','網址','登入方式','備註','綁定付款'].some(k => String(r[k]||'').toLowerCase().includes(q))))
     .sort((a,b) => String(a['名稱']).localeCompare(String(b['名稱']), 'zh-Hant'));
-  const cats = ACC_CATS.filter(c => all.some(r => (r['分類']||'其他')===c));
+  const cats = accCats();
   const groups = (cat==='全部' ? cats : [cat]).map(c => [c, list.filter(r => (r['分類']||'其他')===c)]).filter(g => g[1].length);
+  return groups.map(([c, rs]) => `<div class="group-h"><span>${ACC_IC[c]||''} ${c}</span><span>${rs.length}</span></div><section class="card">${accRows(rs)}</section>`).join('')
+      || `<section class="card"><div class="empty">${all.length ? '找不到符合的帳號。' : '還沒有帳號，按右下角 + 新增。<br>建議完整密碼存在 iPhone「密碼」App，這裡只記提示。'}</div></section>`;
+}
+const accCats = () => ACC_CATS.filter(c => (D['帳號清單']||[]).some(r => (r['分類']||'其他')===c));
+function vAccts(){
+  const all = D['帳號清單']||[], cat = st.acat || '全部', cats = accCats();
   return `<button class="back" data-more="">‹ 更多</button><div class="page-title"><h1>帳號清單</h1><span class="muted small">${all.length} 個</span></div>
     <div class="search">${icon('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',17)}<input id="accSearch" type="search" placeholder="搜尋名稱、帳號、網址" value="${esc(st.aq||'')}"></div>
     ${cats.length>1 ? `<div class="seg">${['全部',...cats].map(x=>`<button class="${cat===x?'on':''}" data-act="acat" data-v="${x}">${x==='全部'?'全部':(ACC_IC[x]||'')+' '+x}</button>`).join('')}</div>` : ''}
-    ${groups.map(([c, rs]) => `<div class="group-h"><span>${ACC_IC[c]||''} ${c}</span><span>${rs.length}</span></div><section class="card">${accRows(rs)}</section>`).join('')
-      || `<section class="card"><div class="empty">${all.length ? '找不到符合的帳號。' : '還沒有帳號，按右下角 + 新增。<br>建議完整密碼存在 iPhone「密碼」App，這裡只記提示。'}</div></section>`}
+    <div id="acc-list">${accList()}</div>
     <div class="small muted" style="text-align:center;margin:12px 0 4px;line-height:1.6">這裡只放提示，不放完整密碼。<br>完整密碼請存在 iPhone「密碼」App 或其他密碼管理工具。</div>`;
 }
 function accView(id){
@@ -5777,7 +5786,7 @@ async function uploadPostMedia(pid, files){
 let WPH = null, wphLoading = false, WUP = null, CUR_CLOTH = null, OB = null, CUR_OUTFIT = null;
 function loadWardPhotos(){
   if (WPH || wphLoading) return; wphLoading = true;
-  call('getPhotos', '衣櫃照片').then(p => { WPH = p || []; wphLoading = false; if (st.tab==='more' && st.more==='衣櫃' && !$('#sheet').classList.contains('show')) render(); else if ($('#sheet').classList.contains('show') && CUR_CLOTH && $('#wphGrid')) viewCloth(CUR_CLOTH); })
+  call('getPhotos', '衣櫃照片').then(p => { WPH = p || []; wphLoading = false; if (st.tab==='more' && st.more==='衣櫃' && !$('#sheet').classList.contains('show')) renderKeep(); else if ($('#sheet').classList.contains('show') && CUR_CLOTH && $('#wphGrid')) viewCloth(CUR_CLOTH); })
     .catch(e => { wphLoading = false; WPH = []; });
 }
 const clothPhotos = id => (WPH||[]).filter(p=>p['衣物ID']===id).sort((a,b)=>(b['說明']==='封面')-(a['說明']==='封面') || String(a['上傳時間']).localeCompare(String(b['上傳時間'])));
@@ -6851,7 +6860,7 @@ let PHOTOS = null, photoLoading = false, WALL = null, VW = null, UPLOAD_EVENT = 
 function loadPhotos(){
   if (PHOTOS || photoLoading) return;
   photoLoading = true;
-  call('getPhotos').then(p => { PHOTOS = p || []; photoLoading = false; render(); }).catch(e => { photoLoading = false; PHOTOS = []; toast('照片讀取失敗：'+(e.message||e), 3000); });
+  call('getPhotos').then(p => { PHOTOS = p || []; photoLoading = false; pageTyping() ? renderKeep() : render(); }).catch(e => { photoLoading = false; PHOTOS = []; toast('照片讀取失敗：'+(e.message||e), 3000); });
 }
 /* 雲端資料夾照片：打開活動時若超過 6 小時沒同步就在背景同步 */
 let CSYNC = {};
@@ -8518,6 +8527,7 @@ document.addEventListener('input', e => {
   if (e.target.id==='nsSearch') { st.nq=e.target.value; $('#nsList').innerHTML=notesList(true); }
   if (e.target.id==='noteSearch') { st.nq=e.target.value; $('#notes-list').innerHTML=notesList(); }
   if (e.target.id==='wardSearch') { st.wq=e.target.value; $('#ward-list').innerHTML=wardList(); }
+  if (e.target.id==='accSearch') { st.aq=e.target.value; $('#acc-list').innerHTML=accList(); }
   if (e.target.id==='postSearch') { st.pq=e.target.value; $('#posts-list').innerHTML=postsList(); }
   if (e.target.name==='原文連結' && e.target.closest('#form')) { const p=detectPlat(e.target.value); if (p) document.querySelectorAll('#form [data-chips="平台"] button').forEach(b=>b.classList.toggle('on', b.dataset.v===p)); }
   if (e.target.id==='storageSearch') { st.sq=e.target.value; $('#storage-list').innerHTML=storageList(); }
@@ -8559,7 +8569,6 @@ async function applyCover(target, f){
     if (target === '#form') { mSet('封面', d, true); const im = $('#mlookCover'); if (im) { im.src = d; im.style.display = ''; } const m = $('#mlookMsg'); if (m) m.textContent = '封面換好了，按儲存才會存起來'; }
     else { run('saveRow', ['觀影閱讀', {ID: target, '封面': d}]); toast('封面換好了 ✓', 1200); if ($('#sheet').classList.contains('show')) setTimeout(() => viewRecord(target), 50); }
   } catch(err) { toast(String(err && err.message || err), 2500); } }
-document.addEventListener('input', e => { if (e.target && e.target.id === 'accSearch') { st.aq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#accSearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch(_){} } } });
 $('#jphInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (JUP && files.length) { const d = JUP; JUP = null; uploadJournalPhotos(d, files); } };
 $('#ophInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (OUP && files.length) { const o = OUP; OUP = null; uploadOutfitPhotos(o, files); } };
 $('#camInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; if (CAMW && files.length) { const w = CAMW; CAMW = null; uploadWardPhotos(w, files); } };
